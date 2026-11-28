@@ -68,6 +68,14 @@ do
 end
 
 do
+	-- a small bend: slight right
+	local testRoute = route({ { kind = "main", floor = FLOOR, t0 = 0, pts = { 0.5, 0.9, 0.5, 0.5, 0.7, 0.2 } } },
+		{ { kind = "boss", floor = FLOOR, x = 0.7, y = 0.2 } })
+	local lines = legFor(testRoute, nil, 1)
+	check(lines[2] == "Slight right, 35 yd", "small bend: slight right (" .. tostring(lines[2]) .. ")")
+end
+
+do
 	-- small wiggles are no turn
 	local testRoute = route({ { kind = "main", floor = FLOOR, t0 = 0,
 		pts = { 0.5, 0.9, 0.51, 0.8, 0.49, 0.7, 0.51, 0.6, 0.5, 0.5 } } },

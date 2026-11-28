@@ -202,7 +202,7 @@ local function turnWord(fromEast, fromNorth, toEast, toNorth)
 	if degrees < 30 then return nil end
 	if degrees >= 150 then return "Turn back" end
 	local side = cross > 0 and "left" or "right"
-	if degrees < 60 then return "Bear " .. side end
+	if degrees < 60 then return "Slight " .. side end
 	return side == "left" and "Left" or "Right"
 end
 
