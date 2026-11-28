@@ -13,6 +13,8 @@ GNU General Public License version 3 (GPLv3)
 
 # Description
 
+> **Experimental.** These maps came back from the deep with Brann Bronzebeard and the Explorers' League, sketched by torchlight between one cave-in and the next. Some turns may be off by a few yards, and a tunnel or two may have shifted since he passed through. Trust your eyes over the parchment, tell us where the map lies, and bring it back in one piece: he is not drawing another.
+
 The dungeons of Azeroth were built to swallow adventurers whole. The Deadmines tunnel deep under Moonbrook, Maraudon winds through caverns that all look the same, and Blackrock Depths is a whole dwarven city buried in the mountain. Groups lose more time to wrong turns than to bosses, and the one who knows the way is never there when you need them.
 
 Now they are. When you enter a dungeon, a small window opens that tells you the way to the next stop of the route, as you would tell a friend:
