@@ -5,7 +5,7 @@ local _, addon = ...
 -- another route.
 
 local function report(message)
-	print("|cffffd100Route Directions:|r " .. message)
+	print("|cffffd100Forever Dungeon Routes Companion:|r " .. message)
 end
 
 function addon.Toggle()
@@ -17,18 +17,18 @@ function addon.Toggle()
 end
 
 -- key binding, and the entry in the game's AddOns menu (AddonCompartmentFunc)
-function RouteDirections_Toggle() addon.Toggle() end
-function RouteDirections_Next() addon.Panel.Move(1) end
-function RouteDirections_Previous() addon.Panel.Move(-1) end
+function ForeverDungeonRoutesCompanion_Toggle() addon.Toggle() end
+function ForeverDungeonRoutesCompanion_Next() addon.Panel.Move(1) end
+function ForeverDungeonRoutesCompanion_Previous() addon.Panel.Move(-1) end
 
-BINDING_HEADER_ROUTEDIRECTIONS = "Route Directions"
-BINDING_NAME_ROUTEDIRECTIONS_TOGGLE = "Show directions"
-BINDING_NAME_ROUTEDIRECTIONS_NEXT = "Next stop"
-BINDING_NAME_ROUTEDIRECTIONS_PREVIOUS = "Previous stop"
+BINDING_HEADER_FOREVERDUNGEONROUTESCOMPANION = "Forever Dungeon Routes Companion"
+BINDING_NAME_FOREVERDUNGEONROUTESCOMPANION_TOGGLE = "Show directions"
+BINDING_NAME_FOREVERDUNGEONROUTESCOMPANION_NEXT = "Next stop"
+BINDING_NAME_FOREVERDUNGEONROUTESCOMPANION_PREVIOUS = "Previous stop"
 
-SLASH_ROUTEDIRECTIONS1 = "/rdir"
-SLASH_ROUTEDIRECTIONS2 = "/routedirections"
-SlashCmdList.ROUTEDIRECTIONS = function() addon.Toggle() end
+SLASH_FOREVERDUNGEONROUTESCOMPANION1 = "/fdrc"
+SLASH_FOREVERDUNGEONROUTESCOMPANION2 = "/foreverdungeonroutescompanion"
+SlashCmdList.FOREVERDUNGEONROUTESCOMPANION = function() addon.Toggle() end
 
 local function listen(routeMap)
 	local function followKills()
@@ -51,10 +51,10 @@ local events = CreateFrame("Frame")
 events:RegisterEvent("ADDON_LOADED")
 events:RegisterEvent("PLAYER_LOGIN")
 events:SetScript("OnEvent", function(self, event, name)
-	if event == "ADDON_LOADED" and name == "RouteDirections" then
-		RouteDirectionsDB = RouteDirectionsDB or {}
-		RouteDirectionsDB.position = RouteDirectionsDB.position or {}
-		addon.settings = RouteDirectionsDB
+	if event == "ADDON_LOADED" and name == "ForeverDungeonRoutesCompanion" then
+		ForeverDungeonRoutesCompanionDB = ForeverDungeonRoutesCompanionDB or {}
+		ForeverDungeonRoutesCompanionDB.position = ForeverDungeonRoutesCompanionDB.position or {}
+		addon.settings = ForeverDungeonRoutesCompanionDB
 	elseif event == "PLAYER_LOGIN" then
 		self:UnregisterAllEvents()
 		local routeMap = addon.Guide.RouteMap()

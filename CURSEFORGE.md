@@ -18,6 +18,8 @@ Inside a dungeon, the route map of Forever Dungeon Routes opens, and with it a s
 - Right, 25 yd, into the Mast Room
 - Down to Maximum Security
 
+Turns closer together than 50 yards read as one general way, so the window stays short. A turn back, and a jump, stairs or a drop the route's notes name, are always read where they are.
+
 When a boss dies, the window moves on to the next stop by itself, starting from where the boss stood. The first line after a boss also names the compass way, for when you turned around during the fight.
 
 The window shows:
@@ -36,5 +38,5 @@ Inside dungeons the game tells addons neither where you stand nor which way you 
 Ways to open it:
 - With the route map, by itself
 - The map icon in the route map's window and small map
-- /rdir, or the AddOns menu
+- /fdrc, or the AddOns menu
 - Key bindings, under AddOns: Show directions, Next stop, Previous stop

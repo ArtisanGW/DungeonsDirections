@@ -1,0 +1,15 @@
+## Interface: 16001
+## Title: Forever Dungeon Routes Companion
+## Notes: Left or right, step by step, through a dungeon: at the start and after each boss, the turns to the next stop with yards and rooms, from the routes of Forever Dungeon Routes. Opens with the route map, from its map icon, /fdrc or a key binding.
+## Author: Artisan
+## Version: @project-version@
+## SavedVariables: ForeverDungeonRoutesCompanionDB
+## Category: Map
+## IconTexture: Interface\AddOns\ForeverDungeonRoutesCompanion\Media\icon-64.png
+## AddonCompartmentFunc: ForeverDungeonRoutesCompanion_Toggle
+
+Directions.lua
+Guide.lua
+Panel.lua
+RouteMapButtons.lua
+ForeverDungeonRoutesCompanion.lua

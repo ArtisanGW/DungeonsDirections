@@ -45,7 +45,7 @@ local function button(label, width, onClick, icon)
 end
 
 local function build()
-	frame = CreateFrame("Frame", "RouteDirectionsPanel", UIParent, "BackdropTemplate")
+	frame = CreateFrame("Frame", "ForeverDungeonRoutesCompanionPanel", UIParent, "BackdropTemplate")
 	routeMap().StyleBox(frame, 0.85, "small")
 	frame:SetWidth(WIDTH)
 	frame:SetFrameStrata("MEDIUM")
