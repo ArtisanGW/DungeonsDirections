@@ -51,7 +51,8 @@ local function build()
 	if position.point then
 		frame:SetPoint(position.point, UIParent, position.relativePoint or position.point, position.x or 0, position.y or 0)
 	else
-		frame:SetPoint("TOPRIGHT", UIParent, "TOPRIGHT", -40, -300)
+		-- left of the middle: the route map's window and small map sit on the right
+		frame:SetPoint("LEFT", UIParent, "LEFT", 40, 60)
 	end
 
 	local close = CreateFrame("Button", nil, frame, "UIPanelCloseButton")
