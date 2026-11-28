@@ -7,6 +7,9 @@ local _, addon = ...
 -- where the game tells more: a kill (a new step starts at 0) and entering or leaving a named room
 -- (its edge on the route). /fdrc reset starts the step again at 0. Walking backwards (a Move Backward
 -- key held, or the controller's movement stick pulled back) counts as going back along the route.
+-- In a fight the game hides your speed (a secret value), so those yards are not counted. The way you
+-- face can't help either: GetPlayerFacing is nil in dungeons, and the rotating minimap's compass
+-- refuses GetRotation there ("forbidden aspect QueryRotation", probe 2026-11-28).
 
 local Progress = {}
 addon.Progress = Progress
