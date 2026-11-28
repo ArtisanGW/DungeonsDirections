@@ -17,9 +17,10 @@ local _, addon = ...
 -- and from the first boss back to the turns.
 -- With "Guess where you are" on, a click on the drawing sets the guess there. Drag to move (on the
 -- drawing too); the place is kept.
--- The dungeon list: a second window of the same build on the right side, hidden until the strip's
--- arrow opens it: "Dungeons" in its title bar, the My level box (kept in the settings) in its
--- strip, and on its parchment every dungeon that has a route with its levels, by level; with My
+-- The dungeon list: a second window on the right side, hidden until the strip's arrow opens it:
+-- "Dungeons" in its title bar, the My level box (kept in the settings) in its strip, and on
+-- parchment filling the rest (no collections background there) every dungeon that has a route
+-- with its levels, by level; with My
 -- level on, only those of your level. A dungeon picked there is read from its first stop
 -- (Guide.Pick), whether you are in a dungeon or not.
 -- On a controller the window has its own focus (ControllerFocus.lua): the D-pad moves between its
@@ -46,7 +47,8 @@ local STEP_BOX_LEFT, STEP_BOX_WIDTH, STEP_BOX_HEIGHT = 66, 110, 22
 local PORTRAIT_ICON = "Interface\\Icons\\INV_Misc_Map_01" -- the addon's icon
 -- The dungeon list: its page's size, its rows, the room for a row's levels, the My level box, and
 -- the game's own arrows (the dropdown menus').
-local LIST_WIDTH, LIST_HEIGHT, ROW_HEIGHT, LEVELS_WIDTH, MY_LEVEL_SIZE = 210, 320, 18, 40, 24
+local LIST_WIDTH, LIST_HEIGHT, ROW_HEIGHT, LEVELS_WIDTH, MY_LEVEL_SIZE = 230, 380, 18, 40, 24
+local LIST_LEFT = 9 -- its page's left edge, in a shell with no portrait
 local LIST_CLOSED, LIST_OPEN = "common-dropdown-icon-next", "common-dropdown-icon-back"
 local TEXT_SMALLEST, TEXT_LARGEST = 0.7, 1.5 -- Options' Text size, as shares of the game's own size
 local PREVIEW_GAP = 8 -- between the preview and the options window
@@ -217,16 +219,24 @@ local function listRow(rows, index)
 	return row
 end
 
--- The dungeon list, on the window's right side: a shell as the window's without a portrait,
--- "Dungeons" in its title bar, the My level box in its strip, its rows in a scroll frame on its
--- page. Hidden until the strip's arrow opens it.
+-- The dungeon list, on the window's right side: one of the game's plain panels, "Dungeons" in its
+-- title bar, the My level box in its strip, its rows in a scroll frame on parchment under it.
+-- Hidden until the strip's arrow opens it.
 local function buildList()
 	local list = CreateFrame("Frame", nil, frame, "DefaultPanelTemplate")
 	list:SetPoint("TOPLEFT", frame, "TOPRIGHT", -2, 0)
 	list:EnableMouse(true)
 	list.TitleContainer.TitleText:SetText("Dungeons")
-	local page = makePage(list, LIST_WIDTH, BACKGROUND_RIGHT)
-	sizeShell(list, page, LIST_HEIGHT)
+	-- its page: parchment filling the panel under the strip, in one of the game's insets (no
+	-- collections background here)
+	list:SetSize(LIST_LEFT + LIST_WIDTH + BACKGROUND_RIGHT, HEADER + LIST_HEIGHT + BACKGROUND_RIGHT)
+	local page = CreateFrame("Frame", nil, list, "InsetFrameTemplate")
+	page:SetPoint("TOPLEFT", LIST_LEFT, -HEADER)
+	page:SetPoint("BOTTOMRIGHT", -BACKGROUND_RIGHT, BACKGROUND_RIGHT)
+	local parchment = page:CreateTexture(nil, "BACKGROUND", nil, -4)
+	parchment:SetAtlas(QuestTextContrast and QuestTextContrast.GetDefaultDetailsBackgroundAtlas() or PARCHMENT)
+	parchment:SetPoint("TOPLEFT", 3, -3)
+	parchment:SetPoint("BOTTOMRIGHT", -3, 3)
 	list.ink, list.titleInk = GetMaterialTextColors("Parchment")
 	-- My level: only the dungeons of your level; kept in the settings
 	list.MyLevel = CreateFrame("CheckButton", nil, list, "UICheckButtonTemplate")
