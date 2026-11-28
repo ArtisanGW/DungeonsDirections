@@ -17,7 +17,10 @@ local Directions = addon.Directions
 
 -- A floor 100 x 100 yards: u runs east, v runs south.
 local FLOOR = 1
-local floors = { [FLOOR] = { world = { 0, -100, 100, 0 } }, [2] = { world = { 0, -100, 100, 0 } } }
+-- BIG is the same floor ten times larger, for turns far enough apart to be read one by one.
+local BIG = 3
+local floors = { [FLOOR] = { world = { 0, -100, 100, 0 } }, [2] = { world = { 0, -100, 100, 0 } },
+	[BIG] = { world = { 0, -1000, 1000, 0 } } }
 local function context(extra)
 	local made = { links = {}, floorName = function(floor) return "Floor " .. floor end }
 	for name, value in pairs(extra or {}) do made[name] = value end
@@ -47,13 +50,17 @@ do
 end
 
 do
-	-- start in the south, walk north 40 yards, then east 30
-	local testRoute = route({ { kind = "main", floor = FLOOR, t0 = 0, pts = { 0.1, 0.9, 0.1, 0.5, 0.4, 0.5 } } },
-		{ { kind = "boss", floor = FLOOR, x = 0.4, y = 0.5, name = "Boss" } })
+	-- start in the south, walk north 400 yards, then east 300
+	local testRoute = route({ { kind = "main", floor = BIG, t0 = 0, pts = { 0.1, 0.9, 0.1, 0.5, 0.4, 0.5 } } },
+		{ { kind = "boss", floor = BIG, x = 0.4, y = 0.5, name = "Boss" } })
 	local lines = legFor(testRoute, nil, 1)
-	check(lines[1] == "Ahead, 40 yd", "start: ahead first (" .. tostring(lines[1]) .. ")")
-	check(lines[2] == "Right, 30 yd", "then right (" .. tostring(lines[2]) .. ")")
+	check(lines[1] == "Ahead, 400 yd", "start: ahead first (" .. tostring(lines[1]) .. ")")
+	check(lines[2] == "Right, 300 yd", "then right (" .. tostring(lines[2]) .. ")")
 	check(#lines == 2, "two lines")
+	-- the same, 40 and 30 yards: under 50 yards they read as one general way
+	testRoute.paths[1].floor, testRoute.stops[1].floor = FLOOR, FLOOR
+	lines = legFor(testRoute, nil, 1)
+	check(#lines == 1 and lines[1] == "Ahead, 70 yd", "short turns: one general way (" .. table.concat(lines, " / ") .. ")")
 end
 
 do
@@ -63,16 +70,16 @@ do
 		{ { kind = "boss", floor = FLOOR, x = 0.5, y = 0.5, name = "First" },
 		  { kind = "boss", floor = FLOOR, x = 0.2, y = 0.7, name = "Second" } })
 	local lines = legFor(testRoute, 1, 2)
-	check(lines[1] == "Turn back (south), 20 yd", "after a boss in a dead end: turn back (" .. tostring(lines[1]) .. ")")
+	check(lines[1] == "Turn back (south), 20 yd", "after a boss in a dead end: turn back, never grouped (" .. tostring(lines[1]) .. ")")
 	check(lines[2] == "Right, 30 yd", "then right: west, as seen walking south (" .. tostring(lines[2]) .. ")")
 end
 
 do
 	-- a small bend: slight right
-	local testRoute = route({ { kind = "main", floor = FLOOR, t0 = 0, pts = { 0.5, 0.9, 0.5, 0.5, 0.7, 0.2 } } },
-		{ { kind = "boss", floor = FLOOR, x = 0.7, y = 0.2 } })
+	local testRoute = route({ { kind = "main", floor = BIG, t0 = 0, pts = { 0.5, 0.9, 0.5, 0.5, 0.7, 0.2 } } },
+		{ { kind = "boss", floor = BIG, x = 0.7, y = 0.2 } })
 	local lines = legFor(testRoute, nil, 1)
-	check(lines[2] == "Slight right, 35 yd", "small bend: slight right (" .. tostring(lines[2]) .. ")")
+	check(lines[2] == "Slight right, 360 yd", "small bend: slight right (" .. tostring(lines[2]) .. ")")
 end
 
 do
@@ -116,10 +123,22 @@ end
 do
 	-- room names on entering
 	local function roomAt(_, u) return u > 0.3 and "Great Hall" or nil end
-	local testRoute = route({ { kind = "main", floor = FLOOR, t0 = 0, pts = { 0.1, 0.9, 0.1, 0.5, 0.4, 0.5 } } },
-		{ { kind = "boss", floor = FLOOR, x = 0.4, y = 0.5 } })
+	local testRoute = route({ { kind = "main", floor = BIG, t0 = 0, pts = { 0.1, 0.9, 0.1, 0.5, 0.4, 0.5 } } },
+		{ { kind = "boss", floor = BIG, x = 0.4, y = 0.5 } })
 	local lines = legFor(testRoute, nil, 1, { roomAt = roomAt })
-	check(lines[2] == "Right, 30 yd, into Great Hall", "room named on entering (" .. tostring(lines[2]) .. ")")
+	check(lines[2] == "Right, 300 yd, into Great Hall", "room named on entering (" .. tostring(lines[2]) .. ")")
+end
+
+do
+	-- a jump on the way: its note is read there, and the short turns around it don't join across it
+	local testRoute = route({ { kind = "main", floor = FLOOR, t0 = 0,
+		pts = { 0.5, 0.9, 0.5, 0.7, 0.3, 0.7, 0.3, 0.5 } } },
+		{ { kind = "boss", floor = FLOOR, x = 0.3, y = 0.5 } })
+	testRoute.notes = { { floor = FLOOR, x = 0.5, y = 0.7, text = "Jump down here (the ledge breaks the fall)" } }
+	local lines = legFor(testRoute, nil, 1)
+	check(lines[1] == "Ahead, 20 yd", "before the jump (" .. tostring(lines[1]) .. ")")
+	check(lines[2] == "Jump down here", "the jump read where it is (" .. tostring(lines[2]) .. ")")
+	check(lines[3] == "Slight left, 40 yd", "after it, the rest as one general way (" .. tostring(lines[3]) .. ")")
 end
 
 do

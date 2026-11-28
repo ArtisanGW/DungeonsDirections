@@ -18,6 +18,11 @@ local SHORTEST_LEG_YARDS = 6 -- shorter pieces join the next one
 local LOOK_BACK_YARDS = 8    -- how far back the way you came in is measured
 local OFF_ROUTE_YARDS = 15   -- a stop farther from the route line is a side way
 local PIXELS_PER_YARD = 1    -- floors with no world position: map pixels stand in for yards
+local GROUP_YARDS = 50       -- pieces shorter than this join into one general way, until it is this long
+local HEIGHT_NOTE_YARDS = 15 -- a route note this close to the route line marks its spot
+-- route notes about going up or down (a jump, stairs): the grouping stops there and the note is read
+local HEIGHT_WORDS = { "jump", "stair", "ramp", "climb", "ledge", "elevator", "lift", "fall", "drop down",
+	"drop off", "down into", "up into" }
 
 local COMPASS = { "north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west" }
 
@@ -72,7 +77,48 @@ function Directions.BuildTrail(route, floors, mapWidth, mapHeight)
 				inYards = inYards, piece = pieceIndex }
 		end
 	end
+	Directions.MarkHeightNotes(trail, route, floors, mapWidth, mapHeight)
 	return trail
+end
+
+local function isHeightNote(text)
+	local lower = text:lower()
+	for _, word in ipairs(HEIGHT_WORDS) do
+		if lower:find(word, 1, true) then return true end
+	end
+	return false
+end
+
+-- The part of a note that says how to go up or down: its clause (between colons, semicolons, full
+-- stops and brackets) with the height word, starting with a capital.
+local function shortNote(text)
+	for clause in text:gmatch("[^:;%.%(%)]+") do
+		if isHeightNote(clause) then
+			clause = clause:gsub("^%s+", ""):gsub("%s+$", "")
+			return clause:sub(1, 1):upper() .. clause:sub(2)
+		end
+	end
+	return text
+end
+
+-- Puts each route note about going up or down on the nearest trail point (heightNote).
+function Directions.MarkHeightNotes(trail, route, floors, mapWidth, mapHeight)
+	for _, note in ipairs(route.notes or {}) do
+		if type(note.text) == "string" and isHeightNote(note.text) then
+			local east, north = Directions.ToGround(floors[note.floor], note.x, note.y, mapWidth, mapHeight)
+			local spot = { east = east, north = north }
+			local bestIndex, bestDistance
+			for i, point in ipairs(trail) do
+				if point.floor == note.floor then
+					local gap = distance(point, spot)
+					if not bestDistance or gap < bestDistance then bestIndex, bestDistance = i, gap end
+				end
+			end
+			if bestIndex and bestDistance <= HEIGHT_NOTE_YARDS then
+				trail[bestIndex].heightNote = shortNote(note.text)
+			end
+		end
+	end
 end
 
 local function groundPoints(path, floors, mapWidth, mapHeight)
@@ -248,8 +294,8 @@ function Directions.Leg(trail, fromMatch, toMatch, context)
 	local startIndex, endIndex = fromIndex or 1, toMatch.index
 	local direction = endIndex >= startIndex and 1 or -1
 
-	-- the leg in pieces: a new piece starts on another floor (stairs, a portal); the side way to the
-	-- stop comes last and keeps the heading
+	-- the leg in pieces: a new piece starts on another floor (stairs, a portal) and after a spot to go
+	-- up or down (its note is read there); the side way to the stop comes last and keeps the heading
 	local runs, run = {}, nil
 	for i = startIndex, endIndex, direction do
 		local point = trail[i]
@@ -258,6 +304,11 @@ function Directions.Leg(trail, fromMatch, toMatch, context)
 			runs[#runs + 1] = run
 		end
 		run.points[#run.points + 1] = point
+		if point.heightNote then
+			runs[#runs + 1] = { note = point.heightNote }
+			run = { piece = point.piece, floor = point.floor, points = { point }, keepsHeading = true }
+			runs[#runs + 1] = run
+		end
 	end
 	if toMatch.side then
 		runs[#runs + 1] = { floor = toMatch.side[1].floor, points = toMatch.side, keepsHeading = true }
@@ -274,23 +325,56 @@ function Directions.Leg(trail, fromMatch, toMatch, context)
 	local start = trail[startIndex]
 	local lastRoom = context.roomAt and context.roomAt(start.floor, start.u, start.v)
 
-	for runIndex, piece in ipairs(runs) do
-		if runIndex > 1 then
-			local previous = runs[runIndex - 1]
-			local exitPoint = previous.points[#previous.points]
-			if piece.floor ~= previous.floor then
-				local word = linkWord(context.links, previous.floor, exitPoint, piece.floor)
-				lines[#lines + 1] = word .. " to " .. context.floorName(piece.floor)
+	local previous
+	for _, piece in ipairs(runs) do
+		if piece.note then
+			lines[#lines + 1] = piece.note
+		else
+			if previous then
+				local exitPoint = previous.points[#previous.points]
+				if piece.floor ~= previous.floor then
+					local word = linkWord(context.links, previous.floor, exitPoint, piece.floor)
+					lines[#lines + 1] = word .. " to " .. context.floorName(piece.floor)
+				end
+				if not piece.keepsHeading then headingEast, headingNorth = nil, nil end
 			end
-			if not piece.keepsHeading then headingEast, headingNorth = nil, nil end
+			previous = piece
 		end
-		local corners = simplify(piece.points, SIMPLIFY_YARDS)
+		local corners = piece.points and simplify(piece.points, SIMPLIFY_YARDS) or {}
 		local firstLine = #lines + 1
+		-- the pieces between corners; short ones in a row join into one general way
+		local segments = {}
 		for i = 1, #corners - 1 do
 			local from, to = corners[i], corners[i + 1]
 			local east, north = to.east - from.east, to.north - from.north
 			local yards = math.sqrt(east * east + north * north)
-			if yards > 0 then
+			if yards > 0 then segments[#segments + 1] = { east = east, north = north, yards = yards, to = to } end
+		end
+		-- a turn back is never folded into a general way
+		local function turnsBack(index)
+			local before = segments[index - 1]
+			local fromEast, fromNorth = headingEast, headingNorth
+			if before then fromEast, fromNorth = before.east, before.north end
+			return fromEast ~= nil and turnWord(fromEast, fromNorth, segments[index].east, segments[index].north) == "Turn back"
+		end
+		local first = 1
+		while first <= #segments do
+			local last = first
+			if segments[first].yards < GROUP_YARDS and not turnsBack(first) then
+				local total = segments[first].yards
+				while total < GROUP_YARDS and segments[last + 1] and segments[last + 1].yards < GROUP_YARDS
+					and not turnsBack(last + 1) do
+					last = last + 1
+					total = total + segments[last].yards
+				end
+			end
+			local east, north, yards = 0, 0, 0
+			for k = first, last do
+				east, north, yards = east + segments[k].east, north + segments[k].north, yards + segments[k].yards
+			end
+			local to = segments[last].to
+			first = last + 1
+			do
 				local word
 				if headingEast then
 					word = turnWord(headingEast, headingNorth, east, north)
