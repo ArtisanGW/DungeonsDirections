@@ -1,6 +1,6 @@
 # Summary
 
-Left or right, step by step, through a dungeon: the turns to the next boss at the start and after each kill, from the routes of Forever Dungeon Routes.
+Never take the wrong turn again. Left or right, step by step, to the next boss at the start and after each kill, from Forever Dungeon Routes.
 
 # Categories
 
