@@ -5,7 +5,7 @@
 - The window draws the way to the next stop, seen from above: up is the way you face at the start of the step, a chevron marks you and a skull the boss.
 - The window opens by itself when you enter a dungeon.
 - /fdrc reset goes back to the step after the last boss down.
-- Guess where you are (Options, off by default): the drawing marks where you probably are on the step, from the yards you walk, and the line you are on counts down its yards while the guess is close. A boss kill or a named room sets it right again.
+- Guess where you are (Options, off by default): the drawing marks where you probably are on the step, from the yards you walk, and the line you are on counts down its yards while the guess is close. A boss kill or a named room sets it right again; walking backwards counts as going back.
 - Inside dungeons the game hides where you stand, so the drawing doesn't move with you and no line can be drawn on the floor.
 
 ## 1.0.0

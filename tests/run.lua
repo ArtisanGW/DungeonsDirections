@@ -262,7 +262,7 @@ do
 	check(lineYards[1] == 400 and lineYards[2] == 300, "each line's yards")
 
 	-- the guess: a span that grows as you walk, set right by a room
-	_G.CreateFrame = function() return { SetScript = function() end } end
+	_G.CreateFrame = function() return { SetScript = function() end, RegisterEvent = function() end } end
 	assert(loadfile("Code/Progress.lua"))("ForeverDungeonRoutesCompanion", addon)
 	local Progress = addon.Progress
 	Progress.Start("test:1", shape)
@@ -276,6 +276,10 @@ do
 	check(math.abs(estimate.yards - 200) <= 2 and estimate.tight, "entering the hall: at its edge, close")
 	Progress.RoomChanged("Cave")
 	check(math.abs(Progress.Estimate().yards - 200) <= 2, "a room too far from the guess changes nothing")
+	Progress.Advance(-100)
+	estimate = Progress.Estimate()
+	check(math.abs(estimate.yards - 120) <= 2 and math.abs(estimate.low - 85) <= 2
+		and math.abs(estimate.high - 155) <= 2, "walking back 100 yd: the span moves back, its low end most")
 	Progress.Advance(1000)
 	check(Progress.Estimate().high == shape.length, "never past the stop")
 	Progress.Stop()

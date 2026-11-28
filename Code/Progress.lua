@@ -5,7 +5,8 @@ local _, addon = ...
 -- as if you walked the route. Walking off the line, pulls, going back or a jump down make the count
 -- wrong, so it is a span (low to high yards along the step) that grows as you walk and shrinks again
 -- where the game tells more: a kill (a new step starts at 0) and entering or leaving a named room
--- (its edge on the route). /fdrc reset starts the step again at 0.
+-- (its edge on the route). /fdrc reset starts the step again at 0. Walking backwards (a Move Backward
+-- key held, or the controller's movement stick pulled back) counts as going back along the route.
 
 local Progress = {}
 addon.Progress = Progress
@@ -35,11 +36,14 @@ local function clamp(yards)
 	return math.max(0, math.min(state.length, yards))
 end
 
+-- yards < 0: walked back
 function Progress.Advance(yards)
 	if not state then return end
+	local lowShare, highShare = SURE, UNSURE
+	if yards < 0 then lowShare, highShare = UNSURE, SURE end -- going back, the low end moves most
 	state.yards = clamp(state.yards + yards * LIKELY)
-	state.low = clamp(state.low + yards * SURE)
-	state.high = clamp(state.high + yards * UNSURE)
+	state.low = clamp(state.low + yards * lowShare)
+	state.high = clamp(state.high + yards * highShare)
 end
 
 -- The room edge (enter or leave) of a room with this name closest to the guess, within the span.
@@ -80,6 +84,29 @@ local function wanted()
 		and addon.Guide.FollowingKills()
 end
 
+-- The keys bound to Move Backward, without modifiers (IsKeyDown takes the key alone).
+local backKeys = {}
+local function readBackKeys()
+	backKeys = {}
+	for _, key in ipairs({ GetBindingKey("MOVEBACKWARD") }) do backKeys[#backKeys + 1] = key:match("[^-]+$") end
+end
+
+-- Walking backwards: a Move Backward key held, or the movement stick pulled mostly back.
+local function movingBack()
+	for _, key in ipairs(backKeys) do
+		if IsKeyDown(key) then return true end
+	end
+	local pad = C_GamePad and C_GamePad.GetDeviceMappedState and C_GamePad.GetDeviceMappedState()
+	if not pad then return false end
+	for i = 1, pad.stickCount do
+		if C_GamePad.StickIndexToConfigName(i - 1) == "Movement" then
+			local stick = pad.sticks[i]
+			return stick.len > 0 and stick.y < 0 and -stick.y >= math.abs(stick.x)
+		end
+	end
+	return false
+end
+
 local function checkStep()
 	if not wanted() then
 		Progress.Stop()
@@ -96,6 +123,9 @@ local function checkStep()
 end
 
 local counter = CreateFrame("Frame")
+counter:RegisterEvent("PLAYER_LOGIN")
+counter:RegisterEvent("UPDATE_BINDINGS")
+counter:SetScript("OnEvent", readBackKeys)
 counter:SetScript("OnUpdate", function(_, elapsed)
 	sinceCheck = sinceCheck + elapsed
 	if sinceCheck >= CHECK_SECONDS then
@@ -112,7 +142,7 @@ counter:SetScript("OnUpdate", function(_, elapsed)
 	local speed = GetUnitSpeed("player")
 	if issecretvalue and issecretvalue(speed) then return end
 	if type(speed) == "number" and speed > 0 then
-		Progress.Advance(speed * elapsed)
+		Progress.Advance(movingBack() and -speed * elapsed or speed * elapsed)
 	end
 end)
 

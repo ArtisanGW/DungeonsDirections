@@ -34,7 +34,7 @@ The routes come from Forever Dungeon Routes, which needs to be installed: the ro
 
 Inside dungeons the game tells addons neither where you stand nor which way you face. So the directions and the drawing follow the route itself: at the start you face along the route, after a boss you face the way you came in. No line can be drawn on the floor, and the drawing doesn't move with you. If the step looks wrong, /fdrc reset goes back to the step after the last boss down.
 
-Guess where you are (Options > AddOns, off by default) counts the yards you walk as if along the route. The drawing then marks where you probably are, and while the guess is close the line you are on counts down its yards. Fights, going back and jumps down make the guess wider; a boss kill or a named room sets it right again. Dungeons with many named rooms, such as Scholomance or the Sunken Temple, keep it closest.
+Guess where you are (Options > AddOns, off by default) counts the yards you walk as if along the route. The drawing then marks where you probably are, and while the guess is close the line you are on counts down its yards. Walking backwards (Move Backward, or the controller stick pulled back) counts as going back. Fights, turning around and jumps down make the guess wider; a boss kill or a named room sets it right again. Dungeons with many named rooms, such as Scholomance or the Sunken Temple, keep it closest.
 
 [![Support me on Ko-fi](https://images.weserv.nl/?url=storage.ko-fi.com/cdn/kofi5.png&h=36)](https://ko-fi.com/artisangw)
 

@@ -134,7 +134,7 @@ function Panel.Refresh()
 	local estimate = step.shape and addon.Progress.Estimate()
 	if step.shape then
 		addon.Sketch.Draw(frame.Sketch, step.shape, theme, step.kind)
-		addon.Sketch.Mark(frame.Sketch, step.shape, estimate, theme)
+		addon.Sketch.Mark(frame.Sketch, step.shape, estimate)
 	end
 	frame.Lines:SetPoint("TOPLEFT", step.shape and frame.Sketch or frame.Room, "BOTTOMLEFT", 0, -8)
 	local current, yardsLeft
@@ -143,9 +143,9 @@ function Panel.Refresh()
 	for index, line in ipairs(step.lines) do
 		numbered[index] = index .. ". " .. line
 		if index == current then
-			-- the line you are probably on, in the title colour, with the yards left on it
-			local title = theme.title or { 1, 1, 1 }
-			numbered[index] = ("|cff%02x%02x%02x%s, %d yd left|r"):format(title[1] * 255, title[2] * 255, title[3] * 255,
+			-- the line you are probably on, in the guess's colour, with the yards left on it
+			local pink = addon.Sketch.GUESS_COLOR
+			numbered[index] = ("|cff%02x%02x%02x%s, %d yd left|r"):format(pink[1] * 255, pink[2] * 255, pink[3] * 255,
 				numbered[index], math.max(5, math.floor(yardsLeft / 5 + 0.5) * 5))
 		end
 	end
