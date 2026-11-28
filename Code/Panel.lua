@@ -870,9 +870,12 @@ end
 -- Nothing while the options window isn't shown.
 function Panel.Preview()
 	-- only beside the options window: it ends when that window closes, so a setting changed from
-	-- elsewhere (another addon, a tool) starts no preview
+	-- elsewhere (another addon, a tool) starts no preview; the window already open draws it
 	local settingsPanel = SettingsPanel
-	if not (settingsPanel and settingsPanel:IsShown()) then return end
+	if not (settingsPanel and settingsPanel:IsShown()) then
+		if frame and frame:IsShown() then Panel.Refresh() end
+		return
+	end
 	if not addon.Guide.DescribePreview() then return end
 	if not frame then build() end
 	if not previewing then shownBeforePreview = frame:IsShown() end

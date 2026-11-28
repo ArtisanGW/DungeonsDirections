@@ -1,7 +1,5 @@
-01_with-route-map.png: Left or right to the next stop, next to the route map
 02_first-stop.png: The turns from the entrance, with yards and rooms
 03_after-a-boss.png: After a boss: back to the route, then the turns
-04_with-small-map.png: With the small map, from its map icon
 05_shadowfang-keep.png: Shadowfang Keep: floor to floor, to Fenrus
 06_scholomance.png: Scholomance: the rooms you enter on the way
 07_maraudon.png: Maraudon: the jump down, read where it is
@@ -16,3 +14,6 @@
 16_class-icon-fabled-pixels.png: Or Fabled Pixels, among six styles
 17_hero-animated.gif: The Hero runs the way with you, fights and drinks
 18_stick-figure-animated.gif: Or a running stick figure in your class color
+19_boss-page.png: Read every boss fight before you pull
+20_run-clock.png: Made for speedruns: every run timed, your best kept
+21_compact.png: Compact: just the drawing and the turns
