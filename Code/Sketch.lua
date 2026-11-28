@@ -134,11 +134,11 @@ function Sketch.Smooth(points)
 	return kept
 end
 
--- A point "yards" along the segment from-to (both with yards).
+-- A point "yards" along the segment from-to (both with yards), with its yards.
 local function along(from, to, yards)
-	if to.yards == from.yards then return { x = to.x, y = to.y } end
+	if to.yards == from.yards then return { x = to.x, y = to.y, yards = to.yards } end
 	local share = (yards - from.yards) / (to.yards - from.yards)
-	return { x = from.x + (to.x - from.x) * share, y = from.y + (to.y - from.y) * share }
+	return { x = from.x + (to.x - from.x) * share, y = from.y + (to.y - from.y) * share, yards = yards }
 end
 
 -- What the drawing shows of shape (from Directions.LegShape): the way from "from" yards on, the stop,

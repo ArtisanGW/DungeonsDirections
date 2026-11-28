@@ -494,6 +494,24 @@ do
 	check(ends and rising, "pencil: both ends kept, yards still rise")
 	check(flat, "pencil: a small zigzag drawn straight")
 	check(#smooth > 4, "pencil: the corner drawn round")
+	-- the drawing itself, on a stand-in canvas: every stroke drawn, the walked part included
+	local strokes = 0
+	local function stub() return function() end end
+	local canvasStub = setmetatable({}, { __index = function(self, key)
+		if key == "CreateLine" or key == "CreateTexture" then
+			return function() strokes = strokes + (key == "CreateLine" and 1 or 0)
+				return setmetatable({}, { __index = function() return stub() end }) end
+		end
+		if key == "GetWidth" then return function() return 276 end end
+		if key == "GetHeight" then return function() return 140 end end
+		return stub()
+	end })
+	canvasStub.lines, canvasStub.mark = {}, setmetatable({}, { __index = function() return stub() end })
+	_G.CreateColorFromHexString = function() return { r = 0.2, g = 0.2, b = 0.2 } end
+	addon.settings = {}
+	local shape = { runs = { zigzag }, path = zigzag, stop = { x = 40, y = 30 }, length = 70 }
+	local ok, problem = pcall(addon.Sketch.Draw, canvasStub, shape, "boss", { low = 10, yards = 15, high = 20 })
+	check(ok and strokes > 4, "pencil: the drawing draws, walked part and all (" .. tostring(problem) .. ")")
 end
 
 -- The routes built in, without Forever Dungeon Routes: the same calls Guide.lua makes on it.
