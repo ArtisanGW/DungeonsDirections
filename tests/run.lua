@@ -441,6 +441,7 @@ end
 
 do
 	-- what to do in the boss fight, at the boss
+	_G.GetLocale = function() return "deDE" end
 	assert(loadfile("Code/BossTips.lua"))("ForeverDungeonRoutesCompanion", addon)
 	local BossTips = addon.BossTips
 	local points = BossTips.Points("position varies; interrupt Sleep and Healing Touch ;")
@@ -458,6 +459,28 @@ do
 	check(BossTips.For({ kind = "boss", dungeon = "Test", step = 3, note = "X" }, nil)[1] == "X",
 		"its fight started: what to do, the guess off too")
 	check(BossTips.For({ kind = "boss", dungeon = "Test", step = 3 }, nil) == nil, "a boss with no note: the turns")
+	addon.BossTipsData = { [2733] = { "Tank away from lava", "Uppercut knocks back" } }
+	_G.GetLocale = function() return "enUS" end
+	addon.settings = {}
+	local taragaman = { kind = "boss", dungeon = "Test", step = 9, encounters = { 2733 },
+		note = "Keep the tank away from the lava edge: his Uppercut knocks his target back" }
+	BossTips.FightStarted("Test:9")
+	check(BossTips.For(taragaman, nil)[1] == taragaman.note,
+		"Caveman boss tips off (the default): the route's note")
+	addon.settings.caveman = true
+	check(BossTips.For(taragaman, nil)[1] == "Tank away from lava", "Caveman boss tips on: the short lines")
+	check(BossTips.Short({ 9, 2733 }, "enUS")[2] == "Uppercut knocks back", "English: the short lines of the boss fight")
+	check(BossTips.Short({ 2733 }, "deDE") == nil and BossTips.Short({ 1 }, "enUS") == nil,
+		"another language, or a boss with no short lines: the route's note")
+	assert(loadfile("Code/BossTipsData.lua"))("ForeverDungeonRoutesCompanion", addon)
+	local short = 0
+	for _, lines in pairs(addon.BossTipsData) do
+		short = short + 1
+		local fine = #lines >= 1 and #lines <= 4
+		for _, line in ipairs(lines) do fine = fine and #line <= 40 and not line:find("[\128-\255]") end
+		if not fine then check(false, "short lines: 1 to 4, at most 40 letters, plain (" .. lines[1] .. ")") end
+	end
+	check(short > 100, "short lines for " .. short .. " boss fights")
 end
 
 print(("%d passed, %d failed"):format(passes, failures))

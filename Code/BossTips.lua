@@ -1,7 +1,9 @@
 local _, addon = ...
 
--- What to do in the boss fight, shown in place of the turns when you are at the boss: the stop's note
--- from the route (its tooltip on the route map), cut into points, the first one larger. It shows from
+-- What to do in the boss fight, shown in place of the turns when you are at the boss: a few short
+-- lines, the most important first and larger. With "Caveman boss tips" on, in English, they come from
+-- BossTipsData.lua (the route's notes cut short); otherwise the stop's note from the route (its
+-- tooltip on the route map), cut into points. It shows from
 -- the start of the boss's fight, or with "Guess where you are" on once you may be within NEAR_YARDS of
 -- the boss, and stays until the step changes (after a wipe too). The game's Adventure Guide can't
 -- give these: Forever turns it off (EncounterJournalDisabled game rule, empty in Ragefire Chasm,
@@ -34,6 +36,15 @@ function BossTips.FightStarted(stepKey)
 	shownFor = stepKey
 end
 
+-- The short English lines of a boss fight from BossTipsData.lua (encounters: the stop's IDs), else nil.
+function BossTips.Short(encounters, locale)
+	if not (encounters and addon.BossTipsData and (locale == "enUS" or locale == "enGB")) then return nil end
+	for _, encounterID in ipairs(encounters) do
+		if addon.BossTipsData[encounterID] then return addon.BossTipsData[encounterID] end
+	end
+	return nil
+end
+
 -- The points to show for step (Guide.Describe) instead of its turns, else nil.
 function BossTips.For(step, estimate)
 	if step.kind ~= "boss" or step.done or not step.note then return nil end
@@ -42,6 +53,7 @@ function BossTips.For(step, estimate)
 		shownFor = stepKey
 	end
 	if shownFor ~= stepKey then return nil end
-	local points = BossTips.Points(step.note)
+	local short = addon.settings and addon.settings.caveman and BossTips.Short(step.encounters, GetLocale())
+	local points = short or BossTips.Points(step.note)
 	return #points > 0 and points or nil
 end

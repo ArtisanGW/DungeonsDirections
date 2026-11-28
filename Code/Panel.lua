@@ -192,7 +192,7 @@ function Panel.Refresh()
 	end
 	if tips then
 		numbered = {}
-		for index = 2, #tips do numbered[#numbered + 1] = "- " .. tips[index] end
+		for index = 2, #tips do numbered[#numbered + 1] = tips[index] end
 	end
 	frame.Lines:SetText(table.concat(numbered, "\n"))
 	local note = not tips and step.note -- the tips are the note

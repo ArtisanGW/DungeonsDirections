@@ -8,6 +8,7 @@ local _, addon = ...
 --   Directions.lua                     a route turned into directions: "Right, 25 yd"
 --   Guide.lua                          which stop of the route comes next, and what to read for it
 --   Progress.lua                       how far along the step you probably are
+--   BossTipsData.lua                   the boss notes cut to a few short words (Caveman boss tips)
 --   BossTips.lua                       what to do in the boss fight, at the boss
 --   Sketch.lua                         the drawing of the step, seen from above
 --   Panel.lua                          the small window with the step to walk

@@ -1,6 +1,6 @@
 local _, addon = ...
 
--- The options page (Options > AddOns > Forever Dungeon Routes Companion): one checkbox, so the
+-- The options page (Options > AddOns > Forever Dungeon Routes Companion): checkboxes only, so the
 -- controller can move through the page.
 
 local SettingsPage = {}
@@ -17,5 +17,12 @@ function SettingsPage.Register()
 		.. "Inside dungeons the game hides where you stand and which way you face, so the yards you walk "
 		.. "are counted as if you walked the route. A boss kill and a named room set the guess right "
 		.. "again; /fdrc reset starts the step again from its start.")
+	local caveman = Settings.RegisterAddOnSetting(category, "ForeverDungeonRoutesCompanion_caveman", "caveman",
+		addon.settings, Settings.VarType.Boolean, "Caveman boss tips", false)
+	caveman:SetValueChangedCallback(function() addon.Panel.Refresh() end)
+	Settings.CreateCheckbox(category, caveman,
+		"At a boss, what to do in its fight in a few short words, the most important first:\n"
+		.. "Tank away from lava\nUppercut knocks back\n\n"
+		.. "English only. Off, or in another language, the window shows the boss's note from the route.")
 	Settings.RegisterAddOnCategory(category)
 end
