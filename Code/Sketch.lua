@@ -8,8 +8,8 @@ local _, addon = ...
 -- colour; the colours of the way, the start and the guess are picked in Options too. With "Guess where you are" on (Progress.lua) the
 -- walked part fades and the drawing zooms in on the rest of the way, keeping KEEP_BEHIND_YARDS behind
 -- the guess in sight in case the guess is wrong. The guess's mark is the "You are here icon" picked
--- in Options (HERE_ICONS): a dot, a dot with a ring, a stick figure, or your class's icon from the
--- Jiberish Icons addon.
+-- in Options (HERE_ICONS): a dot, a dot with a ring, a stick figure, a pixel-art adventurer with the
+-- head of your race, or your class's icon from the Jiberish Icons addon.
 
 local Sketch = {}
 addon.Sketch = Sketch
@@ -36,12 +36,15 @@ Sketch.BOSS_ICONS = {
 --   atlas     the game's dot, in the guess's colour
 --   ring      a small dot with a circle around it, drawn in the guess's colour
 --   figure    a stick figure, drawn in your class's colour
+--   adventurer  a pixel-art adventurer in your class's colour, its head the face of your race and sex
+--             from the game's character creation (RaceHeadAtlas); the dot when the game has no such face
 --   jiberish  your class's icon from a sheet of the Jiberish Icons addon (size: the sheet's pixels),
 --             only with "Jiberish class icons" on and that addon loaded: the dot otherwise
 Sketch.HERE_ICONS = {
 	{ name = "Dot", atlas = "WhiteDotCircle-RaidBlips" }, -- a dot in a ring, as party members on the map
 	{ name = "Dot with a ring", ring = true },
 	{ name = "Stick figure", figure = true },
+	{ name = "Adventurer", adventurer = true },
 	{ name = "Fabled", jiberish = "fabled", size = 1024 },
 	{ name = "Fabled Pixels", jiberish = "fabledpixels", size = 1024 },
 	{ name = "Fabled Pixels 2", jiberish = "fabledpixelsv2", size = 1024 },
@@ -49,6 +52,7 @@ Sketch.HERE_ICONS = {
 	{ name = "Fabled Regalia", jiberish = "fabledregalia", size = 2048 },
 	{ name = "Fabled Class", jiberish = "fabledclass", size = 2048 },
 }
+local FEMALE_SEX = 3 -- UnitSex: 2 male, 3 female
 -- Jiberish Icons, an addon of its own: named only to check it is loaded and for its class sheets.
 -- A sheet is JIBERISH_COLUMNS cells wide and high; each class's cell { column, row } from the left
 -- and the top, measured on the pictures.
@@ -96,10 +100,22 @@ function Sketch.JiberishTexture(icon)
 		cell[2] / JIBERISH_COLUMNS, (cell[2] + 1) / JIBERISH_COLUMNS
 end
 
+-- The face of your race and sex, as character creation shows it: the atlas "raceicon128-tauren-male"
+-- (GetRaceAtlas knows the races whose atlas has another name: scourge is undead). Nil when the game
+-- has no such atlas.
+function Sketch.RaceHeadAtlas()
+	local _, raceFileName = UnitRace("player")
+	if not raceFileName then return nil end
+	local sexName = UnitSex("player") == FEMALE_SEX and "female" or "male"
+	local atlas = GetRaceAtlas(raceFileName:lower(), sexName, true)
+	return C_Texture.GetAtlasInfo(atlas) and atlas or nil
+end
+
 -- The "you are here" icon picked in Options (its number in HERE_ICONS); a Jiberish one that can't be
--- drawn is the dot.
+-- drawn is the dot, and so is the adventurer without a face for its head.
 function Sketch.HereIcon()
 	local icon = Sketch.HERE_ICONS[addon.settings.hereIcon or 1] or Sketch.HERE_ICONS[1]
+	if icon.adventurer and not Sketch.RaceHeadAtlas() then return Sketch.HERE_ICONS[1] end
 	if icon.jiberish and not (Sketch.JiberishOn() and Sketch.JiberishTexture(icon)) then return Sketch.HERE_ICONS[1] end
 	return icon
 end
@@ -126,6 +142,56 @@ local FIGURE_STROKES = {
 	{ 0, -2, 3.5, -7.5 }, -- right leg
 }
 local RING_PIECES = 16
+-- The adventurer: pixel art, a letter a pixel, the top row first. Its inks are in ADVENTURER_INKS; C is
+-- your class's colour and c a darker shade of it. It carries a pack on its back and a sword. Its
+-- head is the face of your race, round, ADVENTURER_HEAD_PIXELS wide, over the top
+-- ADVENTURER_HEAD_OVERLAP rows; it stands on the guess, its middle ADVENTURER_MIDDLE pixels from
+-- its left edge.
+local ADVENTURER_ROWS = {
+	"...ooooooo.o.",
+	".ooCCCCCCCoso",
+	"oPocCCCCCcoso",
+	"oPocCCCCCcoso",
+	"oPocCCCCCcGGG",
+	"oPohBBGBBhhGo",
+	"..oCCCcCCCo..",
+	"...oLLoLLo...",
+	"...oTToTTo...",
+	"..oTTToTTTo..",
+}
+local ADVENTURER_INKS = {
+	o = { 0.13, 0.10, 0.08 }, -- the outline
+	P = { 0.55, 0.36, 0.18 }, -- the pack
+	B = { 0.30, 0.19, 0.10 }, -- the belt
+	G = { 0.95, 0.78, 0.25 }, -- gold: the buckle and the sword's hilt
+	L = { 0.32, 0.30, 0.36 }, -- the trousers
+	T = { 0.42, 0.26, 0.13 }, -- the boots
+	s = { 0.80, 0.84, 0.88 }, -- the sword's steel
+	h = { 0.85, 0.66, 0.48 }, -- the hands
+}
+local ADVENTURER_SHADE = 0.65
+local ADVENTURER_HEAD_PIXELS, ADVENTURER_HEAD_OVERLAP, ADVENTURER_MIDDLE = 10, 2, 6.5
+local ADVENTURER_SIZE = 36 -- its height on the drawing, head and all
+
+-- The pixels of rows as rectangles: each row's stretches of one ink, { column, row, length, ink },
+-- columns from the left and rows from the bottom, both from 0.
+local function pixelRuns(rows)
+	local runs = {}
+	for rowIndex, row in ipairs(rows) do
+		local column = 1
+		while column <= #row do
+			local ink = row:sub(column, column)
+			local last = column
+			while row:sub(last + 1, last + 1) == ink do last = last + 1 end
+			if ink ~= "." then
+				runs[#runs + 1] = { column = column - 1, row = #rows - rowIndex, length = last - column + 1, ink = ink }
+			end
+			column = last + 1
+		end
+	end
+	return runs
+end
+local ADVENTURER_RUNS = pixelRuns(ADVENTURER_ROWS)
 local CLICK_REACH = 15 -- a click this many pixels from the way still lands on it
 local CLICK_TIE = 1    -- two passes of the way this close in pixels to a click are as near
 
@@ -138,6 +204,12 @@ function Sketch.Create(parent, width)
 	canvas.spanLines = {}
 	canvas.guess = canvas:CreateTexture(nil, "OVERLAY")
 	canvas.hereLines = {}
+	canvas.herePixels = {}
+	canvas.head = canvas:CreateTexture(nil, "OVERLAY", nil, 1)
+	local headRound = canvas:CreateMaskTexture()
+	headRound:SetTexture(ROUND_MASK, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+	headRound:SetAllPoints(canvas.head)
+	canvas.head:AddMaskTexture(headRound)
 	canvas.ringDot = canvas:CreateTexture(nil, "OVERLAY")
 	canvas.ringDot:SetSize(RING_DOT_SIZE, RING_DOT_SIZE)
 	local round = canvas:CreateMaskTexture()
@@ -318,10 +390,38 @@ function Sketch.Draw(canvas, shape, kind, estimate)
 	mark:SetPoint("CENTER", canvas, "BOTTOMLEFT", place(shape.stop))
 end
 
+-- Draws the adventurer standing on guessX, guessY: its body as rectangles from canvas.herePixels (kept
+-- and used again; returns how many are in use), its head in canvas.head.
+local function drawAdventurer(canvas, guessX, guessY, bodyColor)
+	local rowCount = #ADVENTURER_ROWS
+	local pixel = ADVENTURER_SIZE / (rowCount - ADVENTURER_HEAD_OVERLAP + ADVENTURER_HEAD_PIXELS)
+	local left = guessX - ADVENTURER_MIDDLE * pixel
+	for used, run in ipairs(ADVENTURER_RUNS) do
+		local rectangle = canvas.herePixels[used]
+		if not rectangle then
+			rectangle = canvas:CreateTexture(nil, "OVERLAY")
+			canvas.herePixels[used] = rectangle
+		end
+		local color = ADVENTURER_INKS[run.ink] or bodyColor
+		local shade = run.ink == "c" and ADVENTURER_SHADE or 1
+		rectangle:SetColorTexture(color[1] * shade, color[2] * shade, color[3] * shade, 1)
+		rectangle:SetSize(run.length * pixel, pixel)
+		rectangle:ClearAllPoints()
+		rectangle:SetPoint("BOTTOMLEFT", canvas, "BOTTOMLEFT", left + run.column * pixel, guessY + run.row * pixel)
+		rectangle:Show()
+	end
+	canvas.head:SetAtlas(Sketch.RaceHeadAtlas())
+	canvas.head:SetSize(ADVENTURER_HEAD_PIXELS * pixel, ADVENTURER_HEAD_PIXELS * pixel)
+	canvas.head:ClearAllPoints()
+	canvas.head:SetPoint("BOTTOM", canvas, "BOTTOMLEFT", guessX, guessY + (rowCount - ADVENTURER_HEAD_OVERLAP) * pixel)
+	return #ADVENTURER_RUNS
+end
+
 -- Draws the "you are here" icon at guessX, guessY on the canvas (icon nil: none): a picture in
--- canvas.guess, the ring's dot in canvas.ringDot, the ring and the stick figure in lines.
+-- canvas.guess, the ring's dot in canvas.ringDot, the ring and the stick figure in lines, the
+-- adventurer in rectangles and canvas.head.
 local function drawHere(canvas, icon, guessX, guessY, guessColor)
-	local used = 0
+	local used, usedPixels = 0, 0
 	local picture = icon ~= nil and (icon.atlas or icon.jiberish) ~= nil
 	if picture then
 		local size = GUESS_SIZE
@@ -354,7 +454,11 @@ local function drawHere(canvas, icon, guessX, guessY, guessColor)
 			drawn:SetStartPoint("BOTTOMLEFT", canvas, guessX + stroke[1] * FIGURE_SCALE, originY + stroke[2] * FIGURE_SCALE)
 			drawn:SetEndPoint("BOTTOMLEFT", canvas, guessX + stroke[3] * FIGURE_SCALE, originY + stroke[4] * FIGURE_SCALE)
 		end
+	elseif icon and icon.adventurer then
+		usedPixels = drawAdventurer(canvas, guessX, guessY, Sketch.ClassColor() or guessColor)
 	end
+	canvas.head:SetShown(icon ~= nil and icon.adventurer == true)
+	for i = usedPixels + 1, #canvas.herePixels do canvas.herePixels[i]:Hide() end
 	canvas.guess:SetShown(picture)
 	canvas.ringDot:SetShown(icon ~= nil and icon.ring == true)
 	for i = used + 1, #canvas.hereLines do canvas.hereLines[i]:Hide() end

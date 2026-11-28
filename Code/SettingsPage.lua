@@ -36,13 +36,17 @@ function SettingsPage.ShowLink(optionalAddon)
 	})
 end
 
--- The "You are here icon" slider's value: the icon's picture, when it has one, and its name. A
--- Jiberish icon that can't be drawn shows the dot it falls back to.
+-- The "You are here icon" slider's value: the icon's picture, when it has one (the adventurer: the
+-- face of your race), and its name. An icon that can't be drawn shows the dot it falls back to.
 function SettingsPage.HereIconLabel(value)
 	local icons = addon.Sketch.HERE_ICONS
 	local icon = icons[math.floor(value + 0.5)] or icons[1]
 	local dot = CreateAtlasMarkup(icons[1].atlas, 16, 16)
 	if icon.atlas then return dot .. " " .. icon.name end
+	if icon.adventurer then
+		local headAtlas = addon.Sketch.RaceHeadAtlas()
+		return (headAtlas and CreateAtlasMarkup(headAtlas, 16, 16) or dot) .. " " .. icon.name
+	end
 	if not icon.jiberish then return icon.name end
 	local file, left, right, top, bottom
 	if addon.Sketch.JiberishOn() then file, left, right, top, bottom = addon.Sketch.JiberishTexture(icon) end

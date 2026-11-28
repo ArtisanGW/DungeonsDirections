@@ -627,6 +627,17 @@ do
 		DoesAddOnExist = function(name) return game.installed[name] == true end,
 	}
 	_G.CreateColorFromHexString = function() return { r = 0.2, g = 0.4, b = 0.6 } end
+	-- the race faces, as the game names them (SharedUtils.lua)
+	game.race, game.sex, game.atlases = "Tauren", 2, { ["raceicon128-tauren-male"] = true,
+		["raceicon128-tauren-female"] = true, ["raceicon128-undead-female"] = true }
+	_G.UnitRace = function() return "Race", game.race, 6 end
+	_G.UnitSex = function() return game.sex end
+	_G.GetRaceAtlas = function(raceName, gender, useHiRez)
+		local fixed = { highmountaintauren = "highmountain", lightforgeddraenei = "lightforged", scourge = "undead",
+			zandalaritroll = "zandalari" }
+		return (useHiRez and "raceicon128-%s-%s" or "raceicon-%s-%s"):format(fixed[raceName] or raceName, gender)
+	end
+	_G.C_Texture = { GetAtlasInfo = function(atlas) return game.atlases[atlas] and {} or nil end }
 	addon.settings = {}
 	check(Sketch.HereIcon() == Sketch.HERE_ICONS[1] and Sketch.HERE_ICONS[1].atlas == "WhiteDotCircle-RaidBlips",
 		"here icon: the dot by default")
@@ -634,10 +645,27 @@ do
 	check(Sketch.HereIcon().ring == true, "here icon: the dot with a ring")
 	addon.settings.hereIcon = 3
 	check(Sketch.HereIcon().figure == true, "here icon: the stick figure")
-	local fabled
+	local fabled, adventurer
+	local jiberishLast = true
 	for index, icon in ipairs(Sketch.HERE_ICONS) do
 		if icon.jiberish == "fabled" then fabled = index end
+		if icon.adventurer then adventurer = index end
+		if fabled and not icon.jiberish then jiberishLast = false end
 	end
+	check(adventurer == 4 and jiberishLast, "here icon: the adventurer among the game's icons, the Jiberish ones last")
+	addon.settings.hereIcon = adventurer
+	check(Sketch.RaceHeadAtlas() == "raceicon128-tauren-male" and Sketch.HereIcon().adventurer == true,
+		"here icon: the adventurer, a male tauren's face")
+	game.sex = 3
+	check(Sketch.RaceHeadAtlas() == "raceicon128-tauren-female", "here icon: a female tauren's face")
+	game.race = "Scourge"
+	check(Sketch.RaceHeadAtlas() == "raceicon128-undead-female", "here icon: scourge is undead")
+	game.sex = 1
+	check(Sketch.RaceHeadAtlas() == nil and Sketch.HereIcon() == Sketch.HERE_ICONS[1],
+		"here icon: no face for the race and sex (a male by default): the dot")
+	game.race = nil
+	check(Sketch.RaceHeadAtlas() == nil and Sketch.HereIcon() == Sketch.HERE_ICONS[1], "here icon: no race yet: the dot")
+	game.race, game.sex = "Tauren", 2
 	addon.settings.hereIcon = fabled
 	check(Sketch.HereIcon() == Sketch.HERE_ICONS[1], "here icon: Jiberish not loaded, box off: the dot")
 	addon.settings.jiberish = true
@@ -669,9 +697,18 @@ do
 			return function(_, ...) calls[method] = { ... } end
 		end })
 	end
-	local canvas = { guess = recorder(), ringDot = recorder(), spanLines = {}, hereLines = {}, lines = {},
-		place = function(point) return point.x, point.y end }
+	local canvas = { guess = recorder(), ringDot = recorder(), head = recorder(), spanLines = {}, hereLines = {},
+		herePixels = {}, lines = {}, place = function(point) return point.x, point.y end }
 	function canvas.CreateLine() return recorder() end
+	function canvas.CreateTexture() return recorder() end
+	local function shownPixels()
+		local count = 0
+		for _, made in ipairs(canvas.herePixels) do
+			if made.calls.Show then count = count + 1 end
+			made.calls.Show = nil
+		end
+		return count
+	end
 	local function shownLines()
 		local count = 0
 		for _, made in ipairs(canvas.hereLines) do
@@ -706,12 +743,39 @@ do
 	local figureLine = canvas.hereLines[20].calls
 	check(figureLine.SetColorTexture[1] == 1 and figureLine.SetColorTexture[2] == 0.49 and figureLine.SetThickness[1] == 2.5
 		and shownLines() == 20, "mark: the stick figure in the class's color, drawn bold")
+	-- the adventurer: rectangles in the class's color, its feet on the guess, the race's face above
+	addon.settings.hereIcon = adventurer
+	Sketch.Mark(canvas, shape, estimate)
+	local head = canvas.head.calls
+	local pixels = shownPixels()
+	local lowest, classColored = math.huge, 0
+	for _, made in ipairs(canvas.herePixels) do
+		lowest = math.min(lowest, made.calls.SetPoint[5])
+		local color = made.calls.SetColorTexture
+		if color[1] == 1 and color[2] == 0.49 and color[3] == 0.04 then classColored = classColored + 1 end
+	end
+	check(pixels > 20 and pixels == #canvas.herePixels and lowest == 50 and classColored >= 5 and shownLines() == 0
+		and guess.SetShown[1] == false, "mark: the adventurer's body, " .. pixels .. " rectangles standing on the guess")
+	check(head.SetAtlas[1] == "raceicon128-tauren-male" and head.SetShown[1] == true and head.SetPoint[4] == 0
+		and head.SetPoint[5] > 50, "mark: the adventurer's head, the race's face above the guess")
+	addon.settings.hereIcon = 3
+	Sketch.Mark(canvas, shape, estimate)
+	local pixelsHidden = true
+	for _, made in ipairs(canvas.herePixels) do pixelsHidden = pixelsHidden and made.calls.Hide ~= nil end
+	check(head.SetShown[1] == false and pixelsHidden and shownPixels() == 0 and shownLines() == 20,
+		"mark: another icon picked, the adventurer hidden")
+	game.atlases = {}
+	addon.settings.hereIcon = adventurer
+	Sketch.Mark(canvas, shape, estimate)
+	check(guess.SetAtlas[1] == "WhiteDotCircle-RaidBlips" and guess.SetShown[1] == true and head.SetShown[1] == false
+		and shownPixels() == 0, "mark: no face for the race, the dot drawn")
+	game.atlases = { ["raceicon128-tauren-male"] = true }
 	_G.RAID_CLASS_COLORS = nil
 	Sketch.Mark(canvas, shape, nil)
 	local hidden = true
 	for _, made in ipairs(canvas.hereLines) do hidden = hidden and made.calls.Hide ~= nil end
-	check(guess.SetShown[1] == false and canvas.ringDot.calls.SetShown[1] == false and hidden and shownLines() == 0,
-		"mark: no guess, nothing drawn")
+	check(guess.SetShown[1] == false and canvas.ringDot.calls.SetShown[1] == false and hidden and shownLines() == 0
+		and head.SetShown[1] == false and shownPixels() == 0, "mark: no guess, nothing drawn")
 
 	-- the options page: the slider's label, and a "Get the addon" button for each optional addon missing
 	assert(loadfile("Code/SettingsPage.lua"))("DungeonDirections", addon)
@@ -719,6 +783,10 @@ do
 	_G.CreateAtlasMarkup = function(atlas) return "<" .. atlas .. ">" end
 	check(SettingsPage.HereIconLabel(1) == "<WhiteDotCircle-RaidBlips> Dot" and SettingsPage.HereIconLabel(3) == "Stick figure",
 		"options: the dot's picture and name, the stick figure's name")
+	check(SettingsPage.HereIconLabel(adventurer) == "<raceicon128-tauren-male> Adventurer", "options: the adventurer, the race's face")
+	game.atlases = {}
+	check(SettingsPage.HereIconLabel(adventurer) == "<WhiteDotCircle-RaidBlips> Adventurer", "options: no face, the dot it falls back to")
+	game.atlases = { ["raceicon128-tauren-male"] = true }
 	check(SettingsPage.HereIconLabel(fabled)
 		== "|TInterface\\AddOns\\JiberishIcons\\Media\\Class\\fabled.tga:16:16:0:0:1024:1024:384:512:0:128|t Fabled",
 		"options: the class icon's cell in pixels (" .. SettingsPage.HereIconLabel(fabled) .. ")")
@@ -771,15 +839,15 @@ do
 		"options: Preview first; neither addon installed, a Get the addon button each")
 	table.remove(page.buttons, 1)
 	addon.settings.jiberish, game.loaded.JiberishIcons = false, true
-	check(hereRow().max == 3, "options: Jiberish class icons off, the slider has the game's 3 icons only")
+	check(hereRow().max == 4, "options: Jiberish class icons off, the slider has the game's 4 icons only")
 	addon.settings.jiberish = true
 	page.onLayout(nil, {})
-	check(hereRow().max == 3, "options: another page drawn, this slider left alone")
+	check(hereRow().max == 4, "options: another page drawn, this slider left alone")
 	page.onLayout(nil, page.layout)
 	check(hereRow().max == #Sketch.HERE_ICONS, "options: box on, the page drawn again: the slider has the Jiberish styles")
 	game.loaded.JiberishIcons = false
 	page.onLayout(nil, page.layout)
-	check(hereRow().max == 3, "options: box on but Jiberish not loaded: the game's icons only")
+	check(hereRow().max == 4, "options: box on but Jiberish not loaded: the game's icons only")
 	addon.settings.jiberish = false
 	check(page.settings.hereIcon.default == 1 and page.settings.hereIcon.label == "You are here icon"
 		and page.settings.jiberish.default == false and page.settings.jiberish.label == "Jiberish class icons",
