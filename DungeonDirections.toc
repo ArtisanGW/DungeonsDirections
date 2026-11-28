@@ -24,5 +24,6 @@ Code/BossTips.lua
 Code/Sketch.lua
 Code/Panel.lua
 Code/RouteMapButtons.lua
+Code/Popup.lua
 Code/SettingsPage.lua
 Code/DungeonDirections.lua

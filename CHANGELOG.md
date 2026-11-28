@@ -7,6 +7,9 @@
 - The window is a page of quest parchment, in the game's own art; the icon is the game's map icon.
 - The way is drawn as a pencil sketch: smooth strokes with round corners.
 - Options: the colors of the way, the start and where you are, and the boss icon (a skull by default).
+- Options, You are here icon: the mark where you probably are is a dot (as before), a dot with a ring or a stick figure.
+- Options, Jiberish class icons (off by default): with the JiberishUI Icons addon, the You are here icon can be your class's icon in six of its Fabled styles.
+- Options: a Get the addon button for Forever Dungeon Routes and for JiberishUI Icons while they aren't installed, with the link to copy.
 - The window draws the way to the next stop, seen from above: up is the way you face at the start of the step, a chevron marks you and a skull the boss.
 - The window opens by itself when you enter a dungeon.
 - /ddir reset goes back to the step after the last boss down.

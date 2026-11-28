@@ -610,5 +610,159 @@ do
 	check(routes.Room:At("sm_library", roomBox[1], roomBox[2], roomBox[3]) ~= nil, "built in: the room at a box's centre")
 end
 
+-- The "you are here" icon: the dot by default, a ring, a stick figure, or the class's Jiberish icon.
+do
+	local Sketch = addon.Sketch
+	local game = { class = "DRUID", loaded = {}, installed = {} }
+	_G.UnitClass = function() return "Druid", game.class end
+	_G.C_AddOns = {
+		IsAddOnLoaded = function(name) return game.loaded[name] == true end,
+		DoesAddOnExist = function(name) return game.installed[name] == true end,
+	}
+	_G.CreateColorFromHexString = function() return { r = 0.2, g = 0.4, b = 0.6 } end
+	addon.settings = {}
+	check(Sketch.HereIcon() == Sketch.HERE_ICONS[1] and Sketch.HERE_ICONS[1].atlas == "WhiteDotCircle-RaidBlips",
+		"here icon: the dot by default")
+	addon.settings.hereIcon = 2
+	check(Sketch.HereIcon().ring == true, "here icon: the dot with a ring")
+	addon.settings.hereIcon = 3
+	check(Sketch.HereIcon().figure == true, "here icon: the stick figure")
+	local fabled
+	for index, icon in ipairs(Sketch.HERE_ICONS) do
+		if icon.jiberish == "fabled" then fabled = index end
+	end
+	addon.settings.hereIcon = fabled
+	check(Sketch.HereIcon() == Sketch.HERE_ICONS[1], "here icon: Jiberish not loaded, box off: the dot")
+	addon.settings.jiberish = true
+	check(Sketch.HereIcon() == Sketch.HERE_ICONS[1], "here icon: Jiberish not loaded: the dot")
+	addon.settings.jiberish, game.loaded.JiberishIcons = false, true
+	check(Sketch.HereIcon() == Sketch.HERE_ICONS[1], "here icon: Jiberish loaded, box off: the dot")
+	addon.settings.jiberish = true
+	check(Sketch.HereIcon().jiberish == "fabled", "here icon: Jiberish loaded and box on: its class icon")
+	local file, left, right, top, bottom = Sketch.JiberishTexture(Sketch.HereIcon())
+	check(file == "Interface\\AddOns\\JiberishIcons\\Media\\Class\\fabled.tga" and left == 3 / 8 and right == 4 / 8
+		and top == 0 and bottom == 1 / 8, "here icon: the druid's cell, fourth of the top row")
+	game.class = "DEATHKNIGHT"
+	_, left, right, top, bottom = Sketch.JiberishTexture(Sketch.HereIcon())
+	check(left == 1 / 8 and right == 2 / 8 and top == 2 / 8 and bottom == 3 / 8, "here icon: the death knight's cell")
+	game.class = "TINKER"
+	check(Sketch.HereIcon() == Sketch.HERE_ICONS[1], "here icon: a class the sheets don't have: the dot")
+	local sizes = true
+	for _, icon in ipairs(Sketch.HERE_ICONS) do
+		if icon.jiberish then
+			sizes = sizes and icon.size == ((icon.jiberish == "fabledregalia" or icon.jiberish == "fabledclass") and 2048 or 1024)
+		end
+	end
+	check(sizes, "here icon: each Jiberish sheet's size")
+
+	-- the mark itself, on a stand-in canvas that notes what is called on its textures and lines
+	local function recorder()
+		local calls = {}
+		return setmetatable({ calls = calls }, { __index = function(_, method)
+			return function(_, ...) calls[method] = { ... } end
+		end })
+	end
+	local canvas = { guess = recorder(), ringDot = recorder(), spanLines = {}, hereLines = {}, lines = {},
+		place = function(point) return point.x, point.y end }
+	function canvas.CreateLine() return recorder() end
+	local function shownLines()
+		local count = 0
+		for _, made in ipairs(canvas.hereLines) do
+			if made.calls.Show then count = count + 1 end
+			made.calls.Show = nil
+		end
+		return count
+	end
+	local path = { { x = 0, y = 0, yards = 0 }, { x = 0, y = 100, yards = 100 } }
+	local shape = { runs = { path }, path = path, stop = { x = 0, y = 100 }, length = 100 }
+	local estimate = { low = 40, yards = 50, high = 60 }
+	game.class = "DRUID"
+	Sketch.Mark(canvas, shape, estimate)
+	local guess = canvas.guess.calls
+	check(guess.SetTexture[1] == file and guess.SetTexCoord[1] == 3 / 8 and guess.SetTexCoord[4] == 1 / 8
+		and guess.SetVertexColor[1] == 1 and guess.SetShown[1] == true and guess.SetPoint[5] == 50,
+		"mark: the class icon, its cell, not tinted, at the guess")
+	addon.settings.hereIcon = 1
+	Sketch.Mark(canvas, shape, estimate)
+	check(guess.SetAtlas[1] == "WhiteDotCircle-RaidBlips" and guess.SetVertexColor[3] == 0.6 and guess.SetShown[1] == true
+		and canvas.ringDot.calls.SetShown[1] == false and shownLines() == 0, "mark: the dot, in the guess's color")
+	addon.settings.hereIcon = 2
+	Sketch.Mark(canvas, shape, estimate)
+	check(guess.SetShown[1] == false and canvas.ringDot.calls.SetShown[1] == true
+		and canvas.ringDot.calls.SetColorTexture[3] == 0.6 and shownLines() == 16, "mark: a dot and a ring of lines")
+	addon.settings.hereIcon = 3
+	Sketch.Mark(canvas, shape, estimate)
+	check(guess.SetShown[1] == false and canvas.ringDot.calls.SetShown[1] == false and shownLines() == 20,
+		"mark: the stick figure, a head and four strokes")
+	Sketch.Mark(canvas, shape, nil)
+	local hidden = true
+	for _, made in ipairs(canvas.hereLines) do hidden = hidden and made.calls.Hide ~= nil end
+	check(guess.SetShown[1] == false and canvas.ringDot.calls.SetShown[1] == false and hidden and shownLines() == 0,
+		"mark: no guess, nothing drawn")
+
+	-- the options page: the slider's label, and a "Get the addon" button for each optional addon missing
+	assert(loadfile("Code/SettingsPage.lua"))("DungeonDirections", addon)
+	local SettingsPage = addon.SettingsPage
+	_G.CreateAtlasMarkup = function(atlas) return "<" .. atlas .. ">" end
+	check(SettingsPage.HereIconLabel(1) == "<WhiteDotCircle-RaidBlips> Dot" and SettingsPage.HereIconLabel(3) == "Stick figure",
+		"options: the dot's picture and name, the stick figure's name")
+	check(SettingsPage.HereIconLabel(fabled)
+		== "|TInterface\\AddOns\\JiberishIcons\\Media\\Class\\fabled.tga:16:16:0:0:1024:1024:384:512:0:128|t Fabled",
+		"options: the class icon's cell in pixels (" .. SettingsPage.HereIconLabel(fabled) .. ")")
+	addon.settings.jiberish = false
+	check(SettingsPage.HereIconLabel(fabled) == "<WhiteDotCircle-RaidBlips> Fabled", "options: box off, the dot it falls back to")
+
+	local page
+	local function settingStub() return { SetValueChangedCallback = function(self, callback) self.callback = callback end } end
+	_G.MinimalSliderWithSteppersMixin = { Label = { Right = 1 } }
+	_G.CreateSettingsButtonInitializer = function(title, buttonText, onClick, tooltip, searchable)
+		return { title = title, buttonText = buttonText, onClick = onClick, tooltip = tooltip, searchable = searchable }
+	end
+	_G.Settings = {
+		VarType = { Boolean = "boolean", Number = "number", String = "string" },
+		RegisterVerticalLayoutCategory = function()
+			return {}, { AddInitializer = function(_, initializer) page.buttons[#page.buttons + 1] = initializer end }
+		end,
+		RegisterAddOnSetting = function(_, _, key, _, _, label, default)
+			page.settings[key] = settingStub()
+			page.settings[key].label, page.settings[key].default = label, default
+			return page.settings[key]
+		end,
+		CreateCheckbox = function() end, CreateColorSwatch = function() end, CreateSlider = function() end,
+		CreateSliderOptions = function(low, high) return { low = low, high = high, SetLabelFormatter = function() end } end,
+		RegisterAddOnCategory = function() end,
+	}
+	local function register()
+		page = { buttons = {}, settings = {} }
+		SettingsPage.Register()
+		return page
+	end
+	register()
+	check(#page.buttons == 2 and page.buttons[1].title == "JiberishUI Icons" and page.buttons[2].title == "Forever Dungeon Routes"
+		and page.buttons[1].buttonText == "Get the addon", "options: neither addon installed, a Get the addon button each")
+	check(page.settings.hereIcon.default == 1 and page.settings.hereIcon.label == "You are here icon"
+		and page.settings.jiberish.default == false and page.settings.jiberish.label == "Jiberish class icons",
+		"options: the dot and no Jiberish by default")
+	local refreshed = 0
+	addon.Panel = { Refresh = function() refreshed = refreshed + 1 end }
+	page.settings.hereIcon.callback()
+	page.settings.jiberish.callback()
+	check(refreshed == 2, "options: the icon and the box draw the window again")
+	local popup
+	addon.Popup = { Show = function(options) popup = options end }
+	page.buttons[1].onClick()
+	check(popup.copyText == "https://www.curseforge.com/wow/addons/jiberish-fabled-icons" and popup.buttons[1].reload == true,
+		"options: the button shows the link to copy and a Reload")
+	page.buttons[2].onClick()
+	check(popup.copyText == "https://www.curseforge.com/wow/addons/forever-dungeon-routes", "options: the routes addon's link")
+	game.installed.JiberishIcons = true
+	register()
+	check(#page.buttons == 1 and page.buttons[1].title == "Forever Dungeon Routes", "options: Jiberish installed, no button for it")
+	game.installed.ForeverDungeonRoutes = true
+	register()
+	check(#page.buttons == 0, "options: both installed, no buttons")
+	_G.Settings = nil
+end
+
 print(("%d passed, %d failed"):format(passes, failures))
 if failures > 0 then os.exit(1) end

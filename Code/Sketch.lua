@@ -7,7 +7,9 @@ local _, addon = ...
 -- is a ring, the stop the boss icon picked in Options (a skull by default) or a square in its kind's
 -- colour; the colours of the way, the start and the guess are picked in Options too. With "Guess where you are" on (Progress.lua) the
 -- walked part fades and the drawing zooms in on the rest of the way, keeping KEEP_BEHIND_YARDS behind
--- the guess in sight in case the guess is wrong.
+-- the guess in sight in case the guess is wrong. The guess's mark is the "You are here icon" picked
+-- in Options (HERE_ICONS): a dot, a dot with a ring, a stick figure, or your class's icon from the
+-- Jiberish Icons addon.
 
 local Sketch = {}
 addon.Sketch = Sketch
@@ -38,6 +40,34 @@ Sketch.BOSS_ICONS = {
 	{ name = "Boss", atlas = "worldquest-icon-boss" },
 	{ name = "Dungeon", atlas = "questlog-questtypeicon-dungeon" },
 }
+-- The "you are here" icons Options offers, the first by default:
+--   atlas     the game's dot, in the guess's colour
+--   ring      a small dot with a circle around it, drawn in the guess's colour
+--   figure    a stick figure, drawn in the guess's colour
+--   jiberish  your class's icon from a sheet of the Jiberish Icons addon (size: the sheet's pixels),
+--             only with "Jiberish class icons" on and that addon loaded: the dot otherwise
+Sketch.HERE_ICONS = {
+	{ name = "Dot", atlas = "WhiteDotCircle-RaidBlips" }, -- a dot in a ring, as party members on the map
+	{ name = "Dot with a ring", ring = true },
+	{ name = "Stick figure", figure = true },
+	{ name = "Fabled", jiberish = "fabled", size = 1024 },
+	{ name = "Fabled Pixels", jiberish = "fabledpixels", size = 1024 },
+	{ name = "Fabled Pixels 2", jiberish = "fabledpixelsv2", size = 1024 },
+	{ name = "Fabled Realm", jiberish = "fabledrealm", size = 1024 },
+	{ name = "Fabled Regalia", jiberish = "fabledregalia", size = 2048 },
+	{ name = "Fabled Class", jiberish = "fabledclass", size = 2048 },
+}
+-- Jiberish Icons, an addon of its own: named only to check it is loaded and for its class sheets.
+-- A sheet is JIBERISH_COLUMNS cells wide and high; each class's cell { column, row } from the left
+-- and the top, measured on the pictures.
+local JIBERISH_ADDON = "JiberishIcons"
+local JIBERISH_SHEET = "Interface\\AddOns\\JiberishIcons\\Media\\Class\\%s.tga"
+local JIBERISH_COLUMNS = 8
+local JIBERISH_CELLS = {
+	WARRIOR = { 0, 0 }, MAGE = { 1, 0 }, ROGUE = { 2, 0 }, DRUID = { 3, 0 }, EVOKER = { 4, 0 },
+	HUNTER = { 0, 1 }, SHAMAN = { 1, 1 }, PRIEST = { 2, 1 }, WARLOCK = { 3, 1 },
+	PALADIN = { 0, 2 }, DEATHKNIGHT = { 1, 2 }, MONK = { 2, 2 }, DEMONHUNTER = { 3, 2 },
+}
 -- the stop's kind, here and on the panel's stop name; other stops in the parchment's title ink
 Sketch.KIND_COLORS = { optional = { 0.10, 0.30, 0.60 }, rare = { 0.35, 0.35, 0.35 } }
 
@@ -51,6 +81,29 @@ end
 function Sketch.BossIcon()
 	return Sketch.BOSS_ICONS[addon.settings.bossIcon or 1] or Sketch.BOSS_ICONS[1]
 end
+
+-- Whether the Jiberish class icons may be drawn: "Jiberish class icons" on and the addon loaded.
+function Sketch.JiberishOn()
+	return addon.settings.jiberish == true and C_AddOns.IsAddOnLoaded(JIBERISH_ADDON) == true
+end
+
+-- Your class's picture on a Jiberish sheet: its file, then the cell's left, right, top and bottom
+-- edges as shares of the sheet. Nil for a class the sheets don't have.
+function Sketch.JiberishTexture(icon)
+	local _, classToken = UnitClass("player")
+	local cell = JIBERISH_CELLS[classToken]
+	if not cell then return nil end
+	return JIBERISH_SHEET:format(icon.jiberish), cell[1] / JIBERISH_COLUMNS, (cell[1] + 1) / JIBERISH_COLUMNS,
+		cell[2] / JIBERISH_COLUMNS, (cell[2] + 1) / JIBERISH_COLUMNS
+end
+
+-- The "you are here" icon picked in Options (its number in HERE_ICONS); a Jiberish one that can't be
+-- drawn is the dot.
+function Sketch.HereIcon()
+	local icon = Sketch.HERE_ICONS[addon.settings.hereIcon or 1] or Sketch.HERE_ICONS[1]
+	if icon.jiberish and not (Sketch.JiberishOn() and Sketch.JiberishTexture(icon)) then return Sketch.HERE_ICONS[1] end
+	return icon
+end
 local WALKED_ALPHA = 0.3     -- the part of the way behind the guess
 local KEEP_BEHIND_YARDS = 40 -- the way behind the guess still in the drawing
 local MIN_FIT_YARDS = 30     -- the drawing never zooms in closer than this many yards across
@@ -58,7 +111,19 @@ local MARK_SIZE = 14
 local SPAN_THICKNESS = 5 -- where you probably are (Progress.lua): the route drawn thicker there
 local SPAN_ALPHA = 0.35
 local GUESS_SIZE = 14
-local GUESS_ATLAS = "WhiteDotCircle-RaidBlips" -- a dot in a ring, as party members on the map
+local CLASS_ICON_SIZE = 20 -- a Jiberish class icon as the guess
+-- the dot with a ring: a small round dot, a circle of lines around it
+local RING_DOT_SIZE, RING_RADIUS, RING_THICKNESS = 5, 6, 1.5
+local ROUND_MASK = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
+-- The stick figure's strokes, in pixels from the guess: { fromX, fromY, toX, toY }; its head is a
+-- circle of FIGURE_HEAD_RADIUS around FIGURE_HEAD_Y above the guess.
+local FIGURE_THICKNESS, FIGURE_HEAD_RADIUS, FIGURE_HEAD_Y = 1.5, 2.5, 5.5
+local FIGURE_STROKES = {
+	{ 0, 3, 0, -2 },      -- body
+	{ -4, 0.5, 4, 1.5 },  -- arms, a little askew as a hand draws
+	{ 0, -2, -3, -8 },    -- left leg
+	{ 0, -2, 3.5, -7.5 }, -- right leg
+}
 local RING_PIECES = 16
 local CLICK_REACH = 15 -- a click this many pixels from the way still lands on it
 local CLICK_TIE = 1    -- two passes of the way this close in pixels to a click are as near
@@ -71,8 +136,13 @@ function Sketch.Create(parent, width)
 	canvas.mark:SetSize(MARK_SIZE, MARK_SIZE)
 	canvas.spanLines = {}
 	canvas.guess = canvas:CreateTexture(nil, "OVERLAY")
-	canvas.guess:SetAtlas(GUESS_ATLAS)
-	canvas.guess:SetSize(GUESS_SIZE, GUESS_SIZE)
+	canvas.hereLines = {}
+	canvas.ringDot = canvas:CreateTexture(nil, "OVERLAY")
+	canvas.ringDot:SetSize(RING_DOT_SIZE, RING_DOT_SIZE)
+	local round = canvas:CreateMaskTexture()
+	round:SetTexture(ROUND_MASK, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+	round:SetAllPoints(canvas.ringDot)
+	canvas.ringDot:AddMaskTexture(round)
 	return canvas
 end
 
@@ -247,8 +317,48 @@ function Sketch.Draw(canvas, shape, kind, estimate)
 	mark:SetPoint("CENTER", canvas, "BOTTOMLEFT", place(shape.stop))
 end
 
+-- Draws the "you are here" icon at guessX, guessY on the canvas (icon nil: none): a picture in
+-- canvas.guess, the ring's dot in canvas.ringDot, the ring and the stick figure in lines.
+local function drawHere(canvas, icon, guessX, guessY, guessColor)
+	local used = 0
+	local picture = icon ~= nil and (icon.atlas or icon.jiberish) ~= nil
+	if picture then
+		local size = GUESS_SIZE
+		if icon.atlas then
+			canvas.guess:SetAtlas(icon.atlas)
+			canvas.guess:SetVertexColor(guessColor[1], guessColor[2], guessColor[3])
+		else
+			local file, left, right, top, bottom = Sketch.JiberishTexture(icon)
+			canvas.guess:SetTexture(file)
+			canvas.guess:SetTexCoord(left, right, top, bottom)
+			canvas.guess:SetVertexColor(1, 1, 1)
+			size = CLASS_ICON_SIZE
+		end
+		canvas.guess:SetSize(size, size)
+		canvas.guess:ClearAllPoints()
+		canvas.guess:SetPoint("CENTER", canvas, "BOTTOMLEFT", guessX, guessY)
+	elseif icon and icon.ring then
+		canvas.ringDot:SetColorTexture(guessColor[1], guessColor[2], guessColor[3], 1)
+		canvas.ringDot:ClearAllPoints()
+		canvas.ringDot:SetPoint("CENTER", canvas, "BOTTOMLEFT", guessX, guessY)
+		used = ring(canvas, canvas.hereLines, used, guessX, guessY, RING_RADIUS, guessColor, RING_THICKNESS)
+	elseif icon and icon.figure then
+		used = ring(canvas, canvas.hereLines, used, guessX, guessY + FIGURE_HEAD_Y, FIGURE_HEAD_RADIUS, guessColor,
+			FIGURE_THICKNESS)
+		for _, stroke in ipairs(FIGURE_STROKES) do
+			used = used + 1
+			local drawn = line(canvas, used, guessColor, canvas.hereLines, FIGURE_THICKNESS, "OVERLAY")
+			drawn:SetStartPoint("BOTTOMLEFT", canvas, guessX + stroke[1], guessY + stroke[2])
+			drawn:SetEndPoint("BOTTOMLEFT", canvas, guessX + stroke[3], guessY + stroke[4])
+		end
+	end
+	canvas.guess:SetShown(picture)
+	canvas.ringDot:SetShown(icon ~= nil and icon.ring == true)
+	for i = used + 1, #canvas.hereLines do canvas.hereLines[i]:Hide() end
+end
+
 -- Where you probably are, on the drawing made last (Progress.Estimate; nil: no guess): the route
--- thicker from low to high yards along the step, a dot in a ring at the best guess.
+-- thicker from low to high yards along the step, the "you are here" icon at the best guess.
 function Sketch.Mark(canvas, shape, estimate)
 	local used = 0
 	local shown = estimate ~= nil and canvas.place ~= nil
@@ -265,13 +375,12 @@ function Sketch.Mark(canvas, shape, estimate)
 				drawn:SetEndPoint("BOTTOMLEFT", canvas, canvas.place(along(before, point, last)))
 			end
 		end
-		canvas.guess:SetVertexColor(guessColor[1], guessColor[2], guessColor[3])
-		canvas.guess:ClearAllPoints()
 		local alongX, alongY = addon.Directions.PointAt(shape, estimate.yards)
 		local guessX, guessY = canvas.place({ x = alongX, y = alongY })
-		canvas.guess:SetPoint("CENTER", canvas, "BOTTOMLEFT", guessX, guessY)
+		drawHere(canvas, Sketch.HereIcon(), guessX, guessY, guessColor)
+	else
+		drawHere(canvas)
 	end
-	canvas.guess:SetShown(shown)
 	for i = used + 1, #canvas.spanLines do canvas.spanLines[i]:Hide() end
 end
 

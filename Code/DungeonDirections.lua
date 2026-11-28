@@ -15,6 +15,7 @@ local _, addon = ...
 --   Sketch.lua                         the drawing of the step, seen from above
 --   Panel.lua                          the small window with the step to walk
 --   RouteMapButtons.lua                the map icon in the route map's windows
+--   Popup.lua                          a popup with a link to copy, for getting the optional addons
 --   SettingsPage.lua                   the options page
 --   DungeonDirections.lua  saved settings, the chat command, key bindings, events
 
