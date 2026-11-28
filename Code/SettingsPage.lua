@@ -37,13 +37,20 @@ function SettingsPage.ShowLink(optionalAddon)
 end
 
 -- The "You are here icon" slider's value: the icon's picture, when it has one (the adventurer: the
--- face of your race), and its name. An icon that can't be drawn shows the dot it falls back to.
+-- face of your race), and its name. An icon that can't be drawn shows the picture of what it falls
+-- back to: the hero the adventurer, the others the dot.
 function SettingsPage.HereIconLabel(value)
 	local icons = addon.Sketch.HERE_ICONS
 	local icon = icons[math.floor(value + 0.5)] or icons[1]
 	local dot = CreateAtlasMarkup(icons[1].atlas, 16, 16)
 	if icon.atlas then return dot .. " " .. icon.name end
-	if icon.adventurer then
+	if icon.hero and not addon.Sketch.heroMissing then
+		-- the hero's first frame, from its sheet
+		local sheet = addon.Figures.HERO
+		return ("|T%s:16:22:0:0:%d:%d:0:%d:0:%d|t %s"):format(sheet.file, sheet.sheetWidth, sheet.sheetHeight,
+			sheet.cellWidth, sheet.cellHeight, icon.name)
+	end
+	if icon.adventurer or icon.hero then
 		local headAtlas = addon.Sketch.RaceHeadAtlas()
 		return (headAtlas and CreateAtlasMarkup(headAtlas, 16, 16) or dot) .. " " .. icon.name
 	end
@@ -151,6 +158,8 @@ function SettingsPage.Register()
 		hereOptions:SetLabelFormatter(MinimalSliderWithSteppersMixin.Label.Right, SettingsPage.HereIconLabel)
 		hereRow = Settings.CreateSliderInitializer(hereIcon, hereOptions,
 			"The mark where you probably are on the drawing, with Guess where you are on.\n\n"
+			.. "Running stick figure and Hero run along the way as you walk, swing a sword while you fight "
+			.. "and drink while you drink or eat.\n\n"
 			.. "With Jiberish class icons on, also your class's icons from the JiberishUI Icons addon.")
 		return hereRow
 	end

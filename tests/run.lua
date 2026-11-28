@@ -259,6 +259,7 @@ do
 		and spans[2].name == "Cave" and math.abs(spans[2].enter - 450) <= 2 and spans[2].leave == shape.length,
 		"rooms on the way: the hall from 200 yd, the cave from 450 yd")
 	-- the drawing: the whole step, or zoomed in on the rest of the way, 40 yd behind the guess kept
+	assert(loadfile("Code/Figures.lua"))("DungeonDirections", addon)
 	assert(loadfile("Code/Sketch.lua"))("DungeonDirections", addon)
 	local minX, maxX, minY, maxY, from = addon.Sketch.Fit(shape)
 	check(from == 0 and math.abs(minX) < 1 and math.abs(minY) < 1 and math.abs(maxX - 300) < 1
@@ -653,7 +654,14 @@ do
 		if icon.adventurer then adventurer = index end
 		if fabled and not icon.jiberish then jiberishLast = false end
 	end
-	check(adventurer == 4 and jiberishLast, "here icon: the adventurer among the game's icons, the Jiberish ones last")
+	local names = {}
+	for index = 1, fabled - 1 do names[index] = Sketch.HERE_ICONS[index].name end
+	check(table.concat(names, ", ") == "Dot, Class color dot, Stick figure, Running stick figure, Adventurer, Hero"
+		and jiberishLast, "here icon: the addon's own icons, the Jiberish ones last (" .. table.concat(names, ", ") .. ")")
+	local runningFigure, hero = 4, 6
+	check(Sketch.HERE_ICONS[3].moves == nil and Sketch.HERE_ICONS[runningFigure].moves == true
+		and Sketch.HERE_ICONS[adventurer].moves == nil and Sketch.HERE_ICONS[hero].moves == true,
+		"here icon: the stick figure and the adventurer stand, the running stick figure and the hero move")
 	addon.settings.hereIcon = adventurer
 	check(Sketch.RaceHeadAtlas() == "raceicon128-tauren-male" and Sketch.HereIcon().adventurer == true,
 		"here icon: the adventurer, a male tauren's face")
@@ -698,8 +706,9 @@ do
 			return function(_, ...) calls[method] = { ... } end
 		end })
 	end
-	local canvas = { guess = recorder(), ringDot = recorder(), head = recorder(), spanLines = {}, hereLines = {},
-		herePixels = {}, lines = {}, place = function(point) return point.x, point.y end }
+	local canvas = { guess = recorder(), ringDot = recorder(), head = recorder(), hero = recorder(), spanLines = {},
+		hereLines = {}, herePixels = {}, lines = {}, scripts = {}, place = function(point) return point.x, point.y end }
+	function canvas.SetScript(_, name, handler) canvas.scripts[name] = handler end
 	function canvas.CreateLine() return recorder() end
 	function canvas.CreateTexture() return recorder() end
 	function canvas.GetWidth() return 276 end
@@ -746,7 +755,7 @@ do
 	Sketch.Mark(canvas, shape, estimate)
 	local figureLine = canvas.hereLines[20].calls
 	check(figureLine.SetColorTexture[1] == 1 and figureLine.SetColorTexture[2] == 0.49
-		and math.abs(figureLine.SetThickness[1] - 1.2 * 32 / 16.6) < 0.001
+		and math.abs(figureLine.SetThickness[1] - 1.2 * 32 / 16.6) < 0.001 and canvas.scripts.OnUpdate == nil
 		and shownLines() == 20, "mark: the stick figure in the class's color, drawn bold")
 	addon.settings.hereIcon = 2
 	Sketch.Mark(canvas, shape, estimate)
@@ -781,6 +790,172 @@ do
 		and shownPixels() == 0, "mark: no face for the race, the dot drawn")
 	game.atlases = { ["raceicon128-tauren-male"] = true }
 	_G.RAID_CLASS_COLORS = nil
+
+	-- the figures that move: what they do, the first that is true of a fight, a drink, a run
+	local Figures = addon.Figures
+	local clock, speed = 100, 0
+	_G.GetTime = function() return clock end
+	_G.GetUnitSpeed = function() return speed end
+	game.combat, game.buffs = false, {}
+	_G.UnitAffectingCombat = function() return game.combat end
+	_G.C_Spell = { GetSpellName = function(spellID) return ({ [430] = "Drink", [433] = "Food" })[spellID] end }
+	_G.C_UnitAuras = { GetAuraDataBySpellName = function(_, name) return game.buffs[name] and {} or nil end }
+	Figures.ReadPlayer()
+	check(Figures.State(false) == "idle" and Figures.State(true) == "run", "figures: standing is idle, moving is a run")
+	game.buffs.Food = true
+	Figures.ReadPlayer()
+	check(Figures.State(true) == "drink" and Figures.State(false) == "drink", "figures: the Food buff beats moving")
+	game.buffs = { Drink = true }
+	game.combat = true
+	Figures.ReadPlayer()
+	check(Figures.State(true) == "fight", "figures: a fight beats a drink and moving")
+	Figures.ReadPlayer("PLAYER_REGEN_ENABLED")
+	check(Figures.State(true) == "drink", "figures: the fight's end from its event, the Drink buff read again")
+	game.buffs = {}
+	Figures.ReadPlayer("PLAYER_REGEN_DISABLED")
+	check(Figures.State(false) == "fight", "figures: the fight's start from its event")
+	game.combat = false
+	Figures.ReadPlayer()
+	-- their animations: frames in turn, then again from the first
+	local animated = true
+	for _, state in ipairs({ "idle", "run", "fight", "drink" }) do
+		for _, animation in ipairs({ Figures.STICK[state], Figures.HERO[state] }) do
+			animated = animated and #animation >= 2 and animation.seconds > 0
+		end
+	end
+	check(animated and #Figures.STICK.run == 6 and #Figures.HERO.run == 6 and #Figures.HERO.idle == 4
+		and #Figures.HERO.fight == 5, "figures: each animation has frames and seconds, the run six frames")
+	check(Figures.NextFrame(Figures.STICK.run, 1) == 2 and Figures.NextFrame(Figures.STICK.run, 6) == 1
+		and Figures.NextFrame(Figures.HERO.fight, 5) == 1, "figures: the next frame, the first after the last")
+	local left, right, top, bottom = Figures.HeroCell(Figures.HERO.run[1])
+	check(left == 200 / 512 and right == 250 / 512 and top == 0 and bottom == 37 / 128, "figures: the hero's cell on its sheet")
+	local nearLeg, farLeg = Figures.STICK.run[1].strokes[6], Figures.STICK.run[4].strokes[2]
+	check(nearLeg.far == nil and farLeg.far == true and nearLeg[3] == farLeg[3] and nearLeg[4] == farLeg[4],
+		"figures: the run's second half, the same steps on the other leg")
+
+	-- the hero runs along the way: up 100 yards, then to the right (or the left)
+	local function corner(side)
+		local bent = { { x = 0, y = 0, yards = 0 }, { x = 0, y = 100, yards = 100 }, { x = side * 100, y = 100, yards = 200 } }
+		return { runs = { bent }, path = bent, stop = bent[3], length = 200 }
+	end
+	local function frames(count, seconds)
+		for _ = 1, count do
+			clock = clock + seconds
+			canvas.scripts.OnUpdate(canvas, seconds)
+		end
+	end
+	local heroAt = canvas.hero.calls
+	local bentRight = corner(1)
+	addon.settings.hereIcon, addon.settings.hereIconSize = hero, 30
+	Sketch.Mark(canvas, bentRight, { low = 80, yards = 90, high = 100 })
+	check(canvas.scripts.OnUpdate ~= nil and heroAt.SetPoint[4] == 0 and heroAt.SetPoint[5] == 90 and heroAt.SetShown[1] == true
+		and heroAt.SetSize[1] == 50 and heroAt.SetSize[2] == 37 and guess.SetShown[1] == false,
+		"hero: put on the guess, its feet there, 30 pixels tall from a 37 pixel cell")
+	frames(10, 0.1)
+	check(canvas.run.yards == 90 and canvas.run.state == "idle" and canvas.run.frame == 4,
+		"hero: standing, it stays and breathes (a frame every 0.25 s)")
+	speed = 7
+	local onTheWay, neverAhead, lastYards = true, true, 90
+	for guessYards = 91.75, 112.75, 1.75 do
+		clock = clock + 0.05
+		Sketch.Mark(canvas, bentRight, { low = 80, yards = guessYards, high = 120 })
+		for _ = 1, 4 do
+			frames(1, 0.05)
+			local shownX, shownY = heroAt.SetPoint[4], heroAt.SetPoint[5]
+			onTheWay = onTheWay and (shownX == 0 or shownY == 100) and canvas.run.yards >= lastYards
+			neverAhead = neverAhead and canvas.run.yards <= guessYards + 1.75 + 0.001
+			lastYards = canvas.run.yards
+		end
+	end
+	check(onTheWay, "hero: it runs along the way, around the corner, never across it or back")
+	check(neverAhead and canvas.run.yards > 112.75, "hero: past the guess while you move, but never past the next guess")
+	check(canvas.run.state == "run" and canvas.run.facing == 1 and heroAt.SetTexCoord[1] < heroAt.SetTexCoord[2]
+		and heroAt.SetPoint[5] == 100 and heroAt.SetPoint[4] > 12, "hero: running to the right after the corner")
+	speed = 0
+	frames(30, 0.05)
+	check(canvas.run.yards == 112.75 and canvas.run.state == "idle" and heroAt.SetPoint[4] == 12.75,
+		"hero: you stop, it comes to a stop on the guess and stands")
+	-- walking back: the guesses go back, it runs back, turned around
+	speed = 7
+	for guessYards = 111, 104, -1.75 do
+		clock = clock + 0.25
+		Sketch.Mark(canvas, bentRight, { low = 80, yards = guessYards, high = 120 })
+		frames(5, 0.05)
+	end
+	check(canvas.run.facing == -1 and canvas.run.yards < 104 and canvas.run.yards >= 104 - 1.75 - 0.001
+		and heroAt.SetTexCoord[1] > heroAt.SetTexCoord[2], "hero: walking back, it runs back along the way, mirrored")
+	speed = 0
+	frames(30, 0.05)
+	-- a way that turns left: mirrored there
+	local bentLeft = corner(-1)
+	Sketch.Mark(canvas, bentLeft, { low = 100, yards = 110, high = 120 })
+	check(canvas.run.yards == 110 and heroAt.SetPoint[4] == -10, "hero: another step, it is put on the guess")
+	speed = 7
+	clock = clock + 0.25
+	Sketch.Mark(canvas, bentLeft, { low = 100, yards = 111.75, high = 120 })
+	frames(3, 0.05)
+	check(canvas.run.facing == -1 and heroAt.SetTexCoord[1] > heroAt.SetTexCoord[2], "hero: the way goes left, it faces left")
+	Sketch.Mark(canvas, bentLeft, { low = 100, yards = 160, high = 170 })
+	check(canvas.run.yards == 160, "hero: the guess set far away, it is put there")
+	-- a fight: the game hides your speed; it stays on the guess and swings, a frame every 0.1 s
+	_G.issecretvalue = function(value) return value == "secret" end
+	speed = "secret"
+	Figures.ReadPlayer("PLAYER_REGEN_DISABLED")
+	frames(1, 0.05)
+	local firstSwing = canvas.run.frame
+	frames(4, 0.05)
+	check(canvas.run.state == "fight" and firstSwing == 1 and canvas.run.frame == 3 and canvas.run.yards == 160
+		and heroAt.SetTexCoord[3] == 37 / 128, "hero: in a fight it swings its sword on the guess")
+	frames(6, 0.05)
+	check(canvas.run.frame == 1, "hero: the swing again from its first frame after the fifth")
+	game.buffs.Drink = true
+	Figures.ReadPlayer("PLAYER_REGEN_ENABLED")
+	frames(1, 0.05)
+	check(canvas.run.state == "drink" and canvas.run.frame == 1 and heroAt.SetTexCoord[2] == 5 * 50 / 512,
+		"hero: the fight over, it drinks while you drink (still facing left)")
+	game.buffs = {}
+	Figures.ReadPlayer()
+	_G.issecretvalue, speed = nil, 0
+	frames(1, 0.05)
+	check(canvas.run.state == "idle", "hero: the drink done, it stands")
+	-- the running stick figure: the same run, drawn in lines
+	addon.settings.hereIcon, addon.settings.hereIconSize = runningFigure, nil
+	Sketch.Mark(canvas, bentLeft, { low = 100, yards = 160, high = 170 })
+	check(heroAt.SetShown[1] == false and shownLines() == 16 + 9, "running stick figure: a head, a body, two arms and two legs")
+	local headBefore = canvas.hereLines[1].calls.SetStartPoint[3]
+	speed = 7
+	clock = clock + 0.25
+	Sketch.Mark(canvas, bentLeft, { low = 100, yards = 161.75, high = 170 })
+	frames(3, 0.05)
+	check(canvas.run.state == "run" and canvas.run.frame == 2 and canvas.run.facing == -1
+		and canvas.hereLines[1].calls.SetStartPoint[3] < headBefore, "running stick figure: it runs to the left, in its run's frames")
+	Figures.ReadPlayer("PLAYER_REGEN_DISABLED")
+	frames(1, 0.05)
+	shownLines()
+	frames(1, 0.05)
+	Sketch.Mark(canvas, bentLeft, { low = 100, yards = 161.75, high = 170 })
+	check(canvas.run.state == "fight" and shownLines() == 16 + 10, "running stick figure: in a fight, a sword in its hand")
+	Figures.ReadPlayer("PLAYER_REGEN_ENABLED")
+	speed = 0
+	-- another icon, or no guess: the run ends, nothing is called each frame any more
+	addon.settings.hereIcon = 3
+	Sketch.Mark(canvas, bentLeft, { low = 100, yards = 161.75, high = 170 })
+	check(canvas.scripts.OnUpdate == nil and canvas.run == nil and shownLines() == 20, "stick figure: it stands, nothing runs")
+	addon.settings.hereIcon = hero
+	Sketch.Mark(canvas, bentLeft, { low = 100, yards = 161.75, high = 170 })
+	check(canvas.scripts.OnUpdate ~= nil, "hero: picked again, it runs again")
+	Sketch.Mark(canvas, bentLeft, nil)
+	check(canvas.scripts.OnUpdate == nil and heroAt.SetShown[1] == false, "hero: no guess, hidden and nothing runs")
+	-- the hero's picture missing: the adventurer in its place
+	Sketch.heroMissing = true
+	check(Sketch.HereIcon().adventurer == true, "hero: its picture missing, the adventurer")
+	game.atlases = {}
+	check(Sketch.HereIcon() == Sketch.HERE_ICONS[1], "hero: its picture and the race's face missing, the dot")
+	game.atlases = { ["raceicon128-tauren-male"] = true }
+	Sketch.heroMissing = false
+	check(Sketch.HereIcon().hero == true, "hero: its picture there, the hero")
+	shownLines()
+	shownPixels()
 
 	-- the icon sizes of Options: 24 for the boss icon and 32 for the you are here icon by default
 	local function near(value, wanted) return math.abs(value - wanted) < 0.001 end
@@ -841,6 +1016,11 @@ do
 	game.atlases = {}
 	check(SettingsPage.HereIconLabel(adventurer) == "<WhiteDotCircle-RaidBlips> Adventurer", "options: no face, the dot it falls back to")
 	game.atlases = { ["raceicon128-tauren-male"] = true }
+	check(SettingsPage.HereIconLabel(hero) == "|TInterface\\AddOns\\DungeonDirections\\Code\\Media\\Hero.tga:16:22:0:0:512:128:0:50:0:37|t Hero"
+		and SettingsPage.HereIconLabel(runningFigure) == "Running stick figure", "options: the hero's first frame from its sheet")
+	Sketch.heroMissing = true
+	check(SettingsPage.HereIconLabel(hero) == "<raceicon128-tauren-male> Hero", "options: the hero's picture missing, the adventurer's face")
+	Sketch.heroMissing = false
 	check(SettingsPage.HereIconLabel(fabled)
 		== "|TInterface\\AddOns\\JiberishIcons\\Media\\Class\\fabled.tga:16:16:0:0:1024:1024:384:512:0:128|t Fabled",
 		"options: the class icon's cell in pixels (" .. SettingsPage.HereIconLabel(fabled) .. ")")
@@ -899,15 +1079,15 @@ do
 		"options: Preview first; neither addon installed, a Get the addon button each")
 	table.remove(page.buttons, 1)
 	addon.settings.jiberish, game.loaded.JiberishIcons = false, true
-	check(hereRow().max == 4, "options: Jiberish class icons off, the slider has the game's 4 icons only")
+	check(hereRow().max == 6, "options: Jiberish class icons off, the slider has the addon's 6 icons only")
 	addon.settings.jiberish = true
 	page.onLayout(nil, {})
-	check(hereRow().max == 4, "options: another page drawn, this slider left alone")
+	check(hereRow().max == 6, "options: another page drawn, this slider left alone")
 	page.onLayout(nil, page.layout)
 	check(hereRow().max == #Sketch.HERE_ICONS, "options: box on, the page drawn again: the slider has the Jiberish styles")
 	game.loaded.JiberishIcons = false
 	page.onLayout(nil, page.layout)
-	check(hereRow().max == 4, "options: box on but Jiberish not loaded: the game's icons only")
+	check(hereRow().max == 6, "options: box on but Jiberish not loaded: the game's icons only")
 	addon.settings.jiberish = false
 	check(page.settings.hereIcon.default == 1 and page.settings.hereIcon.label == "You are here icon"
 		and page.settings.jiberish.default == false and page.settings.jiberish.label == "Jiberish class icons",
