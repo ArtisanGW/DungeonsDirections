@@ -10,7 +10,7 @@
 - Options, You are here icon: the mark where you probably are is a dot (as before), a dot with a ring or a stick figure in your class's color.
 - Options, Jiberish class icons (off by default): with the JiberishUI Icons addon, the You are here icon can be your class's icon in six of its Fabled styles; the slider offers them only with the box on.
 - Options, Preview: the window beside the options, at a boss with its fight tips, drawn as the options say; each change shows there at once.
-- The window has a gear button for its options, and works with a controller: the D-pad moves between its buttons, A presses, B closes, Select focuses it.
+- The step count, such as 1/4, sits right after the dungeon name, as large as it. The window has a gear button for its options, and works with a controller: the D-pad moves between its buttons, A presses, B closes, Select focuses it.
 - Options: a Get the addon button for Forever Dungeon Routes and for JiberishUI Icons while they aren't installed, with the link to copy.
 - The window draws the way to the next stop, seen from above: up is the way you face at the start of the step, a chevron marks you and an icon the boss.
 - The window opens by itself when you enter a dungeon.
