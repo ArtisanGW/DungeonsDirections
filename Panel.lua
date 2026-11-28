@@ -1,12 +1,14 @@
 local _, addon = ...
 
 -- The small window with the step to walk: dungeon and step count, the stop, the numbered lines of the
--- way there, the stop's note, and Previous / Next / Map. Drag to move; the place is kept.
+-- way there, the stop's note, and Previous / Next / Map. Drag to move; the place is kept. Drawn in
+-- the route map's window style (its StyleBox, ThemeText and StyleButton), which also restyles it when
+-- the player picks another style there.
 
 local Panel = {}
 addon.Panel = Panel
 
-local WIDTH, PADDING, BUTTON_HEIGHT = 300, 12, 22
+local WIDTH, PADDING, BUTTON_HEIGHT = 300, 12, 20
 local KIND_LABELS = { optional = "Optional", rare = "Rare" }
 
 local frame
@@ -17,8 +19,13 @@ local function savePosition()
 	position.point, position.relativePoint, position.x, position.y = point, relativePoint, x, y
 end
 
-local function text(font, anchor, gap)
+local function routeMap()
+	return addon.Guide.RouteMap()
+end
+
+local function text(font, anchor, gap, role)
 	local line = frame:CreateFontString(nil, "OVERLAY", font)
+	routeMap().ThemeText(line, role)
 	line:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -gap)
 	line:SetPoint("RIGHT", frame, "RIGHT", -PADDING, 0)
 	line:SetJustifyH("LEFT")
@@ -26,16 +33,20 @@ local function text(font, anchor, gap)
 	return line
 end
 
-local function button(label, onClick)
+-- A button as the route map makes them: the game's template in the window style, small fonts.
+local function button(label, width, onClick, icon)
 	local made = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
-	made:SetSize(80, BUTTON_HEIGHT)
+	made:SetSize(width, BUTTON_HEIGHT)
 	made:SetText(label)
+	made:GetFontString():SetFontObject(GameFontNormalSmall)
+	routeMap().StyleButton(made, { icon = icon, size = math.floor(width * 0.74 + 0.5), small = true })
 	made:SetScript("OnClick", onClick)
 	return made
 end
 
 local function build()
-	frame = CreateFrame("Frame", "RouteDirectionsPanel", UIParent, "TooltipBackdropTemplate")
+	frame = CreateFrame("Frame", "RouteDirectionsPanel", UIParent, "BackdropTemplate")
+	routeMap().StyleBox(frame, 0.85, "small")
 	frame:SetWidth(WIDTH)
 	frame:SetFrameStrata("MEDIUM")
 	frame:SetClampedToScreen(true)
@@ -55,30 +66,31 @@ local function build()
 		frame:SetPoint("LEFT", UIParent, "LEFT", 40, 60)
 	end
 
-	local close = CreateFrame("Button", nil, frame, "UIPanelCloseButton")
-	close:SetPoint("TOPRIGHT", 2, 2)
+	local close = button("X", 20, function() frame:Hide() end, "close")
+	close:SetPoint("TOPRIGHT", -PADDING + 4, -PADDING + 4)
 
 	frame.Title = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+	routeMap().ThemeText(frame.Title, "title")
 	frame.Title:SetPoint("TOPLEFT", PADDING, -PADDING)
 	frame.Title:SetPoint("RIGHT", close, "LEFT", -48, 0)
 	frame.Title:SetJustifyH("LEFT")
 	frame.Title:SetWordWrap(false)
 	frame.Count = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-	frame.Count:SetPoint("RIGHT", close, "LEFT", -2, 0)
+	routeMap().ThemeText(frame.Count, "text")
+	frame.Count:SetPoint("RIGHT", close, "LEFT", -6, 0)
 	frame.Count:SetPoint("TOP", frame.Title, "TOP", 0, 0)
 
-	frame.Stop = text("GameFontHighlightLarge", frame.Title, 8)
-	frame.Room = text("GameFontDisableSmall", frame.Stop, 2)
-	frame.Lines = text("GameFontHighlight", frame.Room, 8)
+	frame.Stop = text("GameFontHighlightLarge", frame.Title, 8) -- coloured by the stop's kind
+	frame.Room = text("GameFontHighlightSmall", frame.Stop, 2, "accent")
+	frame.Lines = text("GameFontHighlight", frame.Room, 8, "text")
 	frame.Lines:SetSpacing(3)
-	frame.Note = text("GameFontNormalSmall", frame.Lines, 8)
-	frame.Note:SetTextColor(0.75, 0.75, 0.75)
+	frame.Note = text("GameFontHighlightSmall", frame.Lines, 8, "muted")
 
-	frame.Previous = button("Previous", function() Panel.Move(-1) end)
+	frame.Previous = button("Previous", 80, function() Panel.Move(-1) end)
 	frame.Previous:SetPoint("BOTTOMLEFT", PADDING, PADDING)
-	frame.Map = button("Map", function() addon.Guide.OpenMap() end)
+	frame.Map = button("Map", 80, function() addon.Guide.OpenMap() end)
 	frame.Map:SetPoint("BOTTOM", 0, PADDING)
-	frame.Next = button("Next", function() Panel.Move(1) end)
+	frame.Next = button("Next", 80, function() Panel.Move(1) end)
 	frame.Next:SetPoint("BOTTOMRIGHT", -PADDING, PADDING)
 end
 
@@ -95,6 +107,10 @@ function Panel.Refresh()
 	if KIND_LABELS[step.kind] then stopText = stopText .. " (" .. KIND_LABELS[step.kind] .. ")" end
 	if step.done then stopText = stopText .. " - done" end
 	frame.Stop:SetText(stopText)
+	-- the stop in its kind's colour, as in the route map's stop list
+	local theme = routeMap().Theme()
+	local color = (step.done and theme.done) or (theme.kinds and theme.kinds[step.kind]) or theme.text
+	if color then frame.Stop:SetTextColor(color[1], color[2], color[3]) end
 	frame.Room:SetText(step.room and ("You are in " .. step.room) or "")
 	local numbered = {}
 	for index, line in ipairs(step.lines) do
