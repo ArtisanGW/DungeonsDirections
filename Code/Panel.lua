@@ -218,6 +218,7 @@ function Panel.Refresh()
 	frame.Note:SetText(note or "")
 	frame.Previous:SetEnabled(step.step > 1)
 	frame.Next:SetEnabled(step.step < step.steps)
+	frame.Map:SetShown(addon.Guide.RouteMap().ToggleWindow ~= nil) -- the map is Forever Dungeon Routes'
 	local guessing = estimate ~= nil
 	frame.TurnBack:SetShown(guessing)
 	frame.NextTurn:SetShown(guessing)
