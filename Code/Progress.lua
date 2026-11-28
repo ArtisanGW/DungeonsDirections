@@ -5,7 +5,7 @@ local _, addon = ...
 -- as if you walked the route. Walking off the line, pulls, going back or a jump down make the count
 -- wrong, so it is a span (low to high yards along the step) that grows as you walk and shrinks again
 -- where the game tells more: a kill (a new step starts at 0) and entering or leaving a named room
--- (its edge on the route). /fdrc reset starts the step again at 0. Walking backwards (a Move Backward
+-- (its edge on the route). /ddir reset starts the step again at 0. Walking backwards (a Move Backward
 -- key held, or the controller's movement stick pulled back) counts as going back along the route.
 -- In a fight the game hides your speed (a secret value), so those yards are not counted. The way you
 -- face can't help either: GetPlayerFacing is nil in dungeons, and the rotating minimap's compass
@@ -234,7 +234,7 @@ C_Timer.NewTicker(TICK_SECONDS, function()
 	end
 end)
 
--- A kill, another step or /fdrc reset: the step starts again at 0.
+-- A kill, another step or /ddir reset: the step starts again at 0.
 function Progress.Reset()
 	if addon.settings then addon.settings.guess = nil end
 	Progress.Stop()

@@ -1,7 +1,7 @@
 #!/bin/bash
 # Runs the tests twice: on LuaJIT, then on elune (Lua 5.1 with WoW's taint model,
 # built from https://github.com/meorawr/elune).
-# From ForeverDungeonRoutesCompanion:  tests/run_both.sh
+# From DungeonDirections:  tests/run_both.sh
 # ELUNE can point to another elune build.
 set -eo pipefail   # a failing test run fails the script, even through tail
 cd "$(dirname "$0")/.."

@@ -14,10 +14,10 @@ local _, addon = ...
 --   Panel.lua                          the small window with the step to walk
 --   RouteMapButtons.lua                the map icon in the route map's windows
 --   SettingsPage.lua                   the options page
---   ForeverDungeonRoutesCompanion.lua  saved settings, the chat command, key bindings, events
+--   DungeonDirections.lua  saved settings, the chat command, key bindings, events
 
 local function report(message)
-	print("|cffffd100Forever Dungeon Routes Companion:|r " .. message)
+	print("|cffffd100Dungeon Directions:|r " .. message)
 end
 
 function addon.Toggle()
@@ -29,24 +29,24 @@ function addon.Toggle()
 end
 
 -- key binding, and the entry in the game's AddOns menu (AddonCompartmentFunc)
-function ForeverDungeonRoutesCompanion_Toggle() addon.Toggle() end
-function ForeverDungeonRoutesCompanion_Next() addon.Panel.Move(1) end
-function ForeverDungeonRoutesCompanion_Previous() addon.Panel.Move(-1) end
-function ForeverDungeonRoutesCompanion_TurnNext() addon.Panel.Turn(1) end
-function ForeverDungeonRoutesCompanion_TurnBack() addon.Panel.Turn(-1) end
+function DungeonDirections_Toggle() addon.Toggle() end
+function DungeonDirections_Next() addon.Panel.Move(1) end
+function DungeonDirections_Previous() addon.Panel.Move(-1) end
+function DungeonDirections_TurnNext() addon.Panel.Turn(1) end
+function DungeonDirections_TurnBack() addon.Panel.Turn(-1) end
 
-BINDING_HEADER_FOREVERDUNGEONROUTESCOMPANION = "Forever Dungeon Routes Companion"
-BINDING_NAME_FOREVERDUNGEONROUTESCOMPANION_TOGGLE = "Show directions"
-BINDING_NAME_FOREVERDUNGEONROUTESCOMPANION_NEXT = "Next stop"
-BINDING_NAME_FOREVERDUNGEONROUTESCOMPANION_PREVIOUS = "Previous stop"
-BINDING_NAME_FOREVERDUNGEONROUTESCOMPANION_TURN_NEXT = "Guess: next turn"
-BINDING_NAME_FOREVERDUNGEONROUTESCOMPANION_TURN_BACK = "Guess: turn back"
+BINDING_HEADER_DUNGEONDIRECTIONS = "Dungeon Directions"
+BINDING_NAME_DUNGEONDIRECTIONS_TOGGLE = "Show directions"
+BINDING_NAME_DUNGEONDIRECTIONS_NEXT = "Next stop"
+BINDING_NAME_DUNGEONDIRECTIONS_PREVIOUS = "Previous stop"
+BINDING_NAME_DUNGEONDIRECTIONS_TURN_NEXT = "Guess: next turn"
+BINDING_NAME_DUNGEONDIRECTIONS_TURN_BACK = "Guess: turn back"
 
-SLASH_FOREVERDUNGEONROUTESCOMPANION1 = "/fdrc"
-SLASH_FOREVERDUNGEONROUTESCOMPANION2 = "/foreverdungeonroutescompanion"
--- /fdrc reset: back to the step after the last boss down, drawn from its start (after Previous or
+SLASH_DUNGEONDIRECTIONS1 = "/ddir"
+SLASH_DUNGEONDIRECTIONS2 = "/foreverdungeonroutescompanion"
+-- /ddir reset: back to the step after the last boss down, drawn from its start (after Previous or
 -- Next, or when the step looks wrong)
-SlashCmdList.FOREVERDUNGEONROUTESCOMPANION = function(message)
+SlashCmdList.DUNGEONDIRECTIONS = function(message)
 	if strtrim(message or ""):lower() ~= "reset" then return addon.Toggle() end
 	addon.Guide.FollowKills()
 	addon.Progress.Reset()
@@ -102,10 +102,10 @@ local events = CreateFrame("Frame")
 events:RegisterEvent("ADDON_LOADED")
 events:RegisterEvent("PLAYER_LOGIN")
 events:SetScript("OnEvent", function(self, event, name)
-	if event == "ADDON_LOADED" and name == "ForeverDungeonRoutesCompanion" then
-		ForeverDungeonRoutesCompanionDB = ForeverDungeonRoutesCompanionDB or {}
-		ForeverDungeonRoutesCompanionDB.position = ForeverDungeonRoutesCompanionDB.position or {}
-		addon.settings = ForeverDungeonRoutesCompanionDB
+	if event == "ADDON_LOADED" and name == "DungeonDirections" then
+		DungeonDirectionsDB = DungeonDirectionsDB or {}
+		DungeonDirectionsDB.position = DungeonDirectionsDB.position or {}
+		addon.settings = DungeonDirectionsDB
 		addon.SettingsPage.Register()
 	elseif event == "PLAYER_LOGIN" then
 		self:UnregisterAllEvents()

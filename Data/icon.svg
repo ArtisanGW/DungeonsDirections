@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
-  <!-- Forever Dungeon Routes Companion: the way to the next stop, as turns. The way walked (teal)
+  <!-- Dungeon Directions: the way to the next stop, as turns. The way walked (teal)
        comes up from the entrance, a right turn (yellow arrow) leads on along the dotted way still to
        walk (pink) to the next stop, a boss's ring. Palette as Tales' icon. -->
   <rect x="0" y="0" width="512" height="512" fill="#15202E"/>

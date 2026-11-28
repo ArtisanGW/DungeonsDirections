@@ -1,17 +1,17 @@
 <Bindings>
-	<Binding name="FOREVERDUNGEONROUTESCOMPANION_TOGGLE" header="FOREVERDUNGEONROUTESCOMPANION" category="ADDONS">
-		ForeverDungeonRoutesCompanion_Toggle()
+	<Binding name="DUNGEONDIRECTIONS_TOGGLE" header="DUNGEONDIRECTIONS" category="ADDONS">
+		DungeonDirections_Toggle()
 	</Binding>
-	<Binding name="FOREVERDUNGEONROUTESCOMPANION_NEXT" category="ADDONS">
-		ForeverDungeonRoutesCompanion_Next()
+	<Binding name="DUNGEONDIRECTIONS_NEXT" category="ADDONS">
+		DungeonDirections_Next()
 	</Binding>
-	<Binding name="FOREVERDUNGEONROUTESCOMPANION_PREVIOUS" category="ADDONS">
-		ForeverDungeonRoutesCompanion_Previous()
+	<Binding name="DUNGEONDIRECTIONS_PREVIOUS" category="ADDONS">
+		DungeonDirections_Previous()
 	</Binding>
-	<Binding name="FOREVERDUNGEONROUTESCOMPANION_TURN_NEXT" category="ADDONS">
-		ForeverDungeonRoutesCompanion_TurnNext()
+	<Binding name="DUNGEONDIRECTIONS_TURN_NEXT" category="ADDONS">
+		DungeonDirections_TurnNext()
 	</Binding>
-	<Binding name="FOREVERDUNGEONROUTESCOMPANION_TURN_BACK" category="ADDONS">
-		ForeverDungeonRoutesCompanion_TurnBack()
+	<Binding name="DUNGEONDIRECTIONS_TURN_BACK" category="ADDONS">
+		DungeonDirections_TurnBack()
 	</Binding>
 </Bindings>

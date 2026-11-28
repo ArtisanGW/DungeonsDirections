@@ -1,4 +1,4 @@
--- Forever Dungeon Routes Companion outside the game. From the repo root: tests/run_both.sh (or luajit tests/run.lua)
+-- Dungeon Directions outside the game. From the repo root: tests/run_both.sh (or luajit tests/run.lua)
 -- FDR_FOLDER points to an installed Forever Dungeon Routes for the run over all its routes.
 local failures, passes = 0, 0
 local function check(condition, message)
@@ -12,7 +12,7 @@ local function check(condition, message)
 end
 
 local addon = {}
-assert(loadfile("Code/Directions.lua"))("ForeverDungeonRoutesCompanion", addon)
+assert(loadfile("Code/Directions.lua"))("DungeonDirections", addon)
 local Directions = addon.Directions
 
 -- A floor 100 x 100 yards: u runs east, v runs south.
@@ -158,7 +158,7 @@ end
 
 do
 	-- the step follows the kills, Previous and Next look around until the next kill
-	assert(loadfile("Code/Guide.lua"))("ForeverDungeonRoutesCompanion", addon)
+	assert(loadfile("Code/Guide.lua"))("DungeonDirections", addon)
 	local Guide = addon.Guide
 	local done = {}
 	local testRoute = route({ { kind = "main", floor = FLOOR, t0 = 0, pts = { 0.5, 0.9, 0.5, 0.5, 0.5, 0.3, 0.5, 0.1 } } },
@@ -259,7 +259,7 @@ do
 		and spans[2].name == "Cave" and math.abs(spans[2].enter - 450) <= 2 and spans[2].leave == shape.length,
 		"rooms on the way: the hall from 200 yd, the cave from 450 yd")
 	-- the drawing: the whole step, or zoomed in on the rest of the way, 40 yd behind the guess kept
-	assert(loadfile("Code/Sketch.lua"))("ForeverDungeonRoutesCompanion", addon)
+	assert(loadfile("Code/Sketch.lua"))("DungeonDirections", addon)
 	local minX, maxX, minY, maxY, from = addon.Sketch.Fit(shape)
 	check(from == 0 and math.abs(minX) < 1 and math.abs(minY) < 1 and math.abs(maxX - 300) < 1
 		and math.abs(maxY - 400) < 1, "no guess: the whole step")
@@ -274,7 +274,7 @@ do
 	-- the guess: a span that grows as you walk, set right by a room
 	_G.CreateFrame = function() return { SetScript = function() end, RegisterEvent = function() end } end
 	_G.C_Timer = _G.C_Timer or { NewTicker = function() end }
-	assert(loadfile("Code/Progress.lua"))("ForeverDungeonRoutesCompanion", addon)
+	assert(loadfile("Code/Progress.lua"))("DungeonDirections", addon)
 	local Progress = addon.Progress
 	Progress.Start("test:1", shape)
 	Progress.Advance(100)
@@ -442,7 +442,7 @@ end
 do
 	-- what to do in the boss fight, at the boss
 	_G.GetLocale = function() return "deDE" end
-	assert(loadfile("Code/BossTips.lua"))("ForeverDungeonRoutesCompanion", addon)
+	assert(loadfile("Code/BossTips.lua"))("DungeonDirections", addon)
 	local BossTips = addon.BossTips
 	local points = BossTips.Points("position varies; interrupt Sleep and Healing Touch ;")
 	check(#points == 2 and points[1] == "Position varies" and points[2] == "Interrupt Sleep and Healing Touch",
@@ -472,7 +472,7 @@ do
 	check(BossTips.Short({ 9, 2733 }, "enUS")[2] == "Uppercut knocks back", "English: the short lines of the boss fight")
 	check(BossTips.Short({ 2733 }, "deDE") == nil and BossTips.Short({ 1 }, "enUS") == nil,
 		"another language, or a boss with no short lines: the route's note")
-	assert(loadfile("Code/BossTipsData.lua"))("ForeverDungeonRoutesCompanion", addon)
+	assert(loadfile("Code/BossTipsData.lua"))("DungeonDirections", addon)
 	local short = 0
 	for _, lines in pairs(addon.BossTipsData) do
 		short = short + 1

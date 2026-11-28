@@ -32,11 +32,11 @@ local windowIcon, miniIcon
 local function addIcons()
 	local window = _G.ForeverDungeonRoutesFrame
 	if not windowIcon and window and window.Smaller then
-		windowIcon = addIcon("ForeverDungeonRoutesCompanionWindowIcon", window.Smaller, 20, 8)
+		windowIcon = addIcon("DungeonDirectionsWindowIcon", window.Smaller, 20, 8)
 	end
 	local mini = _G.ForeverDungeonRoutesMini
 	if not miniIcon and mini and mini.Larger then
-		miniIcon = addIcon("ForeverDungeonRoutesCompanionMiniIcon", mini.Larger, 16, 3)
+		miniIcon = addIcon("DungeonDirectionsMiniIcon", mini.Larger, 16, 3)
 		-- the small map's title ends at the icon now, not under it
 		if mini.Title then mini.Title:SetPoint("RIGHT", miniIcon, "LEFT", -6, 0) end
 	end

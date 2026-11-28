@@ -1,13 +1,13 @@
 -- The release: what the zip holds and what the game reads. From the repo root:
 -- luajit tests/release_test.lua (run.sh runs it).
 local function readFile(path) local file = assert(io.open(path, "rb")); local text = file:read("*a"); file:close(); return text end
-local toc = readFile("ForeverDungeonRoutesCompanion.toc"):gsub("\r", "")
+local toc = readFile("DungeonDirections.toc"):gsub("\r", "")
 assert(toc:match("## Version: @project%-version@"), "the version comes from the tag")
-assert(toc:match("## IconTexture: Interface\\AddOns\\ForeverDungeonRoutesCompanion\\Code\\Media\\icon%-64%.png"), "its icon in the AddOns list")
+assert(toc:match("## IconTexture: Interface\\AddOns\\DungeonDirections\\Code\\Media\\icon%-64%.png"), "its icon in the AddOns list")
 assert(readFile("Code/Media/icon-64.png"):sub(2, 4) == "PNG", "the icon is a PNG")
 for file in toc:gmatch("\n([%w_]+%.lua)") do readFile(file) end
 local packaging = readFile(".pkgmeta")
-assert(packaging:find("package-as: ForeverDungeonRoutesCompanion\n", 1, true), "the zip's folder is the addon's name")
+assert(packaging:find("package-as: DungeonDirections\n", 1, true), "the zip's folder is the addon's name")
 for _, ignored in ipairs({ "tests", "Data" }) do
     assert(packaging:find("\n  - " .. ignored .. "\n", 1, true), ignored .. " left out of the zip")
 end

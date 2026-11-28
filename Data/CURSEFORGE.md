@@ -32,7 +32,7 @@ The window shows:
 
 The routes come from Forever Dungeon Routes, which needs to be installed: the route you picked there is the one you are guided along, built-in or your own.
 
-Inside dungeons the game tells addons neither where you stand nor which way you face. So the directions and the drawing follow the route itself: at the start you face along the route, after a boss you face the way you came in. No line can be drawn on the floor, and the drawing doesn't move with you. If the step looks wrong, /fdrc reset goes back to the step after the last boss down.
+Inside dungeons the game tells addons neither where you stand nor which way you face. So the directions and the drawing follow the route itself: at the start you face along the route, after a boss you face the way you came in. No line can be drawn on the floor, and the drawing doesn't move with you. If the step looks wrong, /ddir reset goes back to the step after the last boss down.
 
 At a boss, the window shows what to do in its fight in place of the turns: the boss's note from the route, its first point larger. It shows when the fight starts, or with Guess where you are on once you may be within 35 yards, and stays until the boss dies. Caveman boss tips (Options, off by default) cut it to a few short words, in English: "Tank away from lava / Uppercut knocks back".
 
@@ -43,5 +43,5 @@ Guess where you are (Options > AddOns, off by default) counts the yards you walk
 Ways to open it:
 - On entering a dungeon, and with the route map, by itself
 - The map icon in the route map's window and small map
-- /fdrc, or the AddOns menu
+- /ddir, or the AddOns menu
 - Key bindings, under AddOns: Show directions, Next stop, Previous stop
