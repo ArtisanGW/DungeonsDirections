@@ -22,7 +22,6 @@ local PREVIEW_GAP = 8 -- between the preview and the options window
 local PREVIEW_GUESS_YARDS = 6 -- the preview's guess: this far before the boss, with a tight span
 local CLICK_MOVE_PIXELS = 4 -- a press that moves farther is a drag of the window, not a click
 local KIND_LABELS = { optional = "Optional", rare = "Rare" }
-local NO_TIPS = "No tips for this boss"
 local MUTED_INK = { 0.38, 0.32, 0.24 }
 local WALKED_INK = { 0.45, 0.40, 0.33 }
 local PARCHMENT = "QuestDetailsBackgrounds"
@@ -214,6 +213,16 @@ local function build()
 	frame.NextTurn:SetPoint("BOTTOMRIGHT", -PADDING, PADDING + ARROW_SIZE)
 	frame.NextBoss = button("Next boss", 80, function() Panel.ReadNextBoss() end)
 	frame.NextBoss:SetPoint("BOTTOM", 0, PADDING + ARROW_SIZE)
+	-- greyed out when the route has no tips for the boss: the tooltip says so
+	frame.NextBoss:SetMotionScriptsWhileDisabled(true)
+	frame.NextBoss:SetScript("OnEnter", function(self)
+		if self:IsEnabled() or not self.bossName then return end
+		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+		GameTooltip:SetText(self.bossName, 1, 1, 1)
+		GameTooltip:AddLine("The route has no tips for this boss.", nil, nil, nil, true)
+		GameTooltip:Show()
+	end)
+	frame.NextBoss:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
 	-- the drawing is an area the D-pad stays out of: a click there sets the guess under the mouse
 	focus = addon.ControllerFocus.New(frame, { areas = { frame.Sketch } })
@@ -279,7 +288,7 @@ function Panel.Refresh()
 	-- Next boss: what to do in the next boss fight on the way, read ahead (not over the tips shown)
 	local stepKey = step.dungeon .. ":" .. step.step
 	local nextBoss = not step.preview and not tips and addon.Guide.NextBoss()
-	local nextTips = nextBoss and (addon.BossTips.Of(nextBoss.encounters, nextBoss.note) or { NO_TIPS })
+	local nextTips = nextBoss and addon.BossTips.Of(nextBoss.encounters, nextBoss.note)
 	if not nextTips or readingFor ~= stepKey then readingFor = nil end
 	if readingFor then
 		tips = { nextBoss.name }
@@ -329,9 +338,11 @@ function Panel.Refresh()
 	frame.TurnBack:SetEnabled(acting)
 	frame.NextTurn:SetEnabled(acting)
 	frame.Sketch:EnableMouse(guessing and acting)
-	frame.NextBoss:SetShown(nextTips ~= nil)
+	frame.NextBoss:SetShown(nextBoss ~= nil and nextBoss ~= false)
+	frame.NextBoss:SetEnabled(nextTips ~= nil)
+	frame.NextBoss.bossName = nextBoss and nextBoss.name
 	frame.NextBoss:SetText(readingFor and "Turns" or "Next boss")
-	local buttonRow = guessing or nextTips ~= nil
+	local buttonRow = guessing or frame.NextBoss:IsShown()
 
 	local height = PADDING + frame.Title:GetStringHeight() + 8 + frame.Stop:GetStringHeight()
 		+ 3 + frame.Divider:GetHeight() + 4 + frame.Room:GetStringHeight() + (step.shape and (8 + frame.Sketch:GetHeight()) or 0)
