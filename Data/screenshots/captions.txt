@@ -8,3 +8,5 @@
 08_caveman-taragaman.png: In the boss fight: what to do, in a few words
 09_caveman-kromcrush.png: Caveman boss tips: the most important first
 10_caveman-smite.png: Read it at a glance, mid-fight
+11_hero-animated.gif: The Hero runs the way with you, fights and drinks
+12_stick-figure-animated.gif: Or a running stick figure in your class color
