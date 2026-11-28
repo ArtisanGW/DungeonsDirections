@@ -121,14 +121,19 @@ local function build()
 end
 
 -- The line of the step you are probably on (estimate from Progress.lua), with the yards left on it.
+-- At a turn you are on the line after it; at the stop, on the last line.
 local function currentLine(step, estimate)
 	local starts = addon.Directions.LineStarts(step.lineYards, step.shape.length)
 	if not starts then return nil end
+	local last
 	for index, yards in ipairs(step.lineYards) do
 		local lineEnd = starts[index + 1] or step.shape.length
-		if yards > 0 and lineEnd >= estimate.yards then return index, lineEnd - estimate.yards end
+		if yards > 0 then
+			if lineEnd > estimate.yards then return index, lineEnd - estimate.yards end
+			last = index
+		end
 	end
-	return nil
+	return last, 0
 end
 
 function Panel.Refresh()
