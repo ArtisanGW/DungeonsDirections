@@ -1,23 +1,18 @@
 local _, addon = ...
 
--- The small window with the step to walk, built as the game builds its own windows (the Dungeon
--- Finder, the character window): the dark portrait frame with its metal border, the dungeon and the
--- step count in its title bar, the addon's icon in its round portrait, the background of the game's
--- collections, and a case (an inset) for each part:
---   1. the stop, and the room you are in;
---   2. the drawing of the way (Sketch.lua), on quest parchment so its pencil inks read;
---   3. the numbered lines of the way there (at a boss: what to do in its fight, BossTips.lua), and
---      the stop's note, on parchment too, in the quest log's inks;
---   4. the buttons: Previous / Next stop, Map, and Next boss (what to do in the next boss fight on the
---      way, read ahead in place of the turns). With "Guess where you are" on, also Previous turn /
---      Next turn, and a click on the drawing sets the guess there.
--- The dungeon list: a panel on the window's right side, hidden until the arrow in the title bar
+-- The small window with the step to walk: dungeon and step count, the stop, a drawing of the way
+-- (Sketch.lua), the numbered lines of the way there (at a boss: what to do in its fight, BossTips.lua),
+-- the stop's note, and Previous / Next / Map, and Next boss (what to do in the next boss fight on the way, read
+-- ahead in place of the turns). With
+-- "Guess where you are" on, also Previous turn / Next turn, and a click on the drawing sets the guess
+-- there. Drag to move (on the drawing too); the place is kept. Drawn as a page of the game's quest
+-- log: its parchment (in the player's quest text contrast), border, close button and ink colours,
+-- laid on the background of the game's collections (CollectionsBackgroundTemplate: a dark tile with
+-- ornate corners), which shows as a frame around the page.
+-- The dungeon list: a second page on the window's right side, hidden until the arrow by the gear
 -- opens it, with every dungeon that has a route, by level; its My level box (kept in the settings)
 -- leaves only those of your level. A dungeon picked there is read from its first stop (Guide.Pick),
 -- whether you are in a dungeon or not.
--- On the dark cases its texts are the game's for a dark window: gold for the title, the stop and
--- the buttons, white text. Drag to move (on the drawing
--- too); the place is kept.
 -- The gear next to the close button opens the options. On a controller the window has its own focus
 -- (ControllerFocus.lua): the D-pad moves between its buttons, A presses, B closes.
 -- The options preview: while the options are open, the window shows a sample step (Guide's preview,
@@ -26,31 +21,23 @@ local _, addon = ...
 local Panel = {}
 addon.Panel = Panel
 
-local WIDTH, BUTTON_HEIGHT, BUTTON_GAP, ARROW_SIZE, OPTIONS_SIZE = 310, 20, 4, 28, 18
--- The cases, in pixels: the title bar above them, the portrait's room beside the first, their edges
--- from the window's (the portrait frame's border), the gap between two, the text's room inside one,
--- and the drawing's inside its own.
-local TITLE_BAR, PORTRAIT_ROOM, CASE_LEFT, CASE_RIGHT, CASE_BOTTOM = 24, 58, 6, 8, 6
-local CASE_GAP, CASE_PADDING, DRAWING_PADDING, TEXT_GAP = 2, 8, 4, 6
-local FIRST_CASE_HEIGHT = 38 -- at least: down to the portrait's lower edge
-local BACKGROUND_TILE = "collections-background-tile" -- the game's collections (SharedCollectionTemplates.xml)
-local PORTRAIT_ICON = "Interface\\Icons\\INV_Misc_Map_01" -- the addon's icon
--- The dungeon list: its size, its rows, the room for a row's levels and for the My level box above
--- the rows, and the game's own arrows (the dropdown menus').
-local LIST_WIDTH, LIST_HEIGHT, ROW_HEIGHT, LEVELS_WIDTH, MY_LEVEL_SIZE = 250, 340, 18, 40, 24
+local WIDTH, PADDING, BUTTON_HEIGHT, BUTTON_GAP, ARROW_SIZE, OPTIONS_SIZE = 300, 14, 20, 4, 28, 18
+local COUNT_GAP = 6 -- between the dungeon name and the step count
+local SURROUND = 26 -- the collections background shows this far around a page
+-- The dungeon list: its size, its rows, the room for a row's levels and for the My level box, and
+-- the game's own arrows (the dropdown menus').
+local LIST_WIDTH, LIST_HEIGHT, ROW_HEIGHT, LEVELS_WIDTH, MY_LEVEL_SIZE = 240, 340, 18, 40, 24
 local LIST_CLOSED, LIST_OPEN = "common-dropdown-icon-next", "common-dropdown-icon-back"
-local ON_DARK = 0.5 -- the drawing's colours on the dark cases: this share of the way to white
 local TEXT_SMALLEST, TEXT_LARGEST = 0.7, 1.5 -- Options' Text size, as shares of the game's own size
 local PREVIEW_GAP = 8 -- between the preview and the options window
 local PREVIEW_GUESS_YARDS = 6 -- the preview's guess: this far before the boss, with a tight span
 local CLICK_MOVE_PIXELS = 4 -- a press that moves farther is a drag of the window, not a click
 local KIND_LABELS = { optional = "Optional", rare = "Rare" }
 local NO_TIPS = "The route has no tips for this boss."
-local WALKED_COLOR = { 0.5, 0.5, 0.5 } -- the game's disabled grey: a stop that is done
--- on the parchment: the note, and the lines behind you
 local MUTED_INK = { 0.38, 0.32, 0.24 }
 local WALKED_INK = { 0.45, 0.40, 0.33 }
 local PARCHMENT = "QuestDetailsBackgrounds"
+local PAGE_LEVEL = 10 -- a page's frame level: room below it for its surround
 
 local frame, focus
 local previewing, shownBeforePreview, settingsHooked
@@ -82,7 +69,7 @@ local function savePosition()
 	position.point, position.relativePoint, position.x, position.y = point, relativePoint, x, y
 end
 
--- Options' Text size, in points, counted as the quest log's text (QuestFont): the game's own size by
+-- Options' Text size, in points: the size of the turns' text (QuestFont). The game's own size by
 -- default, from TEXT_SMALLEST to TEXT_LARGEST times it: { default, lowest, highest }.
 function Panel.TextSizes()
 	local _, size = QuestFont:GetFont()
@@ -109,67 +96,17 @@ local function sizeTexts()
 	end
 end
 
--- A colour picked for the parchment (a stop's kind, the guess), lighter, to read on a dark case.
-local function onDark(color)
-	local function lighter(part) return part + (1 - part) * ON_DARK end
-	return { lighter(color[1]), lighter(color[2]), lighter(color[3]) }
-end
-
--- The quest log's parchment (in the player's quest text contrast) filling a case.
-local function parchmentIn(inset)
-	local parchment = inset:CreateTexture(nil, "BACKGROUND", nil, -4)
-	parchment:SetAtlas(QuestTextContrast and QuestTextContrast.GetDefaultDetailsBackgroundAtlas() or PARCHMENT)
-	parchment:SetPoint("TOPLEFT", 3, -3)
-	parchment:SetPoint("BOTTOMRIGHT", -3, 3)
-end
-
--- A case: one of the game's insets, across the window from "left". Refresh puts it in its place.
-local function case(left)
-	local inset = CreateFrame("Frame", nil, frame, "InsetFrameTemplate")
-	inset:SetWidth(WIDTH - left - CASE_RIGHT)
-	inset.left = left
-	return inset
-end
-
--- Puts a case "top" pixels below the window's top, "height" tall; returns where the next one starts.
-local function placeCase(inset, top, height)
-	inset:ClearAllPoints()
-	inset:SetPoint("TOPLEFT", frame, "TOPLEFT", inset.left, -top)
-	inset:SetHeight(height)
-	return top + height + CASE_GAP
-end
-
--- A text in a case, in one of the game's fonts, as wide as the room in the case. Refresh places it.
--- ink: its colour on a parchment case (nil: the font's own, for a dark case).
-local function text(font, inset, ink)
+local function text(font, anchor, gap, color)
 	local line = frame:CreateFontString(nil, "OVERLAY", font)
-	if ink then -- on parchment: an ink, and no shadow
-		line:SetTextColor(ink[1], ink[2], ink[3])
-		line:SetShadowOffset(0, 0)
-	end
 	local file, size, flags = line:GetFont()
 	frame.texts[#frame.texts + 1] = { line = line, file = file, size = size, flags = flags }
-	line:SetWidth(inset:GetWidth() - 2 * CASE_PADDING)
+	line:SetTextColor(color[1], color[2], color[3])
+	line:SetShadowOffset(0, 0)
+	line:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -gap)
+	line:SetPoint("RIGHT", frame, "RIGHT", -PADDING, 0)
 	line:SetJustifyH("LEFT")
 	line:SetWordWrap(true)
 	return line
-end
-
--- Puts the texts of a case one under the other from its top (those with nothing to say are left
--- out); returns the height they take, the case's padding included.
-local function stackTexts(inset, lines)
-	local height = CASE_PADDING
-	for _, line in ipairs(lines) do
-		local shown = (line:GetText() or "") ~= ""
-		line:SetShown(shown)
-		if shown then
-			if height > CASE_PADDING then height = height + TEXT_GAP end
-			line:ClearAllPoints()
-			line:SetPoint("TOPLEFT", inset, "TOPLEFT", CASE_PADDING, -height)
-			height = height + line:GetStringHeight()
-		end
-	end
-	return height + CASE_PADDING
 end
 
 local function button(label, width, onClick)
@@ -193,15 +130,27 @@ local function arrow(page, onClick)
 	return made
 end
 
--- The background of the game's collections behind a window's cases, in place of its rock.
-local function collectionsBackground(window)
-	local background = window:CreateTexture(nil, "BACKGROUND", nil, -6)
-	background:SetAtlas(BACKGROUND_TILE)
-	background:SetHorizTile(true)
-	background:SetVertTile(true)
-	background:SetAllPoints(window.Bg)
-	window.Bg:Hide()
-	window.TopTileStreaks:Hide()
+-- Makes a frame a page of the quest log: its parchment (in the player's quest text contrast) and
+-- border, on the background of the game's collections, which shows SURROUND pixels around it.
+-- startMoving, stopMoving: a drag of the surround moves the window. Returns the border.
+local function makePage(page, startMoving, stopMoving)
+	-- the surround, a level below the page so the page covers its middle
+	page:SetFrameLevel(PAGE_LEVEL)
+	local surround = CreateFrame("Frame", nil, page)
+	surround:SetFrameLevel(PAGE_LEVEL - 1)
+	surround:SetPoint("TOPLEFT", -SURROUND, SURROUND)
+	surround:SetPoint("BOTTOMRIGHT", SURROUND, -SURROUND)
+	surround:EnableMouse(true)
+	surround:RegisterForDrag("LeftButton")
+	surround:SetScript("OnDragStart", startMoving)
+	surround:SetScript("OnDragStop", stopMoving)
+	local collections = CreateFrame("Frame", nil, surround, "CollectionsBackgroundTemplate")
+	collections:ClearAllPoints()
+	collections:SetAllPoints()
+	local parchment = page:CreateTexture(nil, "BACKGROUND")
+	parchment:SetAtlas(QuestTextContrast and QuestTextContrast.GetDefaultDetailsBackgroundAtlas() or PARCHMENT)
+	parchment:SetAllPoints()
+	return CreateFrame("Frame", nil, page, "QuestLogBorderFrameTemplate")
 end
 
 -- A row of the dungeon list: the dungeon's levels and its name. A click picks the dungeon.
@@ -210,11 +159,14 @@ local function listRow(rows, index)
 	row:SetSize(rows:GetWidth(), ROW_HEIGHT)
 	row:SetPoint("TOPLEFT", 0, -(index - 1) * ROW_HEIGHT)
 	row:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
-	row.Levels = row:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
+	row.Levels = row:CreateFontString(nil, "ARTWORK", "GameFontBlackSmall")
+	row.Levels:SetTextColor(MUTED_INK[1], MUTED_INK[2], MUTED_INK[3])
+	row.Levels:SetShadowOffset(0, 0)
 	row.Levels:SetPoint("LEFT", 4, 0)
 	row.Levels:SetWidth(LEVELS_WIDTH)
 	row.Levels:SetJustifyH("LEFT")
-	row.Name = row:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+	row.Name = row:CreateFontString(nil, "ARTWORK", "GameFontBlackSmall")
+	row.Name:SetShadowOffset(0, 0)
 	row.Name:SetPoint("LEFT", row.Levels, "RIGHT", 4, 0)
 	row.Name:SetPoint("RIGHT", -2, 0)
 	row.Name:SetJustifyH("LEFT")
@@ -223,33 +175,39 @@ local function listRow(rows, index)
 	return row
 end
 
--- The dungeon list, on the window's right side: one of the game's plain panels, the My level box at
--- its top, and a case with its rows in a scroll frame. Hidden until the title bar's arrow opens it.
-local function buildList()
-	local list = CreateFrame("Frame", nil, frame, "DefaultPanelTemplate")
+-- The dungeon list, on the window's right side: a page as the window's, its title, the My level box
+-- and its rows in a scroll frame. Hidden until the arrow by the gear opens it.
+local function buildList(startMoving, stopMoving)
+	local list = CreateFrame("Frame", nil, frame)
 	list:SetSize(LIST_WIDTH, LIST_HEIGHT)
-	list:SetPoint("TOPLEFT", frame, "TOPRIGHT", -4, 0)
+	list:SetPoint("TOPLEFT", frame, "TOPRIGHT", SURROUND, 0)
 	list:EnableMouse(true)
-	list.TitleContainer.TitleText:SetText("Dungeons")
-	collectionsBackground(list)
-	local inset = CreateFrame("Frame", nil, list, "InsetFrameTemplate")
-	inset:SetPoint("TOPLEFT", 9, -TITLE_BAR - MY_LEVEL_SIZE)
+	makePage(list, startMoving, stopMoving)
+	local ink, titleInk = GetMaterialTextColors("Parchment")
+	list.ink, list.titleInk = ink, titleInk
+	local title = list:CreateFontString(nil, "OVERLAY", "GameFontBlack")
+	title:SetTextColor(titleInk[1], titleInk[2], titleInk[3])
+	title:SetShadowOffset(0, 0)
+	title:SetPoint("TOPLEFT", PADDING, -PADDING)
+	title:SetText("Dungeons")
 	-- My level: only the dungeons of your level; kept in the settings
 	list.MyLevel = CreateFrame("CheckButton", nil, list, "UICheckButtonTemplate")
 	list.MyLevel:SetSize(MY_LEVEL_SIZE, MY_LEVEL_SIZE)
-	list.MyLevel:SetPoint("TOPLEFT", 10, -TITLE_BAR + 1)
+	list.MyLevel:SetPoint("TOPLEFT", title, "BOTTOMLEFT", -4, -4)
+	list.MyLevel.Text:SetFontObject(GameFontBlackSmall)
+	list.MyLevel.Text:SetTextColor(ink[1], ink[2], ink[3])
+	list.MyLevel.Text:SetShadowOffset(0, 0)
 	list.MyLevel.Text:SetText("My level")
 	list.MyLevel:SetScript("OnClick", function(self)
 		addon.settings.myLevelOnly = not addon.settings.myLevelOnly
 		self:SetChecked(addon.settings.myLevelOnly)
 		Panel.Refresh()
 	end)
-	inset:SetPoint("BOTTOMRIGHT", -CASE_RIGHT + 2, CASE_BOTTOM)
 	local scroll = CreateFrame("ScrollFrame", nil, list, "ScrollFrameTemplate")
-	scroll:SetPoint("TOPLEFT", inset, "TOPLEFT", 5, -5)
-	scroll:SetPoint("BOTTOMRIGHT", inset, "BOTTOMRIGHT", -24, 5)
+	scroll:SetPoint("TOPLEFT", list.MyLevel, "BOTTOMLEFT", 4, -4)
+	scroll:SetPoint("BOTTOMRIGHT", -PADDING - 14, PADDING)
 	list.Rows = CreateFrame("Frame", nil, scroll)
-	list.Rows:SetSize(LIST_WIDTH - 9 - CASE_RIGHT + 2 - 5 - 24, 1)
+	list.Rows:SetSize(LIST_WIDTH - 2 * PADDING - 14, 1)
 	scroll:SetScrollChild(list.Rows)
 	list.rowButtons = {}
 	list:Hide()
@@ -257,7 +215,7 @@ local function buildList()
 end
 
 -- Fills the dungeon list: the dungeons with a route by level (Guide.Dungeons), with My level on
--- only those of your level; the one the window shows in gold.
+-- only those of your level; the one the window shows in the title ink, the others in the text ink.
 local function fillList(shownKey)
 	local list = frame.List
 	local myLevelOnly = addon.settings.myLevelOnly == true
@@ -273,8 +231,8 @@ local function fillList(shownKey)
 		row.Levels:SetText(dungeon.low and (dungeon.low == dungeon.high and tostring(dungeon.low)
 			or (dungeon.low .. "-" .. dungeon.high)) or "")
 		row.Name:SetText(dungeon.name)
-		local nameColor = dungeon.key == shownKey and NORMAL_FONT_COLOR or HIGHLIGHT_FONT_COLOR
-		row.Name:SetTextColor(nameColor.r, nameColor.g, nameColor.b)
+		local nameInk = dungeon.key == shownKey and list.titleInk or list.ink
+		row.Name:SetTextColor(nameInk[1], nameInk[2], nameInk[3])
 		row:Show()
 	end
 	for index = #dungeons + 1, #list.rowButtons do list.rowButtons[index]:Hide() end
@@ -282,14 +240,13 @@ local function fillList(shownKey)
 end
 
 local function build()
-	frame = CreateFrame("Frame", "DungeonsDirectionsPanel", UIParent, "PortraitFrameTemplate")
-	frame:SetPortraitToAsset(PORTRAIT_ICON)
-	collectionsBackground(frame)
+	frame = CreateFrame("Frame", "DungeonsDirectionsPanel", UIParent)
 	frame:SetWidth(WIDTH)
 	frame.texts = {} -- the texts Options' Text size sizes
 	frame.textScale = 1
 	frame:SetFrameStrata("MEDIUM")
 	frame:SetClampedToScreen(true)
+	frame:SetClampRectInsets(-SURROUND, SURROUND, SURROUND, -SURROUND) -- the surround stays on screen too
 	frame:SetMovable(true)
 	frame:EnableMouse(true)
 	frame:RegisterForDrag("LeftButton")
@@ -300,17 +257,21 @@ local function build()
 	end
 	frame:SetScript("OnDragStart", startMoving)
 	frame:SetScript("OnDragStop", stopMoving)
+	local border = makePage(frame, startMoving, stopMoving)
 	placeSaved()
 	frame:HookScript("OnHide", function()
 		if previewing then stopPreviewing() end
 	end)
 
-	-- the gear, in the title bar left of the close button; the title ends before it
-	local close = frame.CloseButton
+	local ink, titleInk = GetMaterialTextColors("Parchment")
+	frame.titleInk = titleInk
+	local close = CreateFrame("Button", nil, frame, "UIPanelCloseButton")
+	close:SetFrameLevel(border:GetFrameLevel() + 1) -- the border sits at a fixed high level
+	close:SetPoint("TOPRIGHT", 2, 3)
 	frame.Options = CreateFrame("Button", nil, frame)
 	frame.Options:SetSize(OPTIONS_SIZE, OPTIONS_SIZE)
-	frame.Options:SetFrameLevel(close:GetFrameLevel())
-	frame.Options:SetPoint("RIGHT", close, "LEFT", -2, 0)
+	frame.Options:SetFrameLevel(border:GetFrameLevel() + 1)
+	frame.Options:SetPoint("RIGHT", close, "LEFT", -4, 0) -- a gap from the close button
 	frame.Options:SetNormalAtlas("optionsicon-brown")
 	frame.Options:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight", "ADD")
 	frame.Options:SetScript("OnClick", Panel.OpenOptions)
@@ -321,10 +282,10 @@ local function build()
 	end)
 	frame.Options:SetScript("OnLeave", function() GameTooltip:Hide() end)
 	-- the dungeon list and its arrow, left of the gear
-	frame.List = buildList()
+	frame.List = buildList(startMoving, stopMoving)
 	frame.ListToggle = CreateFrame("Button", nil, frame)
 	frame.ListToggle:SetSize(OPTIONS_SIZE, OPTIONS_SIZE)
-	frame.ListToggle:SetFrameLevel(close:GetFrameLevel())
+	frame.ListToggle:SetFrameLevel(border:GetFrameLevel() + 1)
 	frame.ListToggle:SetPoint("RIGHT", frame.Options, "LEFT", -2, 0)
 	frame.ListToggle:SetNormalAtlas(LIST_CLOSED)
 	frame.ListToggle:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight", "ADD")
@@ -336,18 +297,28 @@ local function build()
 		GameTooltip:Show()
 	end)
 	frame.ListToggle:SetScript("OnLeave", function() GameTooltip:Hide() end)
-	frame:SetTitleOffsets(PORTRAIT_ROOM, -(close:GetWidth() + 2 * OPTIONS_SIZE + 6))
 
-	-- 1. the stop (coloured by its kind) and the room, beside the portrait
-	frame.StopCase = case(PORTRAIT_ROOM)
-	frame.Stop = text("GameFontNormalLarge", frame.StopCase)
-	frame.Room = text("GameFontHighlightSmall", frame.StopCase)
+	frame.Title = text("GameFontBlack", frame, 0, titleInk)
+	frame.Title:ClearAllPoints()
+	frame.Title:SetPoint("TOPLEFT", PADDING, -PADDING)
+	frame.Title:SetJustifyH("LEFT")
+	frame.Title:SetWordWrap(false)
+	-- The step count, right after the dungeon name, as large and dark as it.
+	frame.Count = text("GameFontBlack", frame, 0, titleInk)
+	frame.Count:ClearAllPoints()
+	frame.Count:SetPoint("LEFT", frame.Title, "RIGHT", COUNT_GAP, 0)
+	-- The room for the name and the count, left of the gear.
+	frame.titleRoom = WIDTH - PADDING - (close:GetWidth() - 2) - 4 - 2 * OPTIONS_SIZE - 2 - COUNT_GAP
 
-	-- 2. the drawing, on the quest log's parchment (in the player's quest text contrast)
-	frame.DrawingCase = case(CASE_LEFT)
-	parchmentIn(frame.DrawingCase)
-	frame.Sketch = addon.Sketch.Create(frame, frame.DrawingCase:GetWidth() - 2 * DRAWING_PADDING)
-	frame.Sketch:SetPoint("TOPLEFT", frame.DrawingCase, "TOPLEFT", DRAWING_PADDING, -DRAWING_PADDING)
+	frame.Stop = text("QuestTitleFont", frame.Title, 8, titleInk) -- coloured by the stop's kind
+	frame.Divider = frame:CreateTexture(nil, "ARTWORK")
+	frame.Divider:SetAtlas("Options_HorizontalDivider", true)
+	frame.Divider:SetVertexColor(titleInk[1], titleInk[2], titleInk[3])
+	frame.Divider:SetPoint("TOPLEFT", frame.Stop, "BOTTOMLEFT", 0, -3)
+	frame.Divider:SetPoint("RIGHT", frame, "RIGHT", -PADDING, 0)
+	frame.Room = text("GameFontBlackSmall", frame.Divider, 4, MUTED_INK)
+	frame.Sketch = addon.Sketch.Create(frame, WIDTH - 2 * PADDING)
+	frame.Sketch:SetPoint("TOPLEFT", frame.Room, "BOTTOMLEFT", 0, -8)
 	-- a click on the drawing: you are there (the mouse is on only while there is a guess)
 	local sketch = frame.Sketch
 	sketch:RegisterForDrag("LeftButton")
@@ -363,33 +334,23 @@ local function build()
 		sketch.pressedX = nil
 		if moved <= CLICK_MOVE_PIXELS * sketch:GetEffectiveScale() then Panel.GuessAtCursor() end
 	end)
-
-	-- 3. the turns, or what to do in the boss fight (its first point larger), and the stop's note
-	-- on parchment too, in the quest log's inks
-	frame.TurnsCase = case(CASE_LEFT)
-	parchmentIn(frame.TurnsCase)
-	local ink, titleInk = GetMaterialTextColors("Parchment")
-	frame.Tip = text("GameFontBlackMedium", frame.TurnsCase, titleInk)
-	frame.Lines = text("QuestFont", frame.TurnsCase, ink)
+	frame.Tip = text("GameFontBlackMedium", frame.Sketch, 8, titleInk) -- the boss fight's first point
+	frame.Lines = text("QuestFont", frame.Sketch, 8, ink)
 	frame.Lines:SetSpacing(3)
-	frame.Note = text("GameFontBlackSmall", frame.TurnsCase, MUTED_INK)
+	frame.Note = text("GameFontBlackSmall", frame.Lines, 8, MUTED_INK)
 
-	-- 4. the buttons: the stops' arrows and Map at the bottom, the turns and Next boss above them
-	frame.ButtonCase = case(CASE_LEFT)
-	local buttons = frame.ButtonCase
 	frame.Previous = arrow("PrevPage", function() Panel.Move(-1) end)
-	frame.Previous:SetPoint("BOTTOMLEFT", buttons, "BOTTOMLEFT", BUTTON_GAP, BUTTON_GAP)
+	frame.Previous:SetPoint("BOTTOMLEFT", PADDING - 4, PADDING - 4)
 	frame.Next = arrow("NextPage", function() Panel.Move(1) end)
-	frame.Next:SetPoint("BOTTOMRIGHT", buttons, "BOTTOMRIGHT", -BUTTON_GAP, BUTTON_GAP)
+	frame.Next:SetPoint("BOTTOMRIGHT", -PADDING + 4, PADDING - 4)
 	frame.Map = button("Map", 80, function() addon.Guide.OpenMap() end)
-	frame.Map:SetPoint("CENTER", buttons, "BOTTOM", 0, BUTTON_GAP + ARROW_SIZE / 2)
-	local turnRow = 2 * BUTTON_GAP + ARROW_SIZE
+	frame.Map:SetPoint("CENTER", frame, "BOTTOM", 0, PADDING - 4 + ARROW_SIZE / 2)
 	frame.PreviousTurn = button("Previous turn", 88, function() Panel.Turn(-1) end)
-	frame.PreviousTurn:SetPoint("BOTTOMLEFT", buttons, "BOTTOMLEFT", CASE_PADDING, turnRow)
+	frame.PreviousTurn:SetPoint("BOTTOMLEFT", PADDING, PADDING + ARROW_SIZE)
 	frame.NextTurn = button("Next turn", 88, function() Panel.Turn(1) end)
-	frame.NextTurn:SetPoint("BOTTOMRIGHT", buttons, "BOTTOMRIGHT", -CASE_PADDING, turnRow)
+	frame.NextTurn:SetPoint("BOTTOMRIGHT", -PADDING, PADDING + ARROW_SIZE)
 	frame.NextBoss = button("Next boss", 88, function() Panel.ReadNextBoss() end)
-	frame.NextBoss:SetPoint("BOTTOM", buttons, "BOTTOM", 0, turnRow)
+	frame.NextBoss:SetPoint("BOTTOM", 0, PADDING + ARROW_SIZE)
 	-- greyed out when the route has no tips for the boss: the tooltip says so
 	frame.NextBoss:SetMotionScriptsWhileDisabled(true)
 	frame.NextBoss:SetScript("OnEnter", function(self)
@@ -437,21 +398,22 @@ function Panel.Refresh()
 		return
 	end
 	sizeTexts()
-	-- the title bar: the dungeon and the step count
-	frame:SetTitle(step.dungeon .. "  " .. (step.preview and "Preview" or (step.step .. "/" .. step.steps)))
+	frame.Title:SetText(step.dungeon)
+	frame.Count:SetText(step.preview and "Preview" or (step.step .. "/" .. step.steps))
+	-- The name keeps its own width, so the count follows it; a long name is cut to leave the count room.
+	frame.Title:SetWidth(0)
+	local nameRoom = frame.titleRoom - frame.Count:GetStringWidth() - COUNT_GAP
+	frame.Title:SetWidth(math.min(frame.Title:GetStringWidth(), nameRoom))
 	local stopText = step.stop
 	if KIND_LABELS[step.kind] then stopText = stopText .. " (" .. KIND_LABELS[step.kind] .. ")" end
 	if step.done then stopText = stopText .. " - done" end
 	frame.Stop:SetText(stopText)
-	-- the stop in its kind's colour, as on the drawing (lighter, for the dark case); a boss in gold
-	local kindColor = addon.Sketch.KIND_COLORS[step.kind]
-	local color = (step.done and WALKED_COLOR) or (kindColor and onDark(kindColor))
-		or { NORMAL_FONT_COLOR.r, NORMAL_FONT_COLOR.g, NORMAL_FONT_COLOR.b }
+	-- the stop in its kind's colour, as on the drawing
+	local color = (step.done and WALKED_INK) or addon.Sketch.KIND_COLORS[step.kind] or frame.titleInk
 	frame.Stop:SetTextColor(color[1], color[2], color[3])
 	frame.Room:SetText(step.room and ("You are in " .. step.room) or "")
-	-- the drawing of the way, in its case; the turns move up when there is none
+	-- the drawing of the way, between the room and the lines; the lines move up when there is none
 	frame.Sketch:SetShown(step.shape ~= nil)
-	frame.DrawingCase:SetShown(step.shape ~= nil)
 	local estimate
 	-- the guess counts only in the dungeon you are in, not in one picked in the list
 	if step.preview then
@@ -463,6 +425,7 @@ function Panel.Refresh()
 		addon.Sketch.Draw(frame.Sketch, step.shape, step.kind, estimate)
 		addon.Sketch.Mark(frame.Sketch, step.shape, estimate)
 	end
+	local above = step.shape and frame.Sketch or frame.Room
 	-- at the boss: what to do in the fight in place of the turns, its first point larger
 	local tips = addon.BossTips.For(step, estimate)
 	-- Next boss: what to do in the next boss fight on the way, read ahead (not over the tips shown)
@@ -473,7 +436,10 @@ function Panel.Refresh()
 		tips = { nextBoss.name }
 		for _, point in ipairs(nextTips or { NO_TIPS }) do tips[#tips + 1] = point end
 	end
+	frame.Tip:SetShown(tips ~= nil)
+	frame.Tip:SetPoint("TOPLEFT", above, "BOTTOMLEFT", 0, -8)
 	frame.Tip:SetText(tips and tips[1] or "")
+	frame.Lines:SetPoint("TOPLEFT", tips and frame.Tip or above, "BOTTOMLEFT", 0, -8)
 	local current, yardsLeft
 	if estimate then current, yardsLeft = currentLine(step, estimate) end
 	-- the lines walked for sure (they end before the guess's low end) are faded, as on the drawing
@@ -525,16 +491,14 @@ function Panel.Refresh()
 	frame.NextBoss:SetText(readingFor and "Turns" or "Next boss")
 	local buttonRow = guessing or frame.NextBoss:IsShown()
 
-	-- the cases, one under the other, each as tall as what it holds; the window as tall as them all
-	local top = placeCase(frame.StopCase, TITLE_BAR,
-		math.max(FIRST_CASE_HEIGHT, stackTexts(frame.StopCase, { frame.Stop, frame.Room })))
-	if step.shape then
-		top = placeCase(frame.DrawingCase, top, frame.Sketch:GetHeight() + 2 * DRAWING_PADDING)
-	end
-	top = placeCase(frame.TurnsCase, top, stackTexts(frame.TurnsCase, { frame.Tip, frame.Lines, frame.Note }))
-	local buttonsHeight = 2 * BUTTON_GAP + ARROW_SIZE + (buttonRow and (BUTTON_HEIGHT + BUTTON_GAP) or 0)
-	top = placeCase(frame.ButtonCase, top, buttonsHeight)
-	frame:SetHeight(top - CASE_GAP + CASE_BOTTOM)
+	local height = PADDING + frame.Title:GetStringHeight() + 8 + frame.Stop:GetStringHeight()
+		+ 3 + frame.Divider:GetHeight() + 4 + frame.Room:GetStringHeight()
+		+ (step.shape and (8 + frame.Sketch:GetHeight()) or 0)
+		+ (tips and (8 + frame.Tip:GetStringHeight()) or 0)
+		+ ((not tips or #tips > 1) and (8 + frame.Lines:GetStringHeight()) or 0)
+		+ (note and (8 + frame.Note:GetStringHeight()) or 0) + 8 + ARROW_SIZE + PADDING - 4
+		+ (buttonRow and (BUTTON_HEIGHT + BUTTON_GAP) or 0)
+	frame:SetHeight(height)
 end
 
 -- Next turn (direction 1) or Previous turn (-1): the guess to the next or previous line of the way.
@@ -555,7 +519,7 @@ function Panel.ReadNextBoss()
 	Panel.Refresh()
 end
 
--- The arrow in the title bar: the dungeon list opens or closes.
+-- The arrow by the gear: the dungeon list opens or closes.
 function Panel.ToggleList()
 	frame.List:SetShown(not frame.List:IsShown())
 	Panel.Refresh()
@@ -615,7 +579,7 @@ function Panel.Preview()
 	local settingsPanel = SettingsPanel
 	if settingsPanel and settingsPanel:IsShown() then
 		frame:ClearAllPoints()
-		frame:SetPoint("TOPRIGHT", settingsPanel, "TOPLEFT", -PREVIEW_GAP, 0)
+		frame:SetPoint("TOPRIGHT", settingsPanel, "TOPLEFT", -PREVIEW_GAP - SURROUND, 0)
 		if not settingsHooked then
 			settingsHooked = true
 			settingsPanel:HookScript("OnHide", Panel.EndPreview)
