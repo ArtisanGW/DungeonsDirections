@@ -7,7 +7,7 @@ local _, addon = ...
 --   1. the stop, and the room you are in;
 --   2. the drawing of the way (Sketch.lua), on quest parchment so its pencil inks read;
 --   3. the numbered lines of the way there (at a boss: what to do in its fight, BossTips.lua), and
---      the stop's note;
+--      the stop's note, on parchment too, in the quest log's inks;
 --   4. the buttons: Previous / Next stop, Map, and Next boss (what to do in the next boss fight on the
 --      way, read ahead in place of the turns). With "Guess where you are" on, also Previous turn /
 --      Next turn, and a click on the drawing sets the guess there.
@@ -15,8 +15,8 @@ local _, addon = ...
 -- opens it, with every dungeon that has a route, by level; its My level box (kept in the settings)
 -- leaves only those of your level. A dungeon picked there is read from its first stop (Guide.Pick),
 -- whether you are in a dungeon or not.
--- Its texts are the game's for a dark window: gold for the title, the stop, a boss fight's first
--- point and the buttons, white text, grey for what is behind you. Drag to move (on the drawing
+-- On the dark cases its texts are the game's for a dark window: gold for the title, the stop and
+-- the buttons, white text. Drag to move (on the drawing
 -- too); the place is kept.
 -- The gear next to the close button opens the options. On a controller the window has its own focus
 -- (ControllerFocus.lua): the D-pad moves between its buttons, A presses, B closes.
@@ -46,7 +46,10 @@ local PREVIEW_GUESS_YARDS = 6 -- the preview's guess: this far before the boss, 
 local CLICK_MOVE_PIXELS = 4 -- a press that moves farther is a drag of the window, not a click
 local KIND_LABELS = { optional = "Optional", rare = "Rare" }
 local NO_TIPS = "The route has no tips for this boss."
-local WALKED_COLOR = { 0.5, 0.5, 0.5 } -- the game's disabled grey: what is behind you
+local WALKED_COLOR = { 0.5, 0.5, 0.5 } -- the game's disabled grey: a stop that is done
+-- on the parchment: the note, and the lines behind you
+local MUTED_INK = { 0.38, 0.32, 0.24 }
+local WALKED_INK = { 0.45, 0.40, 0.33 }
 local PARCHMENT = "QuestDetailsBackgrounds"
 
 local frame, focus
@@ -112,6 +115,14 @@ local function onDark(color)
 	return { lighter(color[1]), lighter(color[2]), lighter(color[3]) }
 end
 
+-- The quest log's parchment (in the player's quest text contrast) filling a case.
+local function parchmentIn(inset)
+	local parchment = inset:CreateTexture(nil, "BACKGROUND", nil, -4)
+	parchment:SetAtlas(QuestTextContrast and QuestTextContrast.GetDefaultDetailsBackgroundAtlas() or PARCHMENT)
+	parchment:SetPoint("TOPLEFT", 3, -3)
+	parchment:SetPoint("BOTTOMRIGHT", -3, 3)
+end
+
 -- A case: one of the game's insets, across the window from "left". Refresh puts it in its place.
 local function case(left)
 	local inset = CreateFrame("Frame", nil, frame, "InsetFrameTemplate")
@@ -129,8 +140,13 @@ local function placeCase(inset, top, height)
 end
 
 -- A text in a case, in one of the game's fonts, as wide as the room in the case. Refresh places it.
-local function text(font, inset)
+-- ink: its colour on a parchment case (nil: the font's own, for a dark case).
+local function text(font, inset, ink)
 	local line = frame:CreateFontString(nil, "OVERLAY", font)
+	if ink then -- on parchment: an ink, and no shadow
+		line:SetTextColor(ink[1], ink[2], ink[3])
+		line:SetShadowOffset(0, 0)
+	end
 	local file, size, flags = line:GetFont()
 	frame.texts[#frame.texts + 1] = { line = line, file = file, size = size, flags = flags }
 	line:SetWidth(inset:GetWidth() - 2 * CASE_PADDING)
@@ -329,10 +345,7 @@ local function build()
 
 	-- 2. the drawing, on the quest log's parchment (in the player's quest text contrast)
 	frame.DrawingCase = case(CASE_LEFT)
-	local parchment = frame.DrawingCase:CreateTexture(nil, "BACKGROUND", nil, -4)
-	parchment:SetAtlas(QuestTextContrast and QuestTextContrast.GetDefaultDetailsBackgroundAtlas() or PARCHMENT)
-	parchment:SetPoint("TOPLEFT", 3, -3)
-	parchment:SetPoint("BOTTOMRIGHT", -3, 3)
+	parchmentIn(frame.DrawingCase)
 	frame.Sketch = addon.Sketch.Create(frame, frame.DrawingCase:GetWidth() - 2 * DRAWING_PADDING)
 	frame.Sketch:SetPoint("TOPLEFT", frame.DrawingCase, "TOPLEFT", DRAWING_PADDING, -DRAWING_PADDING)
 	-- a click on the drawing: you are there (the mouse is on only while there is a guess)
@@ -352,11 +365,14 @@ local function build()
 	end)
 
 	-- 3. the turns, or what to do in the boss fight (its first point larger), and the stop's note
+	-- on parchment too, in the quest log's inks
 	frame.TurnsCase = case(CASE_LEFT)
-	frame.Tip = text("GameFontNormalMed3", frame.TurnsCase)
-	frame.Lines = text("GameFontHighlight", frame.TurnsCase)
+	parchmentIn(frame.TurnsCase)
+	local ink, titleInk = GetMaterialTextColors("Parchment")
+	frame.Tip = text("GameFontBlackMedium", frame.TurnsCase, titleInk)
+	frame.Lines = text("QuestFont", frame.TurnsCase, ink)
 	frame.Lines:SetSpacing(3)
-	frame.Note = text("GameFontHighlightSmall", frame.TurnsCase)
+	frame.Note = text("GameFontBlackSmall", frame.TurnsCase, MUTED_INK)
 
 	-- 4. the buttons: the stops' arrows and Map at the bottom, the turns and Next boss above them
 	frame.ButtonCase = case(CASE_LEFT)
@@ -462,14 +478,14 @@ function Panel.Refresh()
 	if estimate then current, yardsLeft = currentLine(step, estimate) end
 	-- the lines walked for sure (they end before the guess's low end) are faded, as on the drawing
 	local starts = estimate and addon.Directions.LineStarts(step.lineYards, step.shape.length)
-	local walkedColor = WALKED_COLOR
+	local walkedColor = WALKED_INK
 	local numbered = {}
 	for index, line in ipairs(step.lines) do
 		numbered[index] = index .. ". " .. line
 		local lineEnd = starts and (starts[index + 1] or step.shape.length)
 		if index == current then
 			-- the line you are probably on, in the guess's colour; the yards left on it once the guess is close
-			local guessColor = onDark(addon.Sketch.Color("guessColor"))
+			local guessColor = addon.Sketch.Color("guessColor")
 			local left = estimate.tight and (", %d yd left"):format(math.max(5, math.floor(yardsLeft / 5 + 0.5) * 5)) or ""
 			numbered[index] = ("|cff%02x%02x%02x%s%s|r"):format(guessColor[1] * 255, guessColor[2] * 255,
 				guessColor[3] * 255, numbered[index], left)
