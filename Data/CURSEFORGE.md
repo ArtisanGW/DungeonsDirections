@@ -25,7 +25,7 @@ When a boss dies, the window moves on to the next stop by itself, starting from 
 The window shows:
 - The dungeon and the step, such as 3/8
 - The next stop and the room you are in
-- A drawing of the way in pencil, seen from above: up is the way you face at the start of the step. Its colors, the boss icon and the You are here icon (a dot, a dot with a ring, a stick figure in your class's color, a pixel-art adventurer with the head of your race, or your class's icon with the JiberishUI Icons addon) are yours to pick in Options, with a preview beside them
+- A drawing of the way in pencil, seen from above: up is the way you face at the start of the step. Its colors, the boss icon and the You are here icon (a dot, a dot in your class color, a stick figure in your class's color, a pixel-art adventurer with the head of your race, or your class's icon with the JiberishUI Icons addon) are yours to pick in Options, with a preview beside them
 - The turns, with yards and the rooms you enter
 - The stop's note from the route
 - Previous, Next and Map buttons, and a gear for Options; a controller moves between them with the D-pad

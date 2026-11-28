@@ -8,7 +8,7 @@ local _, addon = ...
 -- colour; the colours of the way, the start and the guess are picked in Options too. With "Guess where you are" on (Progress.lua) the
 -- walked part fades and the drawing zooms in on the rest of the way, keeping KEEP_BEHIND_YARDS behind
 -- the guess in sight in case the guess is wrong. The guess's mark is the "You are here icon" picked
--- in Options (HERE_ICONS): a dot, a dot with a ring, a stick figure, a pixel-art adventurer with the
+-- in Options (HERE_ICONS): a dot, a dot in your class's colour with a ring, a stick figure, a pixel-art adventurer with the
 -- head of your race, or your class's icon from the Jiberish Icons addon.
 
 local Sketch = {}
@@ -34,7 +34,7 @@ Sketch.BOSS_ICONS = {
 }
 -- The "you are here" icons Options offers, the first by default:
 --   atlas     the game's dot, in the guess's colour
---   ring      a small dot with a circle around it, drawn in the guess's colour
+--   ring      a small dot with a circle around it, drawn in your class's colour
 --   figure    a stick figure, drawn in your class's colour
 --   adventurer  a pixel-art adventurer in your class's colour, its head the face of your race and sex
 --             from the game's character creation (RaceHeadAtlas); the dot when the game has no such face
@@ -42,7 +42,7 @@ Sketch.BOSS_ICONS = {
 --             only with "Jiberish class icons" on and that addon loaded: the dot otherwise
 Sketch.HERE_ICONS = {
 	{ name = "Dot", atlas = "WhiteDotCircle-RaidBlips" }, -- a dot in a ring, as party members on the map
-	{ name = "Dot with a ring", ring = true },
+	{ name = "Class color dot", ring = true },
 	{ name = "Stick figure", figure = true },
 	{ name = "Adventurer", adventurer = true },
 	{ name = "Fabled", jiberish = "fabled", size = 1024 },
@@ -127,7 +127,7 @@ local SPAN_THICKNESS = 5 -- where you probably are (Progress.lua): the route dra
 local SPAN_ALPHA = 0.35
 local GUESS_SIZE = 14
 local CLASS_ICON_SIZE = 20 -- a Jiberish class icon as the guess
--- the dot with a ring: a small round dot, a circle of lines around it
+-- the class colour dot: a small round dot, a circle of lines around it
 local RING_DOT_SIZE, RING_RADIUS, RING_THICKNESS = 5, 6, 1.5
 local ROUND_MASK = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
 -- The stick figure's strokes, in pixels from the guess: { fromX, fromY, toX, toY }; its head is a
@@ -439,10 +439,11 @@ local function drawHere(canvas, icon, guessX, guessY, guessColor)
 		canvas.guess:ClearAllPoints()
 		canvas.guess:SetPoint("CENTER", canvas, "BOTTOMLEFT", guessX, guessY)
 	elseif icon and icon.ring then
-		canvas.ringDot:SetColorTexture(guessColor[1], guessColor[2], guessColor[3], 1)
+		local dotColor = Sketch.ClassColor() or guessColor
+		canvas.ringDot:SetColorTexture(dotColor[1], dotColor[2], dotColor[3], 1)
 		canvas.ringDot:ClearAllPoints()
 		canvas.ringDot:SetPoint("CENTER", canvas, "BOTTOMLEFT", guessX, guessY)
-		used = ring(canvas, canvas.hereLines, used, guessX, guessY, RING_RADIUS, guessColor, RING_THICKNESS)
+		used = ring(canvas, canvas.hereLines, used, guessX, guessY, RING_RADIUS, dotColor, RING_THICKNESS)
 	elseif icon and icon.figure then
 		local figureColor = Sketch.ClassColor() or guessColor
 		local originY = guessY + FIGURE_FEET * FIGURE_SCALE

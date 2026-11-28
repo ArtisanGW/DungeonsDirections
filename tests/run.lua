@@ -642,7 +642,8 @@ do
 	check(Sketch.HereIcon() == Sketch.HERE_ICONS[1] and Sketch.HERE_ICONS[1].atlas == "WhiteDotCircle-RaidBlips",
 		"here icon: the dot by default")
 	addon.settings.hereIcon = 2
-	check(Sketch.HereIcon().ring == true, "here icon: the dot with a ring")
+	check(Sketch.HereIcon().ring == true, "here icon: the class color dot")
+	check(Sketch.HERE_ICONS[2].name == "Class color dot", "here icon: its name on the slider")
 	addon.settings.hereIcon = 3
 	check(Sketch.HereIcon().figure == true, "here icon: the stick figure")
 	local fabled, adventurer
@@ -733,7 +734,7 @@ do
 	addon.settings.hereIcon = 2
 	Sketch.Mark(canvas, shape, estimate)
 	check(guess.SetShown[1] == false and canvas.ringDot.calls.SetShown[1] == true
-		and canvas.ringDot.calls.SetColorTexture[3] == 0.6 and shownLines() == 16, "mark: a dot and a ring of lines")
+		and canvas.ringDot.calls.SetColorTexture[3] == 0.6 and shownLines() == 16, "mark: a dot and a ring of lines, in the guess's color without a class color")
 	addon.settings.hereIcon = 3
 	Sketch.Mark(canvas, shape, estimate)
 	check(guess.SetShown[1] == false and canvas.ringDot.calls.SetShown[1] == false and shownLines() == 20,
@@ -743,6 +744,11 @@ do
 	local figureLine = canvas.hereLines[20].calls
 	check(figureLine.SetColorTexture[1] == 1 and figureLine.SetColorTexture[2] == 0.49 and figureLine.SetThickness[1] == 2.5
 		and shownLines() == 20, "mark: the stick figure in the class's color, drawn bold")
+	addon.settings.hereIcon = 2
+	Sketch.Mark(canvas, shape, estimate)
+	local ringLine = canvas.hereLines[16].calls.SetColorTexture
+	check(canvas.ringDot.calls.SetColorTexture[1] == 1 and canvas.ringDot.calls.SetColorTexture[2] == 0.49
+		and ringLine[1] == 1 and ringLine[3] == 0.04 and shownLines() == 16, "mark: the class color dot and its ring")
 	-- the adventurer: rectangles in the class's color, its feet on the guess, the race's face above
 	addon.settings.hereIcon = adventurer
 	Sketch.Mark(canvas, shape, estimate)
