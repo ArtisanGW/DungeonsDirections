@@ -1,6 +1,6 @@
 local addonName, addon = ...
 
--- The figures of the "You are here icon" (Sketch.lua draws them): the stick figure, standing, drawn
+-- The figures of the Delver icon (Sketch.lua draws them): the stick figure, standing, drawn
 -- here in numbers, and the two that move: the running stick figure, drawn here too, and the hero, a
 -- sheet of sprites.
 --

@@ -625,7 +625,7 @@ do
 	check(routes.Room:At("sm_library", roomBox[1], roomBox[2], roomBox[3]) ~= nil, "built in: the room at a box's centre")
 end
 
--- The "you are here" icon: the dot by default, a ring, a stick figure, or the class's Jiberish icon.
+-- The Delver icon: the dot by default, a ring, a stick figure, or the class's Jiberish icon.
 do
 	local Sketch = addon.Sketch
 	local game = { class = "DRUID", loaded = {}, installed = {} }
@@ -927,8 +927,8 @@ do
 		shownLines()
 		return fine
 	end
-	check(heights(nil), "size: each you are here icon 32 pixels tall by default")
-	check(heights(12) and heights(48), "size: each you are here icon as tall as You are here size")
+	check(heights(nil), "size: each Delver icon 32 pixels tall by default")
+	check(heights(12) and heights(48), "size: each Delver icon as tall as Delver size")
 	addon.settings.hereIconSize = nil
 	Sketch.Draw(canvas, shape, "boss", estimate)
 	check(canvas.mark.calls.SetSize[1] == 24 and canvas.mark.calls.SetSize[2] == 24, "size: the boss icon 24 pixels by default")
@@ -1034,7 +1034,7 @@ do
 	page.onLayout(nil, page.layout)
 	check(hereRow().max == 5, "options: box on but Jiberish not loaded: the game's icons only")
 	addon.settings.jiberish = false
-	check(page.settings.hereIcon.default == 1 and page.settings.hereIcon.label == "You are here icon"
+	check(page.settings.hereIcon.default == 1 and page.settings.hereIcon.label == "Delver"
 		and page.settings.jiberish.default == false and page.settings.jiberish.label == "Jiberish class icons",
 		"options: the dot and no Jiberish by default")
 	local previewed = 0
@@ -1048,7 +1048,7 @@ do
 		and page.sliders[page.settings.textSize].low == 9 and page.sliders[page.settings.textSize].high == 20
 		and page.sliders[page.settings.textSize].step == 1, "options: Text size, the game's 13 points by default, 9 to 20 by 1")
 	check(page.settings.bossIconSize.default == 24 and page.settings.bossIconSize.label == "Boss icon size"
-		and page.settings.hereIconSize.default == 32 and page.settings.hereIconSize.label == "You are here size",
+		and page.settings.hereIconSize.default == 32 and page.settings.hereIconSize.label == "Delver size",
 		"options: the icon sizes, 24 and 32 by default")
 	local order = {}
 	for position, row in ipairs(page.rows) do

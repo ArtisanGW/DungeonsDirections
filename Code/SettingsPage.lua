@@ -16,7 +16,7 @@ SettingsPage.OPTIONAL_ADDONS = {
 			.. "A separate addon; Dungeons Directions works without it." },
 	jiberish = { name = "JiberishIcons", title = "JiberishUI Icons",
 		link = "https://www.curseforge.com/wow/addons/jiberish-fabled-icons",
-		tooltip = "JiberishUI Icons: class icons in several styles, for the You are here icon.\n\n"
+		tooltip = "JiberishUI Icons: class icons in several styles, for the Delver.\n\n"
 			.. "A separate addon; Dungeons Directions works without it." },
 }
 
@@ -36,7 +36,7 @@ function SettingsPage.ShowLink(optionalAddon)
 	})
 end
 
--- The "You are here icon" slider's value: the icon's picture, when it has one, and its name. A
+-- The Delver slider's value: the icon's picture, when it has one, and its name. A
 -- Jiberish icon that can't be drawn shows the dot it falls back to.
 function SettingsPage.HereIconLabel(value)
 	local icons = addon.Sketch.HERE_ICONS
@@ -64,7 +64,7 @@ function SettingsPage.Open()
 	end
 end
 
--- The "You are here icon" slider's stops: the Jiberish styles only with Jiberish class icons on
+-- The Delver slider's stops: the Jiberish styles only with Jiberish class icons on
 -- (and the addon loaded), else the game's own icons (the first ones in HERE_ICONS).
 function SettingsPage.HereIconCount()
 	local icons = addon.Sketch.HERE_ICONS
@@ -155,7 +155,7 @@ function SettingsPage.Register()
 	sizeSlider("bossIconSize", "Boss icon size", "How large the boss icon is on the drawing, in pixels.")
 
 	local hereIcon = Settings.RegisterAddOnSetting(category, "DungeonsDirections_hereIcon", "hereIcon", addon.settings,
-		Settings.VarType.Number, "You are here icon", 1)
+		Settings.VarType.Number, "Delver", 1)
 	hereIcon:SetValueChangedCallback(showPreview)
 	local hereRow, hereRowCount
 	local function hereSlider()
@@ -182,13 +182,13 @@ function SettingsPage.Register()
 			end
 		end)
 	end
-	sizeSlider("hereIconSize", "You are here size",
-		"How tall the You are here icon is on the drawing, in pixels.")
+	sizeSlider("hereIconSize", "Delver size",
+		"How tall the Delver is on the drawing, in pixels.")
 	local jiberish = Settings.RegisterAddOnSetting(category, "DungeonsDirections_jiberish", "jiberish", addon.settings,
 		Settings.VarType.Boolean, "Jiberish class icons", false)
 	jiberish:SetValueChangedCallback(showPreview)
 	Settings.CreateCheckbox(category, jiberish,
-		"With the JiberishUI Icons addon, You are here icon also offers your class icons from it, in its "
+		"With the JiberishUI Icons addon, Delver also offers your class icons from it, in its "
 		.. "Fabled styles, the next time this page opens.\n\n"
 		.. "Off, or without JiberishUI Icons, the game icons only.")
 	getAddonButton(SettingsPage.OPTIONAL_ADDONS.jiberish)

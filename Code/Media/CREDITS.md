@@ -2,7 +2,7 @@
 
 ## Hero.tga
 
-The hero of the You are here icon is from "Animated Pixel Adventurer" by rvros:
+The hero of the Delver option is from "Animated Pixel Adventurer" by rvros:
 https://rvros.itch.io/animated-pixel-hero
 
 - Hero.tga holds the frames this addon uses (idle, run, attack, use item), packed into one sheet by tools/pack_hero.py.

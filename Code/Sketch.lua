@@ -8,7 +8,7 @@ local _, addon = ...
 -- a square in its kind's colour; the colours of the way, the start and the guess are picked in
 -- Options too. With "Guess where you are" on (Progress.lua) the walked part fades and the drawing
 -- zooms in on the rest of the way, keeping KEEP_BEHIND_YARDS behind the guess in sight in case the
--- guess is wrong. The guess's mark is the "You are here icon" picked in Options (HERE_ICONS): a
+-- guess is wrong. The guess's mark is the Delver icon picked in Options (HERE_ICONS): a
 -- dot, a dot in your class's colour with a ring, a stick figure, or your class's icon from the
 -- Jiberish Icons addon. Two more move (Figures.lua has their frames): the running stick figure and
 -- the hero run along the way as you walk, swing a sword while you fight and drink while you drink.
@@ -34,11 +34,11 @@ Sketch.BOSS_ICONS = {
 	{ name = "Skull", file = "Interface\\TargetingFrame\\UI-RaidTargetingIcon_8" },
 	{ name = "Cross", file = "Interface\\TargetingFrame\\UI-RaidTargetingIcon_7" },
 }
--- Options' icon sizes in pixels, the boss icon (bossIconSize) and the "you are here" icon
+-- Options' icon sizes in pixels, the boss icon (bossIconSize) and the Delver icon
 -- (hereIconSize): the height of the icon on the drawing, the figures from their feet to the top of
 -- their head.
 Sketch.ICON_SIZE = { lowest = 12, highest = 48, step = 2, defaults = { bossIconSize = 24, hereIconSize = 32 } }
--- The "you are here" icons Options offers, the first by default:
+-- The Delver icons Options offers, the first by default:
 --   atlas     the game's dot, in the guess's colour
 --   ring      a small dot with a circle around it, drawn in your class's colour
 --   figure    a stick figure, drawn in your class's colour
@@ -112,7 +112,7 @@ function Sketch.JiberishTexture(icon)
 		cell[2] / JIBERISH_COLUMNS, (cell[2] + 1) / JIBERISH_COLUMNS
 end
 
--- The "you are here" icon picked in Options (its number in HERE_ICONS). The hero whose picture is
+-- The Delver icon picked in Options (its number in HERE_ICONS). The hero whose picture is
 -- missing is the running stick figure; a Jiberish icon that can't be drawn is the dot.
 function Sketch.HereIcon()
 	local icon = Sketch.HERE_ICONS[addon.settings.hereIcon or 1] or Sketch.HERE_ICONS[1]
@@ -378,9 +378,10 @@ local function drawHero(canvas, frame, guessX, guessY, size, facing)
 	canvas.hero:SetPoint("BOTTOM", canvas, "BOTTOMLEFT", guessX, guessY)
 end
 
--- Draws the "you are here" icon at guessX, guessY on the canvas (icon nil: none), as tall as Options'
--- "You are here size": a picture in canvas.guess, the ring's dot in canvas.ringDot, the ring and the
--- stick figures in lines, the hero in canvas.hero. The figures that move (icon.moves) are drawn in the frame and facing the way of canvas.run (below).
+-- Draws the Delver icon at guessX, guessY on the canvas (icon nil: none), as tall as Options'
+-- "Delver size": a picture in canvas.guess, the ring's dot in canvas.ringDot, the ring and the
+-- stick figures in lines, the hero in canvas.hero. The figures that move (icon.moves) are drawn in
+-- the frame and facing the way of canvas.run (below).
 local function drawHere(canvas, icon, guessX, guessY, guessColor)
 	local Figures = addon.Figures
 	local used = 0
@@ -546,7 +547,7 @@ local function endRun(canvas)
 end
 
 -- Where you probably are, on the drawing made last (Progress.Estimate; nil: no guess): the route
--- thicker from low to high yards along the step, the "you are here" icon at the best guess (the
+-- thicker from low to high yards along the step, the Delver icon at the best guess (the
 -- figures that move run there).
 function Sketch.Mark(canvas, shape, estimate)
 	local used = 0

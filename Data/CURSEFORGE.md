@@ -44,7 +44,7 @@ Guess where you are (Options, off by default) counts the yards you walk as if al
 Yours to pick in Options, with a preview beside them:
 - The colors of the way, the start and where you are
 - The boss icon (boss, dungeon, skull or cross) and its size
-- The You are here icon and its size: a dot, a dot in your class color, a stick figure in your class color, a pixel-art adventurer with the head of your race, a running stick figure, or Hero, an animated pixel-art hero. The running ones run along the drawn way as you walk, swing a sword while you fight, and drink while you drink or eat
+- The Delver, the mark where you are on the drawing, and its size: a dot, a dot in your class color, a stick figure in your class color, a running stick figure, or Hero, an animated pixel-art hero. The running ones run along the drawn way as you walk, swing a sword while you fight, and drink while you drink or eat
 - With the [JiberishUI Icons](https://www.curseforge.com/wow/addons/jiberish-fabled-icons) addon: your class icon in six of its Fabled styles
 - The text size
 
