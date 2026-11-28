@@ -1,7 +1,8 @@
 local _, addon = ...
 
 -- The options page (Options > AddOns > Dungeon Directions): checkboxes, colour swatches, sliders
--- and buttons only, so the controller can move through the page.
+-- and buttons only, so the controller can move through the page. Its Preview button, and any change,
+-- show the window's preview beside the page (Panel.Preview): a boss step, drawn as the options say.
 
 local SettingsPage = {}
 addon.SettingsPage = SettingsPage
@@ -50,17 +51,42 @@ function SettingsPage.HereIconLabel(value)
 		right * icon.size, top * icon.size, bottom * icon.size, icon.name)
 end
 
+-- Options at this page (the window's gear).
+function SettingsPage.Open()
+	if SettingsPage.category and Settings.OpenToCategory then
+		Settings.OpenToCategory(SettingsPage.category:GetID())
+	end
+end
+
+-- The "You are here icon" slider's stops: the Jiberish styles only with Jiberish class icons on
+-- (and the addon loaded), else the game's own icons (the first ones in HERE_ICONS).
+function SettingsPage.HereIconCount()
+	local icons = addon.Sketch.HERE_ICONS
+	if addon.Sketch.JiberishOn() then return #icons end
+	local count = 0
+	for _, icon in ipairs(icons) do
+		if not icon.jiberish then count = count + 1 end
+	end
+	return count
+end
+
 function SettingsPage.Register()
 	if not (Settings and Settings.RegisterVerticalLayoutCategory and Settings.RegisterAddOnSetting) then return end
 	local category, layout = Settings.RegisterVerticalLayoutCategory("Dungeon Directions")
-	local function refreshPanel() addon.Panel.Refresh() end
+	SettingsPage.category = category
+	local function showPreview() addon.Panel.Preview() end
 	local function getAddonButton(optionalAddon)
 		if SettingsPage.IsInstalled(optionalAddon) or not (layout and CreateSettingsButtonInitializer) then return end
 		layout:AddInitializer(CreateSettingsButtonInitializer(optionalAddon.title, "Get the addon",
 			function() SettingsPage.ShowLink(optionalAddon) end, optionalAddon.tooltip, true))
 	end
+	if layout and CreateSettingsButtonInitializer then
+		layout:AddInitializer(CreateSettingsButtonInitializer("Preview", "Preview", function() addon.Panel.Preview() end,
+			"The window beside this page, at a boss, drawn as these options say. Each change shows there.", true))
+	end
 	local setting = Settings.RegisterAddOnSetting(category, "DungeonDirections_estimate", "estimate",
 		addon.settings, Settings.VarType.Boolean, "Guess where you are", false)
+	setting:SetValueChangedCallback(showPreview)
 	Settings.CreateCheckbox(category, setting,
 		"Marks on the drawing where you probably are on the step, and counts down the yards on the line "
 		.. "you are on while the guess is close.\n\n"
@@ -69,7 +95,7 @@ function SettingsPage.Register()
 		.. "again; /ddir reset starts the step again from its start.")
 	local caveman = Settings.RegisterAddOnSetting(category, "DungeonDirections_caveman", "caveman",
 		addon.settings, Settings.VarType.Boolean, "Caveman boss tips", false)
-	caveman:SetValueChangedCallback(refreshPanel)
+	caveman:SetValueChangedCallback(showPreview)
 	Settings.CreateCheckbox(category, caveman,
 		"At a boss, what to do in its fight in a few short words, the most important first:\n"
 		.. "Tank away from lava\nUppercut knocks back\n\n"
@@ -79,7 +105,7 @@ function SettingsPage.Register()
 	local function swatch(key, label, tooltip)
 		local colorSetting = Settings.RegisterAddOnSetting(category, "DungeonDirections_" .. key, key, addon.settings,
 			Settings.VarType.String, label, addon.Sketch.COLOR_DEFAULTS[key])
-		colorSetting:SetValueChangedCallback(refreshPanel)
+		colorSetting:SetValueChangedCallback(showPreview)
 		Settings.CreateColorSwatch(category, colorSetting, tooltip)
 	end
 	if Settings.CreateColorSwatch then
@@ -91,7 +117,7 @@ function SettingsPage.Register()
 	local icons = addon.Sketch.BOSS_ICONS
 	local bossIcon = Settings.RegisterAddOnSetting(category, "DungeonDirections_bossIcon", "bossIcon", addon.settings,
 		Settings.VarType.Number, "Boss icon", 1)
-	bossIcon:SetValueChangedCallback(refreshPanel)
+	bossIcon:SetValueChangedCallback(showPreview)
 	local iconOptions = Settings.CreateSliderOptions(1, #icons, 1)
 	iconOptions:SetLabelFormatter(MinimalSliderWithSteppersMixin.Label.Right, function(value)
 		local icon = icons[math.floor(value + 0.5)] or icons[1]
@@ -102,18 +128,37 @@ function SettingsPage.Register()
 
 	local hereIcon = Settings.RegisterAddOnSetting(category, "DungeonDirections_hereIcon", "hereIcon", addon.settings,
 		Settings.VarType.Number, "You are here icon", 1)
-	hereIcon:SetValueChangedCallback(refreshPanel)
-	local hereOptions = Settings.CreateSliderOptions(1, #addon.Sketch.HERE_ICONS, 1)
-	hereOptions:SetLabelFormatter(MinimalSliderWithSteppersMixin.Label.Right, SettingsPage.HereIconLabel)
-	Settings.CreateSlider(category, hereIcon, hereOptions,
-		"The mark where you probably are on the drawing, with Guess where you are on.\n\n"
-		.. "The Fabled icons are your class's, from the JiberishUI Icons addon: they need Jiberish class icons on.")
+	hereIcon:SetValueChangedCallback(showPreview)
+	local hereRow, hereRowCount
+	local function hereSlider()
+		hereRowCount = SettingsPage.HereIconCount()
+		local hereOptions = Settings.CreateSliderOptions(1, hereRowCount, 1)
+		hereOptions:SetLabelFormatter(MinimalSliderWithSteppersMixin.Label.Right, SettingsPage.HereIconLabel)
+		hereRow = Settings.CreateSliderInitializer(hereIcon, hereOptions,
+			"The mark where you probably are on the drawing, with Guess where you are on.\n\n"
+			.. "With Jiberish class icons on, also your class's icons from the JiberishUI Icons addon.")
+		return hereRow
+	end
+	layout:AddInitializer(hereSlider())
+	-- The game draws a page's rows when it opens and can't take rows away while it's on screen
+	-- (taint, and its sort errors): the slider gets its Jiberish stops, or loses them, when the page
+	-- is drawn next, just before the game draws it.
+	if SettingsPanel and hooksecurefunc then
+		hooksecurefunc(SettingsPanel, "SetCurrentLayout", function(_, shownLayout)
+			if shownLayout ~= layout or SettingsPage.HereIconCount() == hereRowCount then return end
+			local initializers = layout:GetInitializers()
+			for position, row in ipairs(initializers) do
+				if row == hereRow then initializers[position] = hereSlider() break end
+			end
+		end)
+	end
 	local jiberish = Settings.RegisterAddOnSetting(category, "DungeonDirections_jiberish", "jiberish", addon.settings,
 		Settings.VarType.Boolean, "Jiberish class icons", false)
-	jiberish:SetValueChangedCallback(refreshPanel)
+	jiberish:SetValueChangedCallback(showPreview)
 	Settings.CreateCheckbox(category, jiberish,
-		"With the JiberishUI Icons addon, the Fabled choices of You are here icon draw your class's icon from it.\n\n"
-		.. "Off, or without JiberishUI Icons, they draw the dot.")
+		"With the JiberishUI Icons addon, You are here icon also offers your class's icons from it, in its "
+		.. "Fabled styles, the next time this page opens.\n\n"
+		.. "Off, or without JiberishUI Icons, the game's icons only.")
 	getAddonButton(SettingsPage.OPTIONAL_ADDONS.jiberish)
 	getAddonButton(SettingsPage.OPTIONAL_ADDONS.routes)
 	Settings.RegisterAddOnCategory(category)

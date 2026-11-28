@@ -6,11 +6,13 @@
 - Works on its own: the routes of Forever Dungeon Routes (MIT, by Checkov23) come built in. Install Forever Dungeon Routes too for its maps and your own routes: then its route guides you, as before.
 - The window is a page of quest parchment, in the game's own art; the icon is the game's map icon.
 - The way is drawn as a pencil sketch: smooth strokes with round corners.
-- Options: the colors of the way, the start and where you are, and the boss icon (a skull by default).
-- Options, You are here icon: the mark where you probably are is a dot (as before), a dot with a ring or a stick figure.
-- Options, Jiberish class icons (off by default): with the JiberishUI Icons addon, the You are here icon can be your class's icon in six of its Fabled styles.
+- Options: the colors of the way, the start and where you are, and the boss icon: boss (default), dungeon, skull or cross.
+- Options, You are here icon: the mark where you probably are is a dot (as before), a dot with a ring or a stick figure in your class's color.
+- Options, Jiberish class icons (off by default): with the JiberishUI Icons addon, the You are here icon can be your class's icon in six of its Fabled styles; the slider offers them only with the box on.
+- Options, Preview: the window beside the options, at a boss with its fight tips, drawn as the options say; each change shows there at once.
+- The window has a gear button for its options, and works with a controller: the D-pad moves between its buttons, A presses, B closes, Select focuses it.
 - Options: a Get the addon button for Forever Dungeon Routes and for JiberishUI Icons while they aren't installed, with the link to copy.
-- The window draws the way to the next stop, seen from above: up is the way you face at the start of the step, a chevron marks you and a skull the boss.
+- The window draws the way to the next stop, seen from above: up is the way you face at the start of the step, a chevron marks you and an icon the boss.
 - The window opens by itself when you enter a dungeon.
 - /ddir reset goes back to the step after the last boss down.
 - Guess where you are (Options, off by default): the drawing marks where you probably are on the step, from the yards you walk, and the line you are probably on shows in teal, and counts down its yards while the guess is close. A boss kill or a named room sets it right again; walking backwards counts as going back. In a fight the game hides your speed: the guess grows wider instead. The guess stays over a /reload, and the drawing and the list of turns fade the walked part, and the drawing zooms in on the rest of the way.

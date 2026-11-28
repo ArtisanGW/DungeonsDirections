@@ -48,11 +48,13 @@ end
 -- The points to show for step (Guide.Describe) instead of its turns, else nil.
 function BossTips.For(step, estimate)
 	if step.kind ~= "boss" or step.done or not step.note then return nil end
-	local stepKey = step.dungeon .. ":" .. step.step
-	if shownFor ~= stepKey and step.shape and BossTips.IsNear(step.shape.length, estimate) then
-		shownFor = stepKey
+	if not step.preview then -- the options preview shows them at once, and keeps nothing
+		local stepKey = step.dungeon .. ":" .. step.step
+		if shownFor ~= stepKey and step.shape and BossTips.IsNear(step.shape.length, estimate) then
+			shownFor = stepKey
+		end
+		if shownFor ~= stepKey then return nil end
 	end
-	if shownFor ~= stepKey then return nil end
 	local short = addon.settings and addon.settings.caveman and BossTips.Short(step.encounters, GetLocale())
 	local points = short or BossTips.Points(step.note)
 	return #points > 0 and points or nil

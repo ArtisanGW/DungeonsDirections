@@ -465,6 +465,13 @@ do
 		"Caveman boss tips off (the default): the route's note")
 	addon.settings.caveman = true
 	check(BossTips.For(taragaman, nil)[1] == "Tank away from lava", "Caveman boss tips on: the short lines")
+	local preview = { kind = "boss", dungeon = "Test", step = 4, encounters = { 2733 }, note = "X", preview = true }
+	check(BossTips.For(preview, nil)[1] == "Tank away from lava", "the options preview: the tips at once, the guess off too")
+	check(BossTips.For({ kind = "boss", dungeon = "Test", step = 4, note = "X" }, nil) == nil,
+		"after the preview, the real step still waits for the boss")
+	addon.settings.caveman = false
+	check(BossTips.For(preview, nil)[1] == "X", "the preview follows Caveman boss tips off: the route's note")
+	addon.settings.caveman = true
 	check(BossTips.Short({ 9, 2733 }, "enUS")[2] == "Uppercut knocks back", "English: the short lines of the boss fight")
 	check(BossTips.Short({ 2733 }, "deDE") == nil and BossTips.Short({ 1 }, "enUS") == nil,
 		"another language, or a boss with no short lines: the route's note")
@@ -694,6 +701,12 @@ do
 	Sketch.Mark(canvas, shape, estimate)
 	check(guess.SetShown[1] == false and canvas.ringDot.calls.SetShown[1] == false and shownLines() == 20,
 		"mark: the stick figure, a head and four strokes")
+	_G.RAID_CLASS_COLORS = { [game.class] = { r = 1, g = 0.49, b = 0.04 } }
+	Sketch.Mark(canvas, shape, estimate)
+	local figureLine = canvas.hereLines[20].calls
+	check(figureLine.SetColorTexture[1] == 1 and figureLine.SetColorTexture[2] == 0.49 and figureLine.SetThickness[1] == 2.5
+		and shownLines() == 20, "mark: the stick figure in the class's color, drawn bold")
+	_G.RAID_CLASS_COLORS = nil
 	Sketch.Mark(canvas, shape, nil)
 	local hidden = true
 	for _, made in ipairs(canvas.hereLines) do hidden = hidden and made.calls.Hide ~= nil end
@@ -721,7 +734,14 @@ do
 	_G.Settings = {
 		VarType = { Boolean = "boolean", Number = "number", String = "string" },
 		RegisterVerticalLayoutCategory = function()
-			return {}, { AddInitializer = function(_, initializer) page.buttons[#page.buttons + 1] = initializer end }
+			page.layout = {
+				AddInitializer = function(_, initializer)
+					page.rows[#page.rows + 1] = initializer
+					if not initializer.slider then page.buttons[#page.buttons + 1] = initializer end
+				end,
+				GetInitializers = function() return page.rows end,
+			}
+			return {}, page.layout
 		end,
 		RegisterAddOnSetting = function(_, _, key, _, _, label, default)
 			page.settings[key] = settingStub()
@@ -730,24 +750,48 @@ do
 		end,
 		CreateCheckbox = function() end, CreateColorSwatch = function() end, CreateSlider = function() end,
 		CreateSliderOptions = function(low, high) return { low = low, high = high, SetLabelFormatter = function() end } end,
+		CreateSliderInitializer = function(setting, options) return { slider = true, setting = setting, max = options.high } end,
 		RegisterAddOnCategory = function() end,
 	}
+	_G.SettingsPanel = {}
+	_G.hooksecurefunc = function(_, name, hook) if name == "SetCurrentLayout" then page.onLayout = hook end end
+	local function hereRow()
+		for _, row in ipairs(page.rows) do
+			if row.setting == page.settings.hereIcon then return row end
+		end
+	end
 	local function register()
-		page = { buttons = {}, settings = {} }
+		page = { buttons = {}, settings = {}, rows = {} }
 		SettingsPage.Register()
 		return page
 	end
 	register()
-	check(#page.buttons == 2 and page.buttons[1].title == "JiberishUI Icons" and page.buttons[2].title == "Forever Dungeon Routes"
-		and page.buttons[1].buttonText == "Get the addon", "options: neither addon installed, a Get the addon button each")
+	check(#page.buttons == 3 and page.buttons[1].title == "Preview" and page.buttons[2].title == "JiberishUI Icons"
+		and page.buttons[3].title == "Forever Dungeon Routes" and page.buttons[2].buttonText == "Get the addon",
+		"options: Preview first; neither addon installed, a Get the addon button each")
+	table.remove(page.buttons, 1)
+	addon.settings.jiberish, game.loaded.JiberishIcons = false, true
+	check(hereRow().max == 3, "options: Jiberish class icons off, the slider has the game's 3 icons only")
+	addon.settings.jiberish = true
+	page.onLayout(nil, {})
+	check(hereRow().max == 3, "options: another page drawn, this slider left alone")
+	page.onLayout(nil, page.layout)
+	check(hereRow().max == #Sketch.HERE_ICONS, "options: box on, the page drawn again: the slider has the Jiberish styles")
+	game.loaded.JiberishIcons = false
+	page.onLayout(nil, page.layout)
+	check(hereRow().max == 3, "options: box on but Jiberish not loaded: the game's icons only")
+	addon.settings.jiberish = false
 	check(page.settings.hereIcon.default == 1 and page.settings.hereIcon.label == "You are here icon"
 		and page.settings.jiberish.default == false and page.settings.jiberish.label == "Jiberish class icons",
 		"options: the dot and no Jiberish by default")
-	local refreshed = 0
-	addon.Panel = { Refresh = function() refreshed = refreshed + 1 end }
-	page.settings.hereIcon.callback()
-	page.settings.jiberish.callback()
-	check(refreshed == 2, "options: the icon and the box draw the window again")
+	local previewed = 0
+	addon.Panel = { Preview = function() previewed = previewed + 1 end }
+	for _, key in ipairs({ "estimate", "caveman", "routeColor", "startColor", "guessColor", "bossIcon", "hereIcon", "jiberish" }) do
+		page.settings[key].callback()
+	end
+	check(previewed == 8, "options: each change shows the preview")
+	check(page.settings.bossIcon.default == 1 and Sketch.BOSS_ICONS[1].name == "Boss" and #Sketch.BOSS_ICONS == 4,
+		"options: Boss, Dungeon, Skull and Cross, Boss by default")
 	local popup
 	addon.Popup = { Show = function(options) popup = options end }
 	page.buttons[1].onClick()
@@ -757,10 +801,10 @@ do
 	check(popup.copyText == "https://www.curseforge.com/wow/addons/forever-dungeon-routes", "options: the routes addon's link")
 	game.installed.JiberishIcons = true
 	register()
-	check(#page.buttons == 1 and page.buttons[1].title == "Forever Dungeon Routes", "options: Jiberish installed, no button for it")
+	check(#page.buttons == 2 and page.buttons[2].title == "Forever Dungeon Routes", "options: Jiberish installed, no button for it")
 	game.installed.ForeverDungeonRoutes = true
 	register()
-	check(#page.buttons == 0, "options: both installed, no buttons")
+	check(#page.buttons == 1 and page.buttons[1].title == "Preview", "options: both installed, only Preview")
 	_G.Settings = nil
 end
 

@@ -13,7 +13,9 @@ local _, addon = ...
 --   BossTipsData.lua                   the boss notes cut to a few short words (Caveman boss tips)
 --   BossTips.lua                       what to do in the boss fight, at the boss
 --   Sketch.lua                         the drawing of the step, seen from above
---   Panel.lua                          the small window with the step to walk
+--   KeyLegend.lua                      a bar of controller keys under the window (DevTools snippet)
+--   ControllerFocus.lua                the window's own controller focus (DevTools snippet)
+--   Panel.lua                          the small window with the step to walk, and the options preview
 --   RouteMapButtons.lua                the map icon in the route map's windows
 --   Popup.lua                          a popup with a link to copy, for getting the optional addons
 --   SettingsPage.lua                   the options page

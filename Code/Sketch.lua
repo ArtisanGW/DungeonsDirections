@@ -27,23 +27,15 @@ local SMOOTH_PASSES = 3      -- then each pass cuts every corner (Chaikin): 3 pa
 Sketch.COLOR_DEFAULTS = { routeColor = "FF3D3833", startColor = "FF8C590D", guessColor = "FF00615C" }
 -- the boss icons Options offers, the first by default: a file or an atlas
 Sketch.BOSS_ICONS = {
-	{ name = "Skull", file = "Interface\\TargetingFrame\\UI-RaidTargetingIcon_8" },
-	{ name = "Cross", file = "Interface\\TargetingFrame\\UI-RaidTargetingIcon_7" },
-	{ name = "Star", file = "Interface\\TargetingFrame\\UI-RaidTargetingIcon_1" },
-	{ name = "Circle", file = "Interface\\TargetingFrame\\UI-RaidTargetingIcon_2" },
-	{ name = "Diamond", file = "Interface\\TargetingFrame\\UI-RaidTargetingIcon_3" },
-	{ name = "Triangle", file = "Interface\\TargetingFrame\\UI-RaidTargetingIcon_4" },
-	{ name = "Moon", file = "Interface\\TargetingFrame\\UI-RaidTargetingIcon_5" },
-	{ name = "Square", file = "Interface\\TargetingFrame\\UI-RaidTargetingIcon_6" },
-	{ name = "Elite", atlas = "VignetteKillElite" },
-	{ name = "Kill", atlas = "VignetteKill" },
 	{ name = "Boss", atlas = "worldquest-icon-boss" },
 	{ name = "Dungeon", atlas = "questlog-questtypeicon-dungeon" },
+	{ name = "Skull", file = "Interface\\TargetingFrame\\UI-RaidTargetingIcon_8" },
+	{ name = "Cross", file = "Interface\\TargetingFrame\\UI-RaidTargetingIcon_7" },
 }
 -- The "you are here" icons Options offers, the first by default:
 --   atlas     the game's dot, in the guess's colour
 --   ring      a small dot with a circle around it, drawn in the guess's colour
---   figure    a stick figure, drawn in the guess's colour
+--   figure    a stick figure, drawn in your class's colour
 --   jiberish  your class's icon from a sheet of the Jiberish Icons addon (size: the sheet's pixels),
 --             only with "Jiberish class icons" on and that addon loaded: the dot otherwise
 Sketch.HERE_ICONS = {
@@ -82,6 +74,13 @@ function Sketch.BossIcon()
 	return Sketch.BOSS_ICONS[addon.settings.bossIcon or 1] or Sketch.BOSS_ICONS[1]
 end
 
+-- Your class's colour, as the game shows it (RAID_CLASS_COLORS): { r, g, b }, or nil.
+function Sketch.ClassColor()
+	local _, classToken = UnitClass("player")
+	local color = classToken and RAID_CLASS_COLORS and RAID_CLASS_COLORS[classToken]
+	return color and { color.r, color.g, color.b }
+end
+
 -- Whether the Jiberish class icons may be drawn: "Jiberish class icons" on and the addon loaded.
 function Sketch.JiberishOn()
 	return addon.settings.jiberish == true and C_AddOns.IsAddOnLoaded(JIBERISH_ADDON) == true
@@ -116,8 +115,10 @@ local CLASS_ICON_SIZE = 20 -- a Jiberish class icon as the guess
 local RING_DOT_SIZE, RING_RADIUS, RING_THICKNESS = 5, 6, 1.5
 local ROUND_MASK = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
 -- The stick figure's strokes, in pixels from the guess: { fromX, fromY, toX, toY }; its head is a
--- circle of FIGURE_HEAD_RADIUS around FIGURE_HEAD_Y above the guess.
-local FIGURE_THICKNESS, FIGURE_HEAD_RADIUS, FIGURE_HEAD_Y = 1.5, 2.5, 5.5
+-- circle of FIGURE_HEAD_RADIUS around FIGURE_HEAD_Y above the guess. All of it is drawn FIGURE_SCALE
+-- times larger, standing on the guess (its feet FIGURE_FEET below the strokes' origin).
+local FIGURE_THICKNESS, FIGURE_HEAD_RADIUS, FIGURE_HEAD_Y = 2.5, 2.5, 5.5
+local FIGURE_SCALE, FIGURE_FEET = 2.5, 8
 local FIGURE_STROKES = {
 	{ 0, 3, 0, -2 },      -- body
 	{ -4, 0.5, 4, 1.5 },  -- arms, a little askew as a hand draws
@@ -343,13 +344,15 @@ local function drawHere(canvas, icon, guessX, guessY, guessColor)
 		canvas.ringDot:SetPoint("CENTER", canvas, "BOTTOMLEFT", guessX, guessY)
 		used = ring(canvas, canvas.hereLines, used, guessX, guessY, RING_RADIUS, guessColor, RING_THICKNESS)
 	elseif icon and icon.figure then
-		used = ring(canvas, canvas.hereLines, used, guessX, guessY + FIGURE_HEAD_Y, FIGURE_HEAD_RADIUS, guessColor,
-			FIGURE_THICKNESS)
+		local figureColor = Sketch.ClassColor() or guessColor
+		local originY = guessY + FIGURE_FEET * FIGURE_SCALE
+		used = ring(canvas, canvas.hereLines, used, guessX, originY + FIGURE_HEAD_Y * FIGURE_SCALE,
+			FIGURE_HEAD_RADIUS * FIGURE_SCALE, figureColor, FIGURE_THICKNESS)
 		for _, stroke in ipairs(FIGURE_STROKES) do
 			used = used + 1
-			local drawn = line(canvas, used, guessColor, canvas.hereLines, FIGURE_THICKNESS, "OVERLAY")
-			drawn:SetStartPoint("BOTTOMLEFT", canvas, guessX + stroke[1], guessY + stroke[2])
-			drawn:SetEndPoint("BOTTOMLEFT", canvas, guessX + stroke[3], guessY + stroke[4])
+			local drawn = line(canvas, used, figureColor, canvas.hereLines, FIGURE_THICKNESS, "OVERLAY")
+			drawn:SetStartPoint("BOTTOMLEFT", canvas, guessX + stroke[1] * FIGURE_SCALE, originY + stroke[2] * FIGURE_SCALE)
+			drawn:SetEndPoint("BOTTOMLEFT", canvas, guessX + stroke[3] * FIGURE_SCALE, originY + stroke[4] * FIGURE_SCALE)
 		end
 	end
 	canvas.guess:SetShown(picture)

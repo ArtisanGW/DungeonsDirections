@@ -6,20 +6,45 @@ local _, addon = ...
 -- "Guess where you are" on, also Turn back / Next turn, and a click on the drawing sets the guess
 -- there. Drag to move (on the drawing too); the place is kept. Drawn as a page of the game's quest
 -- log: its parchment (in the player's quest text contrast), border, close button and ink colours.
+-- The gear next to the close button opens the options. On a controller the window has its own focus
+-- (ControllerFocus.lua): the D-pad moves between its buttons, A presses, B closes.
+-- The options preview: while the options are open, the window shows a sample step (Guide's preview,
+-- a boss with its fight tips) beside them, drawn with the options as they are now.
 
 local Panel = {}
 addon.Panel = Panel
 
-local WIDTH, PADDING, BUTTON_HEIGHT, BUTTON_GAP, ARROW_SIZE = 300, 14, 20, 4, 28
+local WIDTH, PADDING, BUTTON_HEIGHT, BUTTON_GAP, ARROW_SIZE, OPTIONS_SIZE = 300, 14, 20, 4, 28, 18
+local PREVIEW_GAP = 8 -- between the preview and the options window
+local PREVIEW_GUESS_YARDS = 6 -- the preview's guess: this far before the boss, with a tight span
 local CLICK_MOVE_PIXELS = 4 -- a press that moves farther is a drag of the window, not a click
 local KIND_LABELS = { optional = "Optional", rare = "Rare" }
 local MUTED_INK = { 0.38, 0.32, 0.24 }
 local WALKED_INK = { 0.45, 0.40, 0.33 }
 local PARCHMENT = "QuestDetailsBackgrounds"
 
-local frame
+local frame, focus
+local previewing, shownBeforePreview, settingsHooked
+
+local function placeSaved()
+	local position = addon.settings.position
+	frame:ClearAllPoints()
+	if position.point then
+		frame:SetPoint(position.point, UIParent, position.relativePoint or position.point, position.x or 0, position.y or 0)
+	else
+		-- left of the middle: the route map's window and small map sit on the right
+		frame:SetPoint("LEFT", UIParent, "LEFT", 40, 60)
+	end
+end
+
+local function stopPreviewing()
+	previewing = false
+	frame:SetFrameStrata("MEDIUM")
+	placeSaved()
+end
 
 local function savePosition()
+	if previewing then return end -- the preview's place, beside the options, isn't kept
 	local point, _, relativePoint, x, y = frame:GetPoint(1)
 	local position = addon.settings.position
 	position.point, position.relativePoint, position.x, position.y = point, relativePoint, x, y
@@ -76,29 +101,39 @@ local function build()
 	end
 	frame:SetScript("OnDragStart", startMoving)
 	frame:SetScript("OnDragStop", stopMoving)
-	local position = addon.settings.position
-	if position.point then
-		frame:SetPoint(position.point, UIParent, position.relativePoint or position.point, position.x or 0, position.y or 0)
-	else
-		-- left of the middle: the route map's window and small map sit on the right
-		frame:SetPoint("LEFT", UIParent, "LEFT", 40, 60)
-	end
+	placeSaved()
+	frame:HookScript("OnHide", function()
+		if previewing then stopPreviewing() end
+	end)
 
 	local ink, titleInk = GetMaterialTextColors("Parchment")
 	frame.titleInk = titleInk
 	local close = CreateFrame("Button", nil, frame, "UIPanelCloseButton")
 	close:SetFrameLevel(border:GetFrameLevel() + 1) -- the border sits at a fixed high level
 	close:SetPoint("TOPRIGHT", 2, 3)
+	frame.Options = CreateFrame("Button", nil, frame)
+	frame.Options:SetSize(OPTIONS_SIZE, OPTIONS_SIZE)
+	frame.Options:SetFrameLevel(border:GetFrameLevel() + 1)
+	frame.Options:SetPoint("RIGHT", close, "LEFT", 2, 0)
+	frame.Options:SetNormalAtlas("optionsicon-brown")
+	frame.Options:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight", "ADD")
+	frame.Options:SetScript("OnClick", Panel.OpenOptions)
+	frame.Options:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+		GameTooltip:SetText(OPTIONS or "Options")
+		GameTooltip:Show()
+	end)
+	frame.Options:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
 	frame.Title = text("GameFontBlack", frame, 0, titleInk)
 	frame.Title:ClearAllPoints()
 	frame.Title:SetPoint("TOPLEFT", PADDING, -PADDING)
-	frame.Title:SetPoint("RIGHT", close, "LEFT", -48, 0)
+	frame.Title:SetPoint("RIGHT", frame.Options, "LEFT", -48, 0)
 	frame.Title:SetJustifyH("LEFT")
 	frame.Title:SetWordWrap(false)
 	frame.Count = text("GameFontBlackSmall", frame, 0, MUTED_INK)
 	frame.Count:ClearAllPoints()
-	frame.Count:SetPoint("RIGHT", close, "LEFT", -2, 0)
+	frame.Count:SetPoint("RIGHT", frame.Options, "LEFT", -2, 0)
 	frame.Count:SetPoint("TOP", frame.Title, "TOP", 0, 0)
 
 	frame.Stop = text("QuestTitleFont", frame.Title, 8, titleInk) -- coloured by the stop's kind
@@ -140,6 +175,9 @@ local function build()
 	frame.TurnBack:SetPoint("BOTTOMLEFT", PADDING, PADDING + ARROW_SIZE)
 	frame.NextTurn = button("Next turn", 80, function() Panel.Turn(1) end)
 	frame.NextTurn:SetPoint("BOTTOMRIGHT", -PADDING, PADDING + ARROW_SIZE)
+
+	-- the drawing is an area the D-pad stays out of: a click there sets the guess under the mouse
+	focus = addon.ControllerFocus.New(frame, { areas = { frame.Sketch } })
 end
 
 -- The line of the step you are probably on (estimate from Progress.lua), with the yards left on it.
@@ -158,15 +196,23 @@ local function currentLine(step, estimate)
 	return last, 0
 end
 
+-- The preview's guess, as Progress.Estimate gives it: just before the boss, with Guess where you are on.
+local function previewEstimate(step)
+	if not (addon.settings.estimate and step.shape) then return nil end
+	local yards = math.max(0, step.shape.length - PREVIEW_GUESS_YARDS)
+	return { yards = yards, low = math.max(0, yards - 4), high = math.min(step.shape.length, yards + 4), tight = true }
+end
+
 function Panel.Refresh()
 	if not frame or not frame:IsShown() then return end
-	local step = addon.Guide.Describe()
+	local step
+	if previewing then step = addon.Guide.DescribePreview() else step = addon.Guide.Describe() end
 	if not step then
 		frame:Hide()
 		return
 	end
 	frame.Title:SetText(step.dungeon)
-	frame.Count:SetText(step.step .. "/" .. step.steps)
+	frame.Count:SetText(step.preview and "Preview" or (step.step .. "/" .. step.steps))
 	local stopText = step.stop
 	if KIND_LABELS[step.kind] then stopText = stopText .. " (" .. KIND_LABELS[step.kind] .. ")" end
 	if step.done then stopText = stopText .. " - done" end
@@ -177,7 +223,8 @@ function Panel.Refresh()
 	frame.Room:SetText(step.room and ("You are in " .. step.room) or "")
 	-- the drawing of the way, between the room and the lines; the lines move up when there is none
 	frame.Sketch:SetShown(step.shape ~= nil)
-	local estimate = step.shape and addon.Progress.Estimate()
+	local estimate
+	if step.preview then estimate = previewEstimate(step) else estimate = step.shape and addon.Progress.Estimate() end
 	if step.shape then
 		addon.Sketch.Draw(frame.Sketch, step.shape, step.kind, estimate)
 		addon.Sketch.Mark(frame.Sketch, step.shape, estimate)
@@ -216,13 +263,19 @@ function Panel.Refresh()
 	frame.Lines:SetText(table.concat(numbered, "\n"))
 	local note = not tips and step.note -- the tips are the note
 	frame.Note:SetText(note or "")
-	frame.Previous:SetEnabled(step.step > 1)
-	frame.Next:SetEnabled(step.step < step.steps)
+	-- the preview shows the buttons, but they don't act on its sample step
+	local acting = not step.preview
+	frame.Previous:SetEnabled(acting and step.step > 1)
+	frame.Next:SetEnabled(acting and step.step < step.steps)
 	frame.Map:SetShown(addon.Guide.RouteMap().ToggleWindow ~= nil) -- the map is Forever Dungeon Routes'
+	frame.Map:SetEnabled(acting)
+	frame.Options:SetShown(acting)
 	local guessing = estimate ~= nil
 	frame.TurnBack:SetShown(guessing)
 	frame.NextTurn:SetShown(guessing)
-	frame.Sketch:EnableMouse(guessing)
+	frame.TurnBack:SetEnabled(acting)
+	frame.NextTurn:SetEnabled(acting)
+	frame.Sketch:EnableMouse(guessing and acting)
 
 	local height = PADDING + frame.Title:GetStringHeight() + 8 + frame.Stop:GetStringHeight()
 		+ 3 + frame.Divider:GetHeight() + 4 + frame.Room:GetStringHeight() + (step.shape and (8 + frame.Sketch:GetHeight()) or 0)
@@ -272,6 +325,47 @@ function Panel.Show()
 	-- a new window's texts wrap only once the game has laid it out: measure the height again then
 	C_Timer.After(0, Panel.Refresh)
 	return true
+end
+
+-- The gear: the options, with the preview beside them; the controller goes to the options.
+function Panel.OpenOptions()
+	if focus then focus.SetFocused(false) end
+	addon.SettingsPage.Open()
+end
+
+-- The options preview: the sample step beside the options window, above it, until they close.
+function Panel.Preview()
+	if not addon.Guide.DescribePreview() then return end
+	if not frame then build() end
+	if not previewing then shownBeforePreview = frame:IsShown() end
+	previewing = true
+	frame:SetFrameStrata("DIALOG")
+	local settingsPanel = SettingsPanel
+	if settingsPanel and settingsPanel:IsShown() then
+		frame:ClearAllPoints()
+		frame:SetPoint("TOPRIGHT", settingsPanel, "TOPLEFT", -PREVIEW_GAP, 0)
+		if not settingsHooked then
+			settingsHooked = true
+			settingsPanel:HookScript("OnHide", Panel.EndPreview)
+		end
+	end
+	local wasShown = frame:IsShown()
+	frame:Show()
+	Panel.Refresh()
+	C_Timer.After(0, Panel.Refresh)
+	-- ControllerFocus focuses the window a frame after it opens: the controller stays on the options
+	if not wasShown then C_Timer.After(0, function() focus.SetFocused(false) end) end
+end
+
+-- The options closed: the window as it was before the preview.
+function Panel.EndPreview()
+	if not previewing then return end
+	frame:Hide()
+	if shownBeforePreview then Panel.Show() end
+end
+
+function Panel.IsPreviewing()
+	return previewing == true
 end
 
 function Panel.Toggle()

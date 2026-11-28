@@ -2,7 +2,8 @@ local _, addon = ...
 
 -- Which stop of the dungeon's route comes next, and what to read for it. The route, the dungeon the
 -- player is in and the bosses down come from Forever Dungeon Routes when installed (its global
--- ForeverDungeonRoutes), else from the routes built in (BuiltInRoutes.lua); this file only reads them. The step follows the kills: the first stop after the last one ticked off.
+-- ForeverDungeonRoutes), else from the routes built in (BuiltInRoutes.lua); this file only reads them.
+-- The step follows the kills: the first stop after the last one ticked off.
 -- Previous and Next look at other steps until the next kill.
 
 local Guide = {}
@@ -108,14 +109,12 @@ local function roomName(key)
 	end
 end
 
--- What the panel shows: nil outside a dungeon with a route, or a table with the dungeon, the step,
--- the stop, the lines to walk there with the yards of each, their drawing (shape, nil with no route
--- line), the stop's note and the room the player is in.
-function Guide.Describe()
-	local key = Guide.CurrentKey()
+-- The step of a dungeon's route: the dungeon, the step, the stop, the lines to walk there with the
+-- yards of each, their drawing (shape, nil with no route line), the stop's note and the room the
+-- player is in.
+local function describe(key, step)
 	local route = routeOf(key)
-	local step = Guide.Step()
-	if not step then return nil end
+	if not (route and step and route.stops[step]) then return nil end
 	local routeMap = Guide.RouteMap()
 	local stop = route.stops[step]
 	local cached = trailOf(route)
@@ -150,6 +149,21 @@ function Guide.Describe()
 		note = routeMap.LocText(stop, "note"),
 		room = Guide.RoomName(),
 	}
+end
+
+-- What the panel shows: nil outside a dungeon with a route, else the step to walk (describe).
+function Guide.Describe()
+	return describe(Guide.CurrentKey(), Guide.Step())
+end
+
+-- The step the options preview shows: Ragefire Chasm's walk to Taragaman, a boss with fight tips.
+Guide.PREVIEW_KEY, Guide.PREVIEW_STEP = "ragefire", 2
+
+function Guide.DescribePreview()
+	local step = describe(Guide.PREVIEW_KEY, Guide.PREVIEW_STEP)
+	if not step then return nil end
+	step.done, step.room, step.preview = false, nil, true
+	return step
 end
 
 function Guide.OpenMap()

@@ -25,10 +25,10 @@ When a boss dies, the window moves on to the next stop by itself, starting from 
 The window shows:
 - The dungeon and the step, such as 3/8
 - The next stop and the room you are in
-- A drawing of the way in pencil, seen from above: up is the way you face at the start of the step. Its colors, the boss icon and the You are here icon (a dot, a dot with a ring, a stick figure, or your class's icon with the JiberishUI Icons addon) are yours to pick in Options
+- A drawing of the way in pencil, seen from above: up is the way you face at the start of the step. Its colors, the boss icon and the You are here icon (a dot, a dot with a ring, a stick figure in your class's color, or your class's icon with the JiberishUI Icons addon) are yours to pick in Options, with a preview beside them
 - The turns, with yards and the rooms you enter
 - The stop's note from the route
-- Previous, Next and Map buttons
+- Previous, Next and Map buttons, and a gear for Options; a controller moves between them with the D-pad
 
 **None of this would exist without [Forever Dungeon Routes](https://www.curseforge.com/wow/addons/forever-dungeon-routes) by Checkov23.** Its hand-made routes, rooms and boss notes for every dungeon are what Dungeon Directions reads, and they come built in (MIT licence), so it works on its own. But go install it: its full dungeon maps, routes you can edit and share, and bosses that tick themselves off are amazing, and with it installed you are guided along the route you picked there, built-in or your own, and the Map button opens its map.
 

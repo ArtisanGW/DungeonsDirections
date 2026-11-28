@@ -22,6 +22,8 @@ Code/Progress.lua
 Code/BossTipsData.lua
 Code/BossTips.lua
 Code/Sketch.lua
+Code/KeyLegend.lua
+Code/ControllerFocus.lua
 Code/Panel.lua
 Code/RouteMapButtons.lua
 Code/Popup.lua
