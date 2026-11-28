@@ -4,7 +4,7 @@ local _, addon = ...
 -- (Sketch.lua), the numbered lines of the way there (at a boss: what to do in its fight, BossTips.lua),
 -- the stop's note, and Previous / Next / Map, and Next boss (what to do in the next boss fight on the way, read
 -- ahead in place of the turns). With
--- "Guess where you are" on, also Turn back / Next turn, and a click on the drawing sets the guess
+-- "Guess where you are" on, also Previous turn / Next turn, and a click on the drawing sets the guess
 -- there. Drag to move (on the drawing too); the place is kept. Drawn as a page of the game's quest
 -- log: its parchment (in the player's quest text contrast), border, close button and ink colours.
 -- The gear next to the close button opens the options. On a controller the window has its own focus
@@ -207,11 +207,11 @@ local function build()
 	frame.Next:SetPoint("BOTTOMRIGHT", -PADDING + 4, PADDING - 4)
 	frame.Map = button("Map", 80, function() addon.Guide.OpenMap() end)
 	frame.Map:SetPoint("CENTER", frame, "BOTTOM", 0, PADDING - 4 + ARROW_SIZE / 2)
-	frame.TurnBack = button("Turn back", 80, function() Panel.Turn(-1) end)
-	frame.TurnBack:SetPoint("BOTTOMLEFT", PADDING, PADDING + ARROW_SIZE)
-	frame.NextTurn = button("Next turn", 80, function() Panel.Turn(1) end)
+	frame.PreviousTurn = button("Previous turn", 88, function() Panel.Turn(-1) end)
+	frame.PreviousTurn:SetPoint("BOTTOMLEFT", PADDING, PADDING + ARROW_SIZE)
+	frame.NextTurn = button("Next turn", 88, function() Panel.Turn(1) end)
 	frame.NextTurn:SetPoint("BOTTOMRIGHT", -PADDING, PADDING + ARROW_SIZE)
-	frame.NextBoss = button("Next boss", 80, function() Panel.ReadNextBoss() end)
+	frame.NextBoss = button("Next boss", 88, function() Panel.ReadNextBoss() end)
 	frame.NextBoss:SetPoint("BOTTOM", 0, PADDING + ARROW_SIZE)
 	-- greyed out when the route has no tips for the boss: the tooltip says so
 	frame.NextBoss:SetMotionScriptsWhileDisabled(true)
@@ -333,9 +333,9 @@ function Panel.Refresh()
 	frame.Map:SetEnabled(acting)
 	frame.Options:SetShown(acting)
 	local guessing = estimate ~= nil
-	frame.TurnBack:SetShown(guessing)
+	frame.PreviousTurn:SetShown(guessing)
 	frame.NextTurn:SetShown(guessing)
-	frame.TurnBack:SetEnabled(acting)
+	frame.PreviousTurn:SetEnabled(acting)
 	frame.NextTurn:SetEnabled(acting)
 	frame.Sketch:EnableMouse(guessing and acting)
 	frame.NextBoss:SetShown(nextBoss ~= nil and nextBoss ~= false)
@@ -353,7 +353,7 @@ function Panel.Refresh()
 	frame:SetHeight(height)
 end
 
--- Next turn (direction 1) or Turn back (-1): the guess to the next or previous line of the way.
+-- Next turn (direction 1) or Previous turn (-1): the guess to the next or previous line of the way.
 function Panel.Turn(direction)
 	local step = addon.Guide.Describe()
 	local starts = step and step.shape and addon.Progress.Estimate()

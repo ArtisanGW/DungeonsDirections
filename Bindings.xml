@@ -8,10 +8,10 @@
 	<Binding name="DUNGEONSDIRECTIONS_PREVIOUS" category="ADDONS">
 		DungeonsDirections_Previous()
 	</Binding>
-	<Binding name="DUNGEONSDIRECTIONS_TURN_NEXT" category="ADDONS">
-		DungeonsDirections_TurnNext()
+	<Binding name="DUNGEONSDIRECTIONS_NEXT_TURN" category="ADDONS">
+		DungeonsDirections_NextTurn()
 	</Binding>
-	<Binding name="DUNGEONSDIRECTIONS_TURN_BACK" category="ADDONS">
-		DungeonsDirections_TurnBack()
+	<Binding name="DUNGEONSDIRECTIONS_PREVIOUS_TURN" category="ADDONS">
+		DungeonsDirections_PreviousTurn()
 	</Binding>
 </Bindings>

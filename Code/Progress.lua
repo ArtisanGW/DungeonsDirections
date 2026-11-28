@@ -10,7 +10,7 @@ local _, addon = ...
 -- In a fight the game hides your speed (a secret value), so those yards are not counted. The way you
 -- face can't help either: GetPlayerFacing is nil in dungeons, and the rotating minimap's compass
 -- refuses GetRotation there ("forbidden aspect QueryRotation", probe 2026-11-28).
--- When the guess is off, the player sets it: Next turn / Turn back (buttons and key bindings) move it
+-- When the guess is off, the player sets it: Next turn / Previous turn (buttons and key bindings) move it
 -- to the next or previous line of the way, a click on the drawing puts it there, and a boss fight
 -- starting at the step's stop puts it at the stop. A screenshot can't help: addons can't read files.
 
@@ -108,7 +108,7 @@ function Progress.SetYards(yards, slack)
 	state.leadIn, state.unseen = 0, 0
 end
 
--- Next turn (direction 1) or Turn back (-1): the guess goes to the start of the next or previous line
+-- Next turn (direction 1) or Previous turn (-1): the guess goes to the start of the next or previous line
 -- of the way (lineStarts from Directions.LineStarts); past the last line, the stop; before the first, the start.
 function Progress.Nudge(lineStarts, direction)
 	if not state then return end

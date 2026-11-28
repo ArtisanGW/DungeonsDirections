@@ -35,8 +35,8 @@ end
 function DungeonsDirections_Toggle() addon.Toggle() end
 function DungeonsDirections_Next() addon.Panel.Move(1) end
 function DungeonsDirections_Previous() addon.Panel.Move(-1) end
-function DungeonsDirections_TurnNext() addon.Panel.Turn(1) end
-function DungeonsDirections_TurnBack() addon.Panel.Turn(-1) end
+function DungeonsDirections_NextTurn() addon.Panel.Turn(1) end
+function DungeonsDirections_PreviousTurn() addon.Panel.Turn(-1) end
 -- The routes the window reads (Forever Dungeon Routes when installed, else the built-in ones), for
 -- dev tools such as the screenshot tour.
 function DungeonsDirections_RouteMap() return addon.Guide.RouteMap() end
@@ -45,8 +45,8 @@ BINDING_HEADER_DUNGEONSDIRECTIONS = "Dungeons Directions"
 BINDING_NAME_DUNGEONSDIRECTIONS_TOGGLE = "Show directions"
 BINDING_NAME_DUNGEONSDIRECTIONS_NEXT = "Next stop"
 BINDING_NAME_DUNGEONSDIRECTIONS_PREVIOUS = "Previous stop"
-BINDING_NAME_DUNGEONSDIRECTIONS_TURN_NEXT = "Guess: next turn"
-BINDING_NAME_DUNGEONSDIRECTIONS_TURN_BACK = "Guess: turn back"
+BINDING_NAME_DUNGEONSDIRECTIONS_NEXT_TURN = "Guess: next turn"
+BINDING_NAME_DUNGEONSDIRECTIONS_PREVIOUS_TURN = "Guess: previous turn"
 
 SLASH_DUNGEONSDIRECTIONS1 = "/ddir"
 SLASH_DUNGEONSDIRECTIONS2 = "/dungeonsdirections"
