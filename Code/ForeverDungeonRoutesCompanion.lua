@@ -8,6 +8,7 @@ local _, addon = ...
 --   Directions.lua                     a route turned into directions: "Right, 25 yd"
 --   Guide.lua                          which stop of the route comes next, and what to read for it
 --   Sketch.lua                         the drawing of the step, seen from above
+--   WorldLine.lua                      the step's line on the floor (proof of concept, /fdrc world)
 --   Panel.lua                          the small window with the step to walk
 --   RouteMapButtons.lua                the map icon in the route map's windows
 --   ForeverDungeonRoutesCompanion.lua  saved settings, the chat command, key bindings, events
@@ -38,9 +39,21 @@ SLASH_FOREVERDUNGEONROUTESCOMPANION1 = "/fdrc"
 SLASH_FOREVERDUNGEONROUTESCOMPANION2 = "/foreverdungeonroutescompanion"
 -- /fdrc reset: back to the step after the last boss down, drawn from its start (after Previous or
 -- Next, or when the step looks wrong)
+-- /fdrc world: the line on the floor (a proof of concept, WorldLine.lua); /fdrc world pitch 25 and
+-- /fdrc world fov 80 set the camera it takes, with no number back to the default
 SlashCmdList.FOREVERDUNGEONROUTESCOMPANION = function(message)
-	if strtrim(message or ""):lower() ~= "reset" then return addon.Toggle() end
+	local command, setting, value = strsplit(" ", strtrim(message or ""):lower())
+	if command == "world" then
+		if setting == "pitch" or setting == "fov" then
+			addon.WorldLine.Set(setting, value)
+		elseif not addon.WorldLine.Toggle() then
+			return report("line on the floor off.")
+		end
+		return report("line on the floor: " .. addon.WorldLine.Status())
+	end
+	if command ~= "reset" then return addon.Toggle() end
 	addon.Guide.FollowKills()
+	addon.WorldLine.Reset()
 	if not addon.Guide.RouteMap() then
 		report("needs Forever Dungeon Routes, for the routes.")
 	elseif addon.Panel.Show() then

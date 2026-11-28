@@ -427,9 +427,9 @@ end
 -- start: after a stop the way you came in, at the route start (or when that is unknown) the way the
 -- route goes. Inside dungeons the game gives no position, so the drawing doesn't follow you: it is
 -- the shape of the way, from the start of the step. Returns nil when there is no line, else
--- { runs = { { { x = right, y = ahead }, ... }, ... }, stop = { x, y }, inYards }: one run per
--- piece of the route (a floor, stairs), in yards (map pixels where the floor has no world position)
--- from the start.
+-- { runs = { { { x = right, y = ahead }, ... }, ... }, stop = { x, y }, inYards, heading = { east,
+-- north } }: one run per piece of the route (a floor, stairs), in yards (map pixels where the floor
+-- has no world position) from the start; heading is "ahead" on the ground, one yard long.
 function Directions.LegShape(trail, fromMatch, toMatch)
 	if not toMatch or #trail == 0 then return nil end
 	local startIndex, endIndex = fromMatch and fromMatch.index or 1, toMatch.index
@@ -483,5 +483,6 @@ function Directions.LegShape(trail, fromMatch, toMatch)
 		for _, corner in ipairs(simplify(each.points, SIMPLIFY_YARDS)) do run[#run + 1] = turned(corner) end
 		runs[#runs + 1] = run
 	end
-	return { runs = runs, stop = turned({ east = toMatch.east, north = toMatch.north }), inYards = start.inYards }
+	return { runs = runs, stop = turned({ east = toMatch.east, north = toMatch.north }), inYards = start.inYards,
+		heading = { east = headingEast, north = headingNorth } }
 end

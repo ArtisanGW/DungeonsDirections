@@ -238,6 +238,19 @@ do
 	check(Directions.LegShape({}, nil, nil) == nil, "sketch: nothing with no line")
 end
 
+do
+	-- the line on the floor: ahead of you in the middle, below the screen middle near you, rising with distance
+	local world = {}
+	assert(loadfile("Code/WorldLine.lua"))("ForeverDungeonRoutesCompanion", world)
+	local camera = { x = 0, y = 0, forwardX = 0, forwardY = 1, pitch = math.rad(20), zoom = 10, scale = 500 }
+	local nearX, nearY = world.WorldLine.Project(0, 1, camera)
+	local _, farY = world.WorldLine.Project(0, 50, camera)
+	local rightX = world.WorldLine.Project(3, 5, camera)
+	check(math.abs(nearX) < 1e-9 and nearY < 0 and farY > nearY, "floor line: ahead, below the middle, rising")
+	check(rightX > 0, "floor line: right of you is right on the screen")
+	check(world.WorldLine.Project(0, -20, camera) == nil, "floor line: behind the camera is not drawn")
+end
+
 -- Every route of an installed Forever Dungeon Routes: directions for each step without an error.
 local folder = os.getenv("FDR_FOLDER")
 	or "/var/mnt/data/Jeux - Installations/World of Warcraft/_forever_/Interface/AddOns/ForeverDungeonRoutes"

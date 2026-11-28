@@ -11,6 +11,7 @@
 Code/Directions.lua
 Code/Guide.lua
 Code/Sketch.lua
+Code/WorldLine.lua
 Code/Panel.lua
 Code/RouteMapButtons.lua
 Code/ForeverDungeonRoutesCompanion.lua
