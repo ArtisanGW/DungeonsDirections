@@ -27,7 +27,7 @@ end
 
 function addon.Toggle()
 	if not addon.Panel.Toggle() then
-		report("no dungeon route here. Enter a dungeon, or open a dungeon's route map.")
+		report("no dungeon route here. Enter a dungeon, or open the route map of a dungeon.")
 	end
 end
 
@@ -56,7 +56,7 @@ SlashCmdList.DUNGEONDIRECTIONS = function(message)
 	if addon.Panel.Show() then
 		report("back to the step after the last boss down.")
 	else
-		report("no dungeon route here. Enter a dungeon, or open a dungeon's route map.")
+		report("no dungeon route here. Enter a dungeon, or open the route map of a dungeon.")
 	end
 end
 

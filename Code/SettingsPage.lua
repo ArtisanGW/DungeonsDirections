@@ -110,7 +110,7 @@ function SettingsPage.Register()
 	Settings.CreateCheckbox(category, caveman,
 		"At a boss, what to do in its fight in a few short words, the most important first:\n"
 		.. "Tank away from lava\nUppercut knocks back\n\n"
-		.. "English only. Off, or in another language, the window shows the boss's note from the route.")
+		.. "English only. Off, or in another language, the window shows the boss note from the route.")
 
 	-- the window's texts, in points: the game's own size until the slider is moved
 	local textSizes = addon.Panel.TextSizes()
@@ -171,7 +171,7 @@ function SettingsPage.Register()
 			"The mark where you probably are on the drawing, with Guess where you are on.\n\n"
 			.. "Running stick figure and Hero run along the way as you walk, swing a sword while you fight "
 			.. "and drink while you drink or eat.\n\n"
-			.. "With Jiberish class icons on, also your class's icons from the JiberishUI Icons addon.")
+			.. "With Jiberish class icons on, also your class icons from the JiberishUI Icons addon.")
 		return hereRow
 	end
 	layout:AddInitializer(hereSlider())
@@ -193,9 +193,9 @@ function SettingsPage.Register()
 		Settings.VarType.Boolean, "Jiberish class icons", false)
 	jiberish:SetValueChangedCallback(showPreview)
 	Settings.CreateCheckbox(category, jiberish,
-		"With the JiberishUI Icons addon, You are here icon also offers your class's icons from it, in its "
+		"With the JiberishUI Icons addon, You are here icon also offers your class icons from it, in its "
 		.. "Fabled styles, the next time this page opens.\n\n"
-		.. "Off, or without JiberishUI Icons, the game's icons only.")
+		.. "Off, or without JiberishUI Icons, the game icons only.")
 	getAddonButton(SettingsPage.OPTIONAL_ADDONS.jiberish)
 	getAddonButton(SettingsPage.OPTIONAL_ADDONS.routes)
 	Settings.RegisterAddOnCategory(category)
