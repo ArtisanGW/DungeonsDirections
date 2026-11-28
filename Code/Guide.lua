@@ -252,6 +252,11 @@ function Guide.Describe()
 	return describe(Guide.CurrentKey(), Guide.Step())
 end
 
+-- Another step of the route shown now: the walk to a boss read ahead (Prev. boss / Next boss).
+function Guide.DescribeStep(step)
+	return describe(Guide.CurrentKey(), step)
+end
+
 -- The step the options preview shows: Ragefire Chasm's walk to Taragaman, a boss with fight tips.
 Guide.PREVIEW_KEY, Guide.PREVIEW_STEP = "ragefire", 2
 

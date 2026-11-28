@@ -59,10 +59,11 @@ local TEXT_SMALLEST, TEXT_LARGEST = 0.7, 1.5 -- Options' Text size, as shares of
 -- The boss tips, in pixels at the game's own Text size: the first one larger than the rest.
 Panel.TIP_SIZE, Panel.FIRST_TIP_SIZE = 18, 20
 Panel.NOTE_SIZE = 11 -- the note of Brann and his signature, at the game's own Text size
--- The fonts Options offers for the boss tips, the first by default; Brann's note is in the first.
+-- The fonts Options offers for the boss tips and the note of Brann (both in the same one), the first
+-- by default: the font of the game letters.
 Panel.TIPS_FONTS = {
-	{ name = "Morpheus", file = "Fonts\\MORPHEUS.TTF" },
 	{ name = "Friz Quadrata", file = "Fonts\\FRIZQT__.TTF" },
+	{ name = "Morpheus", file = "Fonts\\MORPHEUS.TTF" },
 	{ name = "Arial Narrow", file = "Fonts\\ARIALN.TTF" },
 	{ name = "Skurri", file = "Fonts\\SKURRI.TTF" },
 }
@@ -136,20 +137,22 @@ function Panel.ShowsFieldNote(tipsShown, isPreview)
 	return isPreview or not tipsShown
 end
 
--- The font picked in Options for the boss tips (its number in TIPS_FONTS).
+-- The font picked in Options for the boss tips and the note of Brann (its number in TIPS_FONTS).
 function Panel.TipsFont()
 	return Panel.TIPS_FONTS[addon.settings.tipsFont or 1] or Panel.TIPS_FONTS[1]
 end
 
 -- Draws the page's texts (frame.texts, from text()) at Options' Text size: each keeps its font, at
 -- its own size times Panel.TextScale(), so a title stays larger than a note. With boss tips shown
--- (tipsShown), the two tip texts take Options' Tips font and the tips' sizes.
+-- (tipsShown), the two tip texts take Options' Font and the tips' sizes; the note of Brann and his
+-- signature always take that Font.
 local function sizeTexts(tipsShown)
 	local scale = Panel.TextScale()
 	local tipsFont = Panel.TipsFont().file
 	for _, sized in ipairs(frame.texts) do
 		local file, size = sized.file, sized.size
 		if tipsShown and sized.tipSize then file, size = tipsFont, sized.tipSize end
+		if sized.inPickedFont then file = tipsFont end
 		sized.line:SetFont(file, size * scale, sized.flags)
 	end
 end
@@ -457,15 +460,12 @@ local function build()
 	noteDivider:SetVertexColor(titleInk[1], titleInk[2], titleInk[3])
 	noteDivider:SetWidth((WIDTH - 2 * PADDING) * NOTE_DIVIDER_SHARE)
 	noteDivider:SetPoint("CENTER")
-	-- Brann's note under the turns and his signature, both at the right, in the game's letter font
-	-- (Morpheus; that font file itself when the client has no letter font)
-	local letterFont = MailTextFontNormal and "MailTextFontNormal" or "QuestFont"
+	-- Brann's note under the turns and his signature, both at the right, in the font of the boss
+	-- tips (Options: Font)
 	local noteSized, signatureSized
-	frame.FieldNote, noteSized = text(letterFont, frame.Lines, NOTE_GAP, NOTE_INK)
-	frame.Signature, signatureSized = text(letterFont, frame.FieldNote, SIGNATURE_GAP, NOTE_INK)
-	if not MailTextFontNormal then
-		noteSized.file, signatureSized.file = Panel.TIPS_FONTS[1].file, Panel.TIPS_FONTS[1].file
-	end
+	frame.FieldNote, noteSized = text("QuestFont", frame.Lines, NOTE_GAP, NOTE_INK)
+	frame.Signature, signatureSized = text("QuestFont", frame.FieldNote, SIGNATURE_GAP, NOTE_INK)
+	noteSized.inPickedFont, signatureSized.inPickedFont = true, true
 	noteSized.size, signatureSized.size = Panel.NOTE_SIZE, Panel.NOTE_SIZE -- small: there for flavour
 	frame.FieldNote:SetJustifyH("RIGHT") -- both flush right, each line of a note that wraps too
 	frame.Signature:SetJustifyH("RIGHT")
@@ -521,6 +521,14 @@ function Panel.Refresh()
 		return
 	end
 	readClock()
+	-- Prev. boss / Next boss: a boss fight of the route read ahead, its walk and its fight tips in
+	-- place of the step you are on
+	local bosses = not step.preview and addon.Guide.Bosses() or {}
+	if reading.dungeon ~= step.dungeon then reading.dungeon, reading.boss = step.dungeon, 0 end
+	reading.boss = math.min(reading.boss, #bosses)
+	local bossRead = bosses[reading.boss]
+	local onStep = step.step -- the step you are on, for the stop arrows
+	if bossRead then step = addon.Guide.DescribeStep(bossRead.step) or step end
 	-- the title bar: the dungeon; the strip: the step count
 	frame:SetTitle(step.dungeon)
 	frame.StepLabel:SetShown(not step.preview)
@@ -539,7 +547,7 @@ function Panel.Refresh()
 	-- the guess counts only in the dungeon you are in, not in one picked in the list
 	if step.preview then
 		estimate = previewEstimate(step)
-	elseif step.shape and not addon.Guide.Reading() then
+	elseif step.shape and not addon.Guide.Reading() and not bossRead then
 		estimate = addon.Progress.Estimate()
 	end
 	if step.shape then
@@ -550,11 +558,6 @@ function Panel.Refresh()
 	-- at the boss: what to do in the fight in place of the turns, its first point larger
 	local tips = addon.BossTips.For(step, estimate)
 	if tips then tips = addon.BossTips.Bulleted(tips) end
-	-- Prev. boss / Next boss: a boss fight of the route read ahead, in place of the turns
-	local bosses = not step.preview and addon.Guide.Bosses() or {}
-	if reading.dungeon ~= step.dungeon then reading.dungeon, reading.boss = step.dungeon, 0 end
-	reading.boss = math.min(reading.boss, #bosses)
-	local bossRead = bosses[reading.boss]
 	if bossRead then
 		tips = { bossRead.name }
 		local points = addon.BossTips.Of(bossRead.encounters, bossRead.note)
@@ -616,8 +619,8 @@ function Panel.Refresh()
 		-(fieldNote and SIGNATURE_GAP or TEXT_GAP))
 	-- the preview shows the buttons, but they don't act on its sample step
 	local acting = not step.preview
-	frame.Previous:SetEnabled(acting and step.step > 1)
-	frame.Next:SetEnabled(acting and step.step < step.steps)
+	frame.Previous:SetEnabled(acting and onStep > 1)
+	frame.Next:SetEnabled(acting and onStep < step.steps)
 	frame.Map:SetShown(addon.Guide.RouteMap().ToggleWindow ~= nil) -- the map is Forever Dungeon Routes'
 	frame.Map:SetEnabled(acting)
 	frame.Options:SetShown(acting)

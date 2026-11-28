@@ -129,16 +129,16 @@ function SettingsPage.Register()
 		.. "Tank away from lava\nUppercut knocks back\n\n"
 		.. "With it on, each tip is a line of a list.\n\n"
 		.. "English only. Off, or in another language, the window shows the boss note from the route.")
-	-- the boss tips' font
+	-- the font of the boss tips and the note of Brann
 	local tipsFonts = addon.Panel.TIPS_FONTS
 	local tipsFont = Settings.RegisterAddOnSetting(category, "DungeonsDirections_tipsFont", "tipsFont", addon.settings,
-		Settings.VarType.Number, "Tips font", 1)
+		Settings.VarType.Number, "Font", 1)
 	tipsFont:SetValueChangedCallback(showPreview)
 	local tipsFontOptions = Settings.CreateSliderOptions(1, #tipsFonts, 1)
 	tipsFontOptions:SetLabelFormatter(MinimalSliderWithSteppersMixin.Label.Right, function(value)
 		return (tipsFonts[math.floor(value + 0.5)] or tipsFonts[1]).name
 	end)
-	Settings.CreateSlider(category, tipsFont, tipsFontOptions, "The font of the boss tips in the window.")
+	Settings.CreateSlider(category, tipsFont, tipsFontOptions, "The font of the boss tips and of the note from Brann.")
 
 	-- Brann's note under the turns: on or off, which line, and a line of the player's own
 	local fieldNote = Settings.RegisterAddOnSetting(category, "DungeonsDirections_fieldNote", "fieldNote",

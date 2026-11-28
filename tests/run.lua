@@ -1097,7 +1097,7 @@ do
 		"text size: 13 points as the game draws the turns, from 9 to 20")
 	check(Panel.TextScale() == 1, "text size: nothing changes until the slider is moved")
 	check(Panel.TIP_SIZE == 18 and Panel.FIRST_TIP_SIZE > Panel.TIP_SIZE, "boss tips: 18 px by default, the first one larger")
-	check(Panel.TipsFont().name == "Morpheus", "boss tips: in Morpheus by default")
+	check(Panel.TipsFont().name == "Friz Quadrata", "boss tips: in the game letter font by default, as the note")
 	check(Panel.NOTE_SIZE == 11, "note: 11 px at the default text size")
 	check(Panel.DrawingGap(16) == 8 + 2 * 16 and Panel.DrawingGap(24) - Panel.DrawingGap(16) == 16,
 		"drawing: two turn lines of room more before the turns, following the text size")
@@ -1246,7 +1246,7 @@ do
 	check(FieldNotes.ChoiceLabel(1) == "Dungeon lore" and FieldNotes.ChoiceLabel(2) == "Bring it back"
 		and FieldNotes.ChoiceLabel(FieldNotes.ChoiceCount()) == "Your own", "options: what the Note slider's stops are called")
 	check(page.settings.tipsFont.default == 1 and page.sliders[page.settings.tipsFont].high == 4
-		and Panel.TIPS_FONTS[1].name == "Morpheus" and Panel.TIPS_FONTS[2].file == "Fonts\\FRIZQT__.TTF",
+		and Panel.TIPS_FONTS[1].name == "Friz Quadrata" and Panel.TIPS_FONTS[2].file == "Fonts\\MORPHEUS.TTF",
 		"options: Tips font, Morpheus first of four")
 	local setTo
 	_G.Settings.SetValue = function(variable, value) setTo = variable .. "=" .. value end
