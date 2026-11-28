@@ -178,15 +178,15 @@ do
 	check(step.step == 1 and step.stop == "First" and step.lines[1] == "Ahead, 40 yd", "before any kill: the first stop")
 	check(step.note == "Pull back" and step.dungeon == "Test Dungeon" and step.steps == 3, "note, dungeon and count")
 	check(step.shape and #step.shape.runs == 1 and math.abs(step.shape.stop.y - 40) < 1, "the step carries its drawing")
-	local nextBoss = Guide.NextBoss()
-	check(nextBoss and nextBoss.step == 1 and nextBoss.name == "First" and nextBoss.note == "Pull back",
-		"Next boss: the boss of the step shown")
+	local bosses = Guide.Bosses()
+	check(#bosses == 2 and bosses[1].step == 1 and bosses[1].name == "First" and bosses[1].note == "Pull back"
+		and bosses[2].step == 3 and bosses[2].name == "Last" and bosses[2].note == nil,
+		"bosses: those from the step shown on, past the optional stop, with or without a note")
 	done[1] = true
 	step = Guide.Describe()
 	check(step.step == 2 and step.lines[1] == "Ahead (north), 20 yd", "after the first kill: on from the boss")
-	nextBoss = Guide.NextBoss()
-	check(nextBoss.step == 3 and nextBoss.name == "Last" and nextBoss.note == nil,
-		"Next boss: the boss further on, past the optional stop, with no note too")
+	bosses = Guide.Bosses()
+	check(#bosses == 1 and bosses[1].step == 3 and bosses[1].name == "Last", "bosses: a boss down is left out")
 	Guide.Move(1)
 	check(Guide.Step() == 3, "Next looks one ahead")
 	Guide.Move(5)
@@ -419,18 +419,6 @@ do
 	check(#starts == 4 and starts[1] == 0 and math.abs(starts[2] - 44) < 1e-9 and math.abs(starts[3] - 77) < 1e-9
 		and starts[4] == starts[3], "line starts stretched to the step, a line of no yards shares the next start")
 	check(Directions.LineStarts({ 0 }, 100) == nil, "lines with no yards: no starts")
-	starts = { 0, 44, 77 }
-	Progress.SetYards(55)
-	Progress.Nudge(starts, 1)
-	check(Progress.Estimate().yards == 77, "Next turn from 55 yd: 77")
-	Progress.SetYards(55)
-	Progress.Nudge(starts, -1)
-	check(Progress.Estimate().yards == 44, "Previous turn from 55 yd: 44")
-	Progress.Nudge(starts, -1)
-	check(Progress.Estimate().yards == 0, "Previous turn at a turn: the one before")
-	Progress.SetYards(77)
-	Progress.Nudge(starts, 1)
-	check(Progress.Estimate().yards == shape.length, "Next turn at the last turn: the stop")
 
 	-- a click on the drawing: back to yards along the step
 	local canvas = { offsetX = 10, offsetY = 20, scale = 0.25, from = 0 }
@@ -1030,6 +1018,12 @@ do
 	addon.settings.textSize = 20
 	check(Panel.TextScale() == 20 / 13, "text size: the texts drawn larger by the slider's share")
 	addon.settings.textSize = nil
+	-- Prev. boss / Next boss: 0 is the turns, then the bosses in turn; no further than either end
+	check(Panel.BossPage(0, 3, 1) == 1 and Panel.BossPage(1, 3, 1) == 2 and Panel.BossPage(3, 3, 1) == 3,
+		"boss paging: Next boss from the turns to the first boss, on to the last, no further")
+	check(Panel.BossPage(2, 3, -1) == 1 and Panel.BossPage(1, 3, -1) == 0 and Panel.BossPage(0, 3, -1) == 0,
+		"boss paging: Prev. boss back one, from the first boss to the turns, no further")
+	check(Panel.BossPage(0, 0, 1) == 0, "boss paging: no boss on the route, the turns stay")
 	-- the options preview starts only beside the options window
 	local describePreview, described = addon.Guide.DescribePreview, 0
 	addon.Guide.DescribePreview = function() described = described + 1 end

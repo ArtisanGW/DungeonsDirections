@@ -30,7 +30,6 @@ local UNSEEN_SHARE, UNSEEN_MOST_YARDS = 0.25, 20
 local DEFAULT_SPEED = 7 -- run speed, before the game told any
 local SAVED_SECONDS = 30 * 60 -- a guess saved at logout is used again this long (an empty dungeon resets after 30 min)
 local PLACED_SLACK_YARDS = 10 -- a guess the player set (a turn, a click on the drawing) is this sure
-local NUDGE_SKIP_YARDS = 5    -- a turn this close to the guess is the one you are at: Next turn goes one further
 
 local state -- { stepID, shape, length, spans, leadIn, yards, low, high, room, unseen, lastSpeed }
 
@@ -106,22 +105,6 @@ function Progress.SetYards(yards, slack)
 	state.yards = clamp(yards)
 	state.low, state.high = clamp(state.yards - slack), clamp(state.yards + slack)
 	state.leadIn, state.unseen = 0, 0
-end
-
--- Next turn (direction 1) or Previous turn (-1): the guess goes to the start of the next or previous line
--- of the way (lineStarts from Directions.LineStarts); past the last line, the stop; before the first, the start.
-function Progress.Nudge(lineStarts, direction)
-	if not state then return end
-	local target = direction > 0 and state.length or 0
-	for _, start in ipairs(lineStarts) do
-		if direction > 0 and start > state.yards + NUDGE_SKIP_YARDS then
-			target = start
-			break
-		elseif direction < 0 and start < state.yards - NUDGE_SKIP_YARDS then
-			target = start -- the starts go up: the last one before the guess wins
-		end
-	end
-	Progress.SetYards(target)
 end
 
 -- nil when there is no guess, else { yards, low, high, tight } along the step.

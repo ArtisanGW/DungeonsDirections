@@ -36,12 +36,12 @@ The window shows:
 - A dungeon list on its side: every dungeon by level, or only those of your level, to read any route ahead
 - The turns, with yards and the rooms you enter
 - The stop note from the route
-- Next boss: what to do in the next boss fight, to read before you get there; with Previous and Next stop, read every boss of the run at the entrance
+- Prev. boss and Next boss: what to do in each boss fight of the route, to read before you get there
 - Previous, Next and Map buttons, and a gear for Options; a controller moves between them with the D-pad
 
 At a boss, the window shows what to do in its fight in place of the turns: the boss note from the route, its first point larger. It shows when the fight starts, or with Guess where you are on once you may be within 35 yards, and stays until the boss dies. Caveman boss tips (Options, off by default) cut it to a few short words, in English: "Tank away from lava / Uppercut knocks back".
 
-Guess where you are (Options, off by default) counts the yards you walk as if along the route. The drawing then marks where you probably are, and the line you are probably on shows in teal and, while the guess is close, counts down its yards. Walking backwards (Move Backward, or the controller stick pulled back) counts as going back. In a fight the game hides your speed, so the guess grows wider instead. Turning around and jumps down make the guess wider; a boss kill or a named room sets it right again. Dungeons with many named rooms, such as Scholomance or the Sunken Temple, keep it closest. The walked part of the drawing and of the list of turns fades and the drawing zooms in on the rest of the way, and the guess stays where it was over a /reload. When it is off, set it yourself: Previous turn and Next turn (buttons, or key bindings for the controller) move it to the previous or next line of the way, a click on the drawing puts it there, and a boss fight at the stop puts it at the stop.
+Guess where you are (Options, off by default) counts the yards you walk as if along the route. The drawing then marks where you probably are, and the line you are probably on shows in teal and, while the guess is close, counts down its yards. Walking backwards (Move Backward, or the controller stick pulled back) counts as going back. In a fight the game hides your speed, so the guess grows wider instead. Turning around and jumps down make the guess wider; a boss kill or a named room sets it right again. Dungeons with many named rooms, such as Scholomance or the Sunken Temple, keep it closest. The walked part of the drawing and of the list of turns fades and the drawing zooms in on the rest of the way, and the guess stays where it was over a /reload. When it is off, set it yourself: a click on the drawing puts it there, and a boss fight at the stop puts it at the stop.
 
 Yours to pick in Options, with a preview beside them:
 - The colors of the way, the start and where you are
@@ -57,5 +57,5 @@ Inside dungeons the game tells addons neither where you stand nor which way you 
 Ways to open it:
 - By itself on entering a dungeon
 - /ddir, or the AddOns menu
-- Key bindings, under AddOns: Show directions, Next stop, Previous stop
+- Key bindings, under AddOns: Show directions, Next stop, Previous stop, Next boss, Previous boss
 - With Forever Dungeon Routes: its map, and the map icon in its window and small map
