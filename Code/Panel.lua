@@ -66,6 +66,7 @@ Panel.TIPS_FONTS = {
 }
 -- Brann's note: the gap before it (after the turns), between it and the signature, and after it
 local NOTE_GAP, SIGNATURE_GAP = 16, 4
+local NOTE_INK = { 0.33, 0.33, 0.35 } -- the note and the signature: the graphite grey of an HB pencil
 local PREVIEW_GAP = 8 -- between the preview and the options window
 local PREVIEW_GUESS_YARDS = 6 -- the preview's guess: this far before the boss, with a tight span
 local CLICK_MOVE_PIXELS = 4 -- a press that moves farther is a drag of the window, not a click
@@ -120,6 +121,11 @@ end
 function Panel.TextScale()
 	local sizes = Panel.TextSizes()
 	return (addon.settings.textSize or sizes.default) / sizes.default
+end
+
+-- Whether a page has Brann's note: the turns have it, boss tips don't, the options preview always.
+function Panel.ShowsFieldNote(tipsShown, isPreview)
+	return isPreview or not tipsShown
 end
 
 -- The font picked in Options for the boss tips (its number in TIPS_FONTS).
@@ -447,8 +453,8 @@ local function build()
 	-- (Morpheus; that font file itself when the client has no letter font)
 	local letterFont = MailTextFontNormal and "MailTextFontNormal" or "QuestFont"
 	local noteSized, signatureSized
-	frame.FieldNote, noteSized = text(letterFont, frame.Lines, NOTE_GAP, ink)
-	frame.Signature, signatureSized = text(letterFont, frame.FieldNote, SIGNATURE_GAP, ink)
+	frame.FieldNote, noteSized = text(letterFont, frame.Lines, NOTE_GAP, NOTE_INK)
+	frame.Signature, signatureSized = text(letterFont, frame.FieldNote, SIGNATURE_GAP, NOTE_INK)
 	if not MailTextFontNormal then
 		noteSized.file, signatureSized.file = Panel.TIPS_FONTS[1].file, Panel.TIPS_FONTS[1].file
 	end
@@ -580,8 +586,10 @@ function Panel.Refresh()
 	frame.Lines:SetText(table.concat(numbered, "\n"))
 	local note = not tips and step.note -- the tips are the note
 	frame.Note:SetText(note or "")
-	-- Brann's note under the turns, then his signature; on a boss page the signature alone
-	local fieldNote = not tips and addon.FieldNotes.For(step, step.key, addon.settings) or nil
+	-- Brann's note under the turns, then his signature; on a boss page the signature alone. The
+	-- options preview shows the note under its boss tips, so its options show at once.
+	local fieldNote = Panel.ShowsFieldNote(tips ~= nil, step.preview == true)
+		and addon.FieldNotes.For(step, step.key, addon.settings) or nil
 	local signed = addon.settings.fieldNote ~= false and (fieldNote ~= nil or tips ~= nil)
 	local linesShown = not tips or #tips > 1
 	local lastText = (note and frame.Note) or (linesShown and frame.Lines) or frame.Tip

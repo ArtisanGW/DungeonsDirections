@@ -1,8 +1,9 @@
 local _, addon = ...
 
 -- Brann's note: a line under the turns from the explorer who drew the map, Brann Bronzebeard, signed
--- "With love, Brann". By default it tells of the dungeon (LORE, a few lines each, one for a step);
--- a jump or a drop on the way, or a dungeon full of lava, gets a warning instead. Options can turn
+-- "With love, Brann". By default it tells of the dungeon (LORE, a few lines each, one for a step;
+-- in a dungeon full of lava "Don't drink the lava." is one of them); a jump or a drop on the way
+-- gets a warning instead. Options can turn
 -- it off, pick one general line (GENERAL) for every step, or take a line the player wrote.
 
 local FieldNotes = {}
@@ -25,7 +26,7 @@ FieldNotes.GENERAL = {
 	{ label = "Mind the healer", text = "Keep the healer alive and the healer keeps you alive. Old dwarven wisdom." },
 }
 
--- The dungeons with lava: "Don't drink the lava."
+-- The dungeons with lava: "Don't drink the lava." is one more of their lore lines.
 local LAVA_DUNGEONS = { ragefire = true, blackrockdepths = true, lowerblackrock = true, upperblackrock = true,
 	moltencore = true }
 -- A line of the way that tells of a jump or a drop holds one of these words.
@@ -298,6 +299,16 @@ local function tellsOfJump(lines)
 	return false
 end
 
+-- The lore lines of a dungeon, the lava line after them in a dungeon with lava; nil with no lore.
+function FieldNotes.LoreLines(dungeonKey)
+	local lore = FieldNotes.LORE[dungeonKey]
+	if not (lore and LAVA_DUNGEONS[dungeonKey]) then return lore end
+	local withLava = {}
+	for index, line in ipairs(lore) do withLava[index] = line end
+	withLava[#withLava + 1] = FieldNotes.LAVA
+	return withLava
+end
+
 -- Options' Note slider: 1 the dungeon lore, then each general line, then the player's own.
 function FieldNotes.ChoiceCount()
 	return #FieldNotes.GENERAL + 2
@@ -321,10 +332,9 @@ function FieldNotes.For(step, dungeonKey, settings)
 		return own ~= nil and own ~= "" and own or nil
 	end
 	if choice > 1 then return FieldNotes.GENERAL[choice - 1].text end
-	-- the dungeon lore: a jump on the way first, then the lava, then a line of the dungeon
+	-- the dungeon lore: a jump on the way first, then a line of the dungeon, in turn by the step
 	if tellsOfJump(step.lines) then return FieldNotes.JUMP end
-	if LAVA_DUNGEONS[dungeonKey] then return FieldNotes.LAVA end
-	local lore = FieldNotes.LORE[dungeonKey]
+	local lore = FieldNotes.LoreLines(dungeonKey)
 	if lore then return lore[(step.step - 1) % #lore + 1] end
 	return FieldNotes.GENERAL[(step.step - 1) % #FieldNotes.GENERAL + 1].text
 end

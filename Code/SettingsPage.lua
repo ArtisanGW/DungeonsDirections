@@ -155,7 +155,7 @@ function SettingsPage.Register()
 	end)
 	Settings.CreateSlider(category, fieldNoteChoice, noteOptions,
 		"What the note says:\n"
-		.. "• Dungeon lore: a line about the dungeon, or a warning for a jump or for lava\n"
+		.. "• Dungeon lore: a line about the dungeon, or a warning for a jump\n"
 		.. "• One of the lines of Brann, the same on every step\n"
 		.. "• Your own: the line you wrote with Write your note")
 	if layout and CreateSettingsButtonInitializer then

@@ -574,10 +574,16 @@ do
 	check(FieldNotes.For({ step = 3, lines = {} }, "deadmines", {}) == FieldNotes.LORE.deadmines[3]
 		and FieldNotes.For({ step = #FieldNotes.LORE.deadmines + 1, lines = {} }, "deadmines", {}) == FieldNotes.LORE.deadmines[1],
 		"note: another step, another line; past the last line, the first again")
-	check(FieldNotes.For(walk, "ragefire", {}) == "Don't drink the lava.", "note: lava wins over the lore")
+	local ragefire, lavaStep = FieldNotes.LORE.ragefire, #FieldNotes.LORE.ragefire + 1
+	check(FieldNotes.For(walk, "ragefire", {}) == ragefire[2]
+		and FieldNotes.For({ step = lavaStep, lines = {} }, "ragefire", {}) == "Don't drink the lava."
+		and FieldNotes.For({ step = lavaStep + 1, lines = {} }, "ragefire", {}) == ragefire[1],
+		"note: in a lava dungeon the lava line takes its turn with the lore")
+	check(#FieldNotes.LoreLines("ragefire") == #ragefire + 1 and FieldNotes.LoreLines("deadmines") == FieldNotes.LORE.deadmines
+		and #ragefire == 4, "note: the lava line is added for lava dungeons only, the lore itself untouched")
 	check(FieldNotes.For(jump, "ragefire", {}) == "Mind your jump, friend: the drop is longer than it looks."
 		and FieldNotes.For({ step = 1, lines = { "Drop down into the pit" } }, "deadmines", {}) == FieldNotes.JUMP,
-		"note: a jump or a drop on the way wins over the lava and the lore")
+		"note: a jump or a drop on the way wins over the lore, the lava line too")
 	check(FieldNotes.For(walk, "nowhere", {}) == FieldNotes.GENERAL[2].text, "note: a dungeon with no lore takes a general line")
 	check(FieldNotes.For(jump, "ragefire", { fieldNote = false }) == nil, "note: off, nothing")
 	check(FieldNotes.For(jump, "ragefire", { fieldNoteChoice = 2 }) == "Bring that map back, I'm not drawing another.",
@@ -1092,6 +1098,12 @@ do
 	check(Panel.TextScale() == 1, "text size: nothing changes until the slider is moved")
 	check(Panel.TIP_SIZE == 18 and Panel.FIRST_TIP_SIZE > Panel.TIP_SIZE, "boss tips: 18 px by default, the first one larger")
 	check(Panel.TipsFont().name == "Morpheus", "boss tips: in Morpheus by default")
+	check(Panel.ShowsFieldNote(false, false) and not Panel.ShowsFieldNote(true, false) and Panel.ShowsFieldNote(true, true),
+		"note: on the turns, not on boss tips, but always in the options preview")
+	local previewStep = { step = addon.Guide.PREVIEW_STEP, lines = {} }
+	check(addon.FieldNotes.For(previewStep, addon.Guide.PREVIEW_KEY, {}) == addon.FieldNotes.LORE.ragefire[2]
+		and addon.FieldNotes.For(previewStep, addon.Guide.PREVIEW_KEY, { fieldNote = false }) == nil,
+		"note: the preview step has a note, and none with the note off")
 	addon.settings.tipsFont = 3
 	check(Panel.TipsFont().file == "Fonts\\ARIALN.TTF", "boss tips: the font picked in Options")
 	addon.settings.tipsFont = nil
