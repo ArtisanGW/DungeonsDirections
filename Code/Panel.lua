@@ -443,7 +443,7 @@ local function build()
 	tipSized.tipSize, linesSized.tipSize = Panel.FIRST_TIP_SIZE, Panel.TIP_SIZE
 	frame.Lines:SetSpacing(3)
 	frame.Note = text("GameFontBlackSmall", frame.Lines, 8, MUTED_INK)
-	-- Brann's note under the turns, and his signature at the right, in the game's letter font
+	-- Brann's note under the turns and his signature, both at the right, in the game's letter font
 	-- (Morpheus; that font file itself when the client has no letter font)
 	local letterFont = MailTextFontNormal and "MailTextFontNormal" or "QuestFont"
 	local noteSized, signatureSized
@@ -452,6 +452,7 @@ local function build()
 	if not MailTextFontNormal then
 		noteSized.file, signatureSized.file = Panel.TIPS_FONTS[1].file, Panel.TIPS_FONTS[1].file
 	end
+	frame.FieldNote:SetJustifyH("RIGHT") -- both flush right, each line of a note that wraps too
 	frame.Signature:SetJustifyH("RIGHT")
 	frame.Signature:SetText(addon.FieldNotes.SIGNATURE)
 
