@@ -33,7 +33,7 @@ The window shows:
 - The next stop and the room you are in
 - A drawing of the way in pencil, seen from above: up is the way you face at the start of the step
 - A pixel-art hero, or a stick figure, running along the drawn way as you walk: it swings a sword while you fight and drinks while you drink or eat
-- A dungeon list on its side: every dungeon by level, a tick by those of your level, to read any route ahead
+- A dungeon list on its side: every dungeon by level, or only those of your level, to read any route ahead
 - The turns, with yards and the rooms you enter
 - The stop note from the route
 - Next boss: what to do in the next boss fight, to read before you get there; with Previous and Next stop, read every boss of the run at the entrance

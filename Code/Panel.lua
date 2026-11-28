@@ -12,8 +12,8 @@ local _, addon = ...
 --      way, read ahead in place of the turns). With "Guess where you are" on, also Previous turn /
 --      Next turn, and a click on the drawing sets the guess there.
 -- The dungeon list: a panel on the window's right side, hidden until the arrow in the title bar
--- opens it, with every dungeon that has a route, by level, and a tick by those of your level. A
--- dungeon picked there is read from its first stop (Guide.Pick), whether you are in a dungeon or not.
+-- opens it, with every dungeon that has a route, by level; its My level box (kept in the settings)
+-- leaves only those of your level. A dungeon picked there is read from its first stop (Guide.Pick), whether you are in a dungeon or not.
 -- Its texts are the game's for a dark window: gold for the title, the stop, a boss fight's first
 -- point and the buttons, white text, grey for what is behind you. Drag to move (on the drawing too); the place is kept.
 -- The gear next to the close button opens the options. On a controller the window has its own focus
@@ -33,11 +33,10 @@ local CASE_GAP, CASE_PADDING, DRAWING_PADDING, TEXT_GAP = 2, 8, 4, 6
 local FIRST_CASE_HEIGHT = 38 -- at least: down to the portrait's lower edge
 local BACKGROUND_TILE = "collections-background-tile" -- the game's collections (SharedCollectionTemplates.xml)
 local PORTRAIT_ICON = "Interface\\Icons\\INV_Misc_Map_01" -- the addon's icon
--- The dungeon list: its size, its rows, the room for a row's tick and levels, and the game's own
--- tick and arrows (the dropdown menus').
-local LIST_WIDTH, LIST_HEIGHT, ROW_HEIGHT, TICK_SIZE, LEVELS_WIDTH = 250, 340, 18, 14, 40
-local TICK, LIST_CLOSED, LIST_OPEN = "common-dropdown-icon-checkmark-yellow", "common-dropdown-icon-next",
-	"common-dropdown-icon-back"
+-- The dungeon list: its size, its rows, the room for a row's levels and for the My level box above
+-- the rows, and the game's own arrows (the dropdown menus').
+local LIST_WIDTH, LIST_HEIGHT, ROW_HEIGHT, LEVELS_WIDTH, MY_LEVEL_SIZE = 250, 340, 18, 40, 24
+local LIST_CLOSED, LIST_OPEN = "common-dropdown-icon-next", "common-dropdown-icon-back"
 local ON_DARK = 0.5 -- the drawing's colours on the dark cases: this share of the way to white
 local TEXT_SMALLEST, TEXT_LARGEST = 0.7, 1.5 -- Options' Text size, as shares of the game's own size
 local PREVIEW_GAP = 8 -- between the preview and the options window
@@ -187,19 +186,14 @@ local function collectionsBackground(window)
 	window.TopTileStreaks:Hide()
 end
 
--- A row of the dungeon list: a tick when the dungeon is of your level, its levels, its name. A
--- click picks the dungeon.
+-- A row of the dungeon list: the dungeon's levels and its name. A click picks the dungeon.
 local function listRow(rows, index)
 	local row = CreateFrame("Button", nil, rows)
 	row:SetSize(rows:GetWidth(), ROW_HEIGHT)
 	row:SetPoint("TOPLEFT", 0, -(index - 1) * ROW_HEIGHT)
 	row:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
-	row.Tick = row:CreateTexture(nil, "ARTWORK")
-	row.Tick:SetAtlas(TICK)
-	row.Tick:SetSize(TICK_SIZE, TICK_SIZE)
-	row.Tick:SetPoint("LEFT", 2, 0)
 	row.Levels = row:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
-	row.Levels:SetPoint("LEFT", TICK_SIZE + 6, 0)
+	row.Levels:SetPoint("LEFT", 4, 0)
 	row.Levels:SetWidth(LEVELS_WIDTH)
 	row.Levels:SetJustifyH("LEFT")
 	row.Name = row:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
@@ -211,8 +205,8 @@ local function listRow(rows, index)
 	return row
 end
 
--- The dungeon list, on the window's right side: one of the game's plain panels with a case, its
--- rows in a scroll frame. Hidden until the title bar's arrow opens it.
+-- The dungeon list, on the window's right side: one of the game's plain panels, the My level box at
+-- its top, and a case with its rows in a scroll frame. Hidden until the title bar's arrow opens it.
 local function buildList()
 	local list = CreateFrame("Frame", nil, frame, "DefaultPanelTemplate")
 	list:SetSize(LIST_WIDTH, LIST_HEIGHT)
@@ -221,7 +215,17 @@ local function buildList()
 	list.TitleContainer.TitleText:SetText("Dungeons")
 	collectionsBackground(list)
 	local inset = CreateFrame("Frame", nil, list, "InsetFrameTemplate")
-	inset:SetPoint("TOPLEFT", 9, -TITLE_BAR)
+	inset:SetPoint("TOPLEFT", 9, -TITLE_BAR - MY_LEVEL_SIZE)
+	-- My level: only the dungeons of your level; kept in the settings
+	list.MyLevel = CreateFrame("CheckButton", nil, list, "UICheckButtonTemplate")
+	list.MyLevel:SetSize(MY_LEVEL_SIZE, MY_LEVEL_SIZE)
+	list.MyLevel:SetPoint("TOPLEFT", 10, -TITLE_BAR + 1)
+	list.MyLevel.Text:SetText("My level")
+	list.MyLevel:SetScript("OnClick", function(self)
+		addon.settings.myLevelOnly = not addon.settings.myLevelOnly
+		self:SetChecked(addon.settings.myLevelOnly)
+		Panel.Refresh()
+	end)
 	inset:SetPoint("BOTTOMRIGHT", -CASE_RIGHT + 2, CASE_BOTTOM)
 	local scroll = CreateFrame("ScrollFrame", nil, list, "ScrollFrameTemplate")
 	scroll:SetPoint("TOPLEFT", inset, "TOPLEFT", 5, -5)
@@ -234,11 +238,13 @@ local function buildList()
 	return list
 end
 
--- Fills the dungeon list: the dungeons with a route by level (Guide.Dungeons), the one the window
--- shows in gold.
+-- Fills the dungeon list: the dungeons with a route by level (Guide.Dungeons), with My level on
+-- only those of your level; the one the window shows in gold.
 local function fillList(shownKey)
 	local list = frame.List
-	local dungeons = addon.Guide.Dungeons()
+	local myLevelOnly = addon.settings.myLevelOnly == true
+	list.MyLevel:SetChecked(myLevelOnly)
+	local dungeons = addon.Guide.Dungeons(myLevelOnly)
 	for index, dungeon in ipairs(dungeons) do
 		local row = list.rowButtons[index]
 		if not row then
@@ -246,7 +252,6 @@ local function fillList(shownKey)
 			list.rowButtons[index] = row
 		end
 		row.key = dungeon.key
-		row.Tick:SetShown(dungeon.fits)
 		row.Levels:SetText(dungeon.low and (dungeon.low == dungeon.high and tostring(dungeon.low)
 			or (dungeon.low .. "-" .. dungeon.high)) or "")
 		row.Name:SetText(dungeon.name)
@@ -309,7 +314,7 @@ local function build()
 	frame.ListToggle:SetScript("OnEnter", function(self)
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
 		GameTooltip:SetText("Dungeons")
-		GameTooltip:AddLine("Every dungeon with a route, by level. A tick: one of your level.", nil, nil, nil, true)
+		GameTooltip:AddLine("Every dungeon with a route, by level.", nil, nil, nil, true)
 		GameTooltip:Show()
 	end)
 	frame.ListToggle:SetScript("OnLeave", function() GameTooltip:Hide() end)

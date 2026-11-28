@@ -211,8 +211,10 @@ do
 	local dungeons = Guide.Dungeons()
 	local order = {}
 	for index, dungeon in ipairs(dungeons) do order[index] = dungeon.key .. (dungeon.fits and "+" or "") end
-	check(table.concat(order, " ") == "low test+ high raid", "list: by level, those with a route, yours ticked ("
+	check(table.concat(order, " ") == "low test+ high raid", "list: by level, those with a route, yours known ("
 		.. table.concat(order, " ") .. ")")
+	local mine = Guide.Dungeons(true)
+	check(#mine == 1 and mine[1].key == "test", "list: My level, only the dungeons of your level")
 	check(dungeons[1].name == "Low Cave" and dungeons[1].low == 13 and dungeons[1].high == 19, "list: name and levels")
 	addon.settings = {}
 	done = {}

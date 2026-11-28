@@ -30,8 +30,9 @@ local function routeOf(key)
 end
 
 -- The dungeons that have a route, by level: { key, name, low, high, fits }, low and high the levels
--- the dungeon is for (from the route data), fits whether your level is one of them.
-function Guide.Dungeons()
+-- the dungeon is for (from the route data), fits whether your level is one of them. myLevelOnly:
+-- only those that fit.
+function Guide.Dungeons(myLevelOnly)
 	local routeMap = Guide.RouteMap()
 	local playerLevel = UnitLevel("player")
 	local dungeons = {}
@@ -39,8 +40,11 @@ function Guide.Dungeons()
 		local route = routeOf(dungeon.key)
 		if route and #route.stops > 0 then
 			local low, high = dungeon.levels and dungeon.levels[1], dungeon.levels and dungeon.levels[2]
-			dungeons[#dungeons + 1] = { key = dungeon.key, name = routeMap:GetKeyName(dungeon.key), low = low,
-				high = high or low, fits = low ~= nil and playerLevel >= low and playerLevel <= (high or low) }
+			local fits = low ~= nil and playerLevel >= low and playerLevel <= (high or low)
+			if fits or not myLevelOnly then
+				dungeons[#dungeons + 1] = { key = dungeon.key, name = routeMap:GetKeyName(dungeon.key), low = low,
+					high = high or low, fits = fits }
+			end
 		end
 	end
 	table.sort(dungeons, function(first, second)
