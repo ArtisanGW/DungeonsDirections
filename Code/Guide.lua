@@ -84,6 +84,13 @@ function Guide.FollowingKills()
 	return shownStep == nil
 end
 
+-- When the run in this dungeon started (time()), as the route map keeps it; a new run, a new time.
+function Guide.RunStarted()
+	local routeMap = Guide.RouteMap()
+	if not (routeMap and routeMap.currentKey and routeMap.GetRunTimes) then return nil end
+	return (routeMap:GetRunTimes(routeMap.currentKey))
+end
+
 -- The name of the room the player is in, as the route's rooms are named; nil: none known.
 function Guide.RoomName()
 	local routeMap = Guide.RouteMap()

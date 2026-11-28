@@ -269,22 +269,73 @@ do
 	Progress.Start("test:1", shape)
 	Progress.Advance(100)
 	local estimate = Progress.Estimate()
-	check(estimate.low == 60 and estimate.yards == 80 and estimate.high == 100 and estimate.tight == false,
-		"guess after 100 yd walked: 60 to 100, best 80")
+	check(estimate.low == 60 and estimate.yards == 80 and estimate.high == 105 and estimate.tight == false,
+		"guess after 100 yd walked: 60 to 105, best 80")
 	Progress.Advance(160)
 	Progress.RoomChanged("Hall")
 	estimate = Progress.Estimate()
 	check(math.abs(estimate.yards - 200) <= 2 and estimate.tight, "entering the hall: at its edge, close")
+	Progress.Advance(5)
+	check(Progress.Estimate().tight, "5 yd after a room: still close")
+	Progress.RoomChanged(nil)
+	Progress.RoomChanged("Hall")
 	Progress.RoomChanged("Cave")
 	check(math.abs(Progress.Estimate().yards - 200) <= 2, "a room too far from the guess changes nothing")
 	Progress.Advance(-100)
 	estimate = Progress.Estimate()
-	check(math.abs(estimate.yards - 120) <= 2 and math.abs(estimate.low - 85) <= 2
+	check(math.abs(estimate.yards - 120) <= 2 and math.abs(estimate.low - 80) <= 2
 		and math.abs(estimate.high - 155) <= 2, "walking back 100 yd: the span moves back, its low end most")
 	Progress.Advance(1000)
 	check(Progress.Estimate().high == shape.length, "never past the stop")
 	Progress.Stop()
 	check(Progress.Estimate() == nil, "stopped: no guess")
+	check(Progress.Snapshot(1000, 5000) == nil, "no guess: nothing to save")
+
+	-- a fight hides the speed: the span widens around the guess, up to a limit
+	Progress.Start("test:1", shape)
+	Progress.Advance(100)
+	Progress.Unseen(4)
+	estimate = Progress.Estimate()
+	check(estimate.yards == 80 and math.abs(estimate.high - 112) < 0.01 and math.abs(estimate.low - 56.5) < 0.01,
+		"4 s unseen: high 7 yd on, low 3.5 back, best stays")
+	Progress.Unseen(60)
+	check(math.abs(Progress.Estimate().high - 125) < 0.01, "a fight widens 20 yd at most")
+	Progress.Advance(10)
+	Progress.Unseen(4)
+	check(Progress.Estimate().high > 135.4, "walking again: the next fight widens again")
+
+	-- kept over a /reload: the same step of the same run, recent, same route line
+	Progress.Start("test:1", shape)
+	Progress.Advance(100)
+	Progress.RoomChanged("Hall")
+	local saved = Progress.Snapshot(1000, 5000)
+	local function restoredWith(changes, runStarted, now)
+		local copy = {}
+		for key, value in pairs(saved) do copy[key] = value end
+		for key, value in pairs(changes) do copy[key] = value end
+		Progress.Start("test:1", shape)
+		local taken = Progress.Restore(copy, runStarted or 1000, now or 5060)
+		return taken, Progress.Estimate()
+	end
+	local taken, restored = restoredWith({})
+	check(taken and restored.yards == saved.yards and restored.low == saved.low and restored.high == saved.high,
+		"after a reload: the same guess")
+	Progress.RoomChanged("Hall")
+	check(Progress.Estimate().yards == saved.yards, "after a reload: the room the game names again changes nothing")
+	check(not restoredWith({}, 2000), "another run: from the start")
+	check(not restoredWith({ stepID = "test:2" }), "another step: from the start")
+	check(not restoredWith({}, 1000, 5000 + 31 * 60), "saved over 30 min ago: from the start")
+	check(not restoredWith({}, 1000, 4000), "saved later than now: from the start")
+	check(not restoredWith({ length = saved.length + 5 }), "another route line: from the start")
+	check(not Progress.Restore(saved, nil, 5060), "no run known: from the start")
+	check(Progress.Estimate().yards == 0, "not taken: the guess stays at the start")
+
+	-- after a stop off the route, the walk back to it comes first
+	Progress.Start("test:1", { length = shape.length, path = shape.path, leadIn = 30 })
+	Progress.Advance(30)
+	check(Progress.Estimate().yards == 0, "30 yd back to the route: still at the start")
+	Progress.Advance(10)
+	check(Progress.Estimate().yards == 8, "then 10 yd along it")
 	_G.CreateFrame = nil
 end
 

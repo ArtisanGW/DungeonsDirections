@@ -433,7 +433,8 @@ end
 -- { runs = { { { x = right, y = ahead }, ... }, ... }, stop = { x, y }, inYards, path, length }: one
 -- run per piece of the route (a floor, stairs), in yards (map pixels where the floor has no world
 -- position) from the start. path is every route point in walking order with the yards walked to it
--- ({ x, y, yards, room }; going to another floor counts no yards); length is the yards of the step.
+-- ({ x, y, yards, room }; going to another floor counts no yards); length is the yards of the step;
+-- leadIn is the walk back to the route first, after a stop off it (0: none).
 -- roomAt(floor, u, v), when given, names the room each point lies in.
 function Directions.LegShape(trail, fromMatch, toMatch, roomAt)
 	if not toMatch or #trail == 0 then return nil end
@@ -511,7 +512,8 @@ function Directions.LegShape(trail, fromMatch, toMatch, roomAt)
 		end
 	end
 	return { runs = runs, stop = turned({ east = toMatch.east, north = toMatch.north }), inYards = start.inYards,
-		path = path, length = walked }
+		path = path, length = walked,
+		leadIn = fromMatch and (fromMatch.sideYards or fromMatch.offRoute) or 0 }
 end
 
 -- The spot of a LegShape after walking "yards" along it: x, y.
