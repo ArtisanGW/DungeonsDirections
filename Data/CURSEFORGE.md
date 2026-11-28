@@ -37,6 +37,7 @@ The window shows:
 - A pixel-art hero, or a stick figure, running along the drawn way as you walk: it swings a sword while you fight and drinks while you drink or eat
 - A dungeon list on its side: every dungeon by level, or only those of your level, to read any route ahead
 - A clock: the time of day, or with a right click the time in this run, which stops when the last boss dies
+- Your finished runs saved on the realm clock, with your best time for each dungeon
 - The turns, with yards and the rooms you enter
 - A note from Brann Bronzebeard under them, with a line of lore about the dungeon, signed With love, Brann
 - The stop note from the route

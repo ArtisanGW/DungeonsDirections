@@ -83,12 +83,14 @@ end)
 
 local function listen(routeMap)
 	local function followKills()
+		addon.RunRecords.Update()
 		addon.Guide.FollowKills()
 		addon.Panel.Refresh()
 	end
 	routeMap:On("PROGRESS_CHANGED", followKills)
 	-- entering a dungeon (or logging in inside one) opens the panel, leaving it closes the panel
 	if addon.Guide.DungeonChanged() == "entered" then addon.Panel.Show() end
+	addon.RunRecords.Update()
 	routeMap:On("DUNGEON_CHANGED", function()
 		local change = addon.Guide.DungeonChanged()
 		if change == "entered" and diedIn and diedIn == routeMap.currentKey then addon.Guide.StartRunBack() end

@@ -14,6 +14,7 @@
 - Here, between them: on a boss read ahead, that boss becomes the one you walk to; on the turns, the guess starts the step again from where you stand.
 - After a death, coming back in: the way to the next boss reads from the entrance (run back).
 - The page keeps one height for the whole dungeon, that of its longest page, so it no longer jumps from step to step. A boss with no tips leaves the page blank under the drawing.
+- Each finished run is saved, timed by the realm clock, and sealed so an edited time is left out. The clock tooltip shows your best time for the dungeon.
 - The time in the run goes on while you are dead and running back. Logging out inside counts as leaving: back after 30 minutes, a new run.
 - A clock in the round portrait of the window, the globe of the game clock: the time of day, as your game clock is set. Right-click it, or press Y on it with a controller, for the time in this run, counted from when you entered the dungeon; it stops when the last boss dies.
 - A dungeon list on the side of the window, opened by the arrow in its title bar: every dungeon with a route, by level; its My level box leaves only those of your level. Pick one to read its route and its bosses ahead, in a dungeon or not. The window still closes by itself when you leave a dungeon; /ddir and the AddOns menu open it outside dungeons too, on the dungeon picked last.

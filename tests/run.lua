@@ -1306,5 +1306,49 @@ do
 	_G.Settings = nil
 end
 
+do
+	-- run records: a finished run saved on the realm clock, sealed; a hand edit breaks the seal
+	local records = { settings = {} }
+	assert(loadfile("Code/RunRecords.lua"))("DungeonsDirections", records)
+	local RunRecords = records.RunRecords
+	local clock = { realm = 50000, here = 1000 }
+	local done, finished = {}, nil
+	local stops = { { kind = "boss", name = "First" }, { kind = "optional", name = "Side" }, { kind = "boss", name = "Last" } }
+	local routeMap = {
+		currentKey = "test",
+		GetRunTimes = function() return 1000, finished end,
+		GetActiveRoute = function() return { stops = stops } end,
+		IsStopDone = function(_, _, _, index) return done[index] == true end,
+		GetStopName = function(_, stop) return stop.name end,
+	}
+	records.Guide = { RouteMap = function() return routeMap end }
+	local savedTime, savedServer = _G.time, _G.GetServerTime
+	_G.time = function() return clock.here end
+	_G.GetServerTime = function() return clock.realm end
+	_G.UnitName = function() return "Hero" end
+	_G.GetRealmName = function() return "Forever" end
+	_G.GetNumGroupMembers = function() return 0 end
+	_G.GetBuildInfo = function() return "1.0.0", "12345" end
+	RunRecords.Update()
+	check(records.settings.openRuns["Hero-Forever"].started == 50000, "run records: a run on the realm clock from its start")
+	clock.realm, clock.here = clock.realm + 300, clock.here + 300
+	done[1] = true
+	RunRecords.Update()
+	clock.realm, clock.here = clock.realm + 600, clock.here + 9999 -- the computer clock moved: not counted
+	done[3], finished = true, clock.here
+	RunRecords.Update()
+	local record = records.settings.runs[1]
+	check(record and record.finished - record.started == 900 and #record.kills == 2 and record.kills[1].at == 50300
+		and record.group == 1 and record.build == "1.0.0.12345" and records.settings.openRuns["Hero-Forever"] == nil,
+		"run records: the finished run saved, timed by the realm clock, with its kills")
+	check(RunRecords.IsSealed(record) and RunRecords.Best("test") == 900, "run records: sealed, the best time")
+	record.finished = record.finished - 100
+	check(not RunRecords.IsSealed(record) and RunRecords.Best("test") == nil, "run records: an edited record is left out")
+	routeMap.GetRunTimes = function() return 5000, 5100 end
+	RunRecords.Update()
+	check(#records.settings.runs == 1, "run records: a run already over when first seen is not timed")
+	_G.time, _G.GetServerTime = savedTime, savedServer
+end
+
 print(("%d passed, %d failed"):format(passes, failures))
 if failures > 0 then os.exit(1) end

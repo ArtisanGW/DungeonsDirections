@@ -347,10 +347,13 @@ local function readClock()
 	end
 end
 
--- The clock's tooltip: what it shows, and what a right click shows instead.
+-- The clock's tooltip: what it shows, the best run of the dungeon (saved runs), and what a right
+-- click shows instead.
 local function showClockTooltip(self)
 	GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
 	GameTooltip:SetText(clockShowsRun() and "Time in this run" or "Time of day")
+	local best = addon.Guide.CurrentKey() and addon.RunRecords.Best(addon.Guide.CurrentKey())
+	if best then GameTooltip:AddLine("Best: " .. addon.Guide.RunTimeText(0, best, 0), 1, 1, 1) end
 	GameTooltip:AddLine(clockShowsRun() and "Right-click: time of day" or "Right-click: time in this run",
 		nil, nil, nil, true)
 	GameTooltip:Show()

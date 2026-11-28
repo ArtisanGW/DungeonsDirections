@@ -26,6 +26,7 @@ Code/Sketch.lua
 Code/KeyLegend.lua
 Code/ControllerFocus.lua
 Code/FieldNotes.lua
+Code/RunRecords.lua
 Code/Panel.lua
 Code/RouteMapButtons.lua
 Code/Popup.lua
