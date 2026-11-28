@@ -5,6 +5,8 @@ local _, addon = ...
 -- map reports a kill, another dungeon or another route.
 --
 -- Files, one job each (in the .toc's load order):
+--   RouteData.lua, Routes/             the routes of Forever Dungeon Routes, copied in (MIT licence)
+--   BuiltInRoutes.lua                  those routes, the dungeon you are in and the bosses down, without it
 --   Directions.lua                     a route turned into directions: "Right, 25 yd"
 --   Guide.lua                          which stop of the route comes next, and what to read for it
 --   Progress.lua                       how far along the step you probably are
@@ -21,9 +23,7 @@ local function report(message)
 end
 
 function addon.Toggle()
-	if not addon.Guide.RouteMap() then
-		report("needs Forever Dungeon Routes, for the routes.")
-	elseif not addon.Panel.Toggle() then
+	if not addon.Panel.Toggle() then
 		report("no dungeon route here. Enter a dungeon, or open a dungeon's route map.")
 	end
 end
@@ -50,9 +50,7 @@ SlashCmdList.DUNGEONDIRECTIONS = function(message)
 	if strtrim(message or ""):lower() ~= "reset" then return addon.Toggle() end
 	addon.Guide.FollowKills()
 	addon.Progress.Reset()
-	if not addon.Guide.RouteMap() then
-		report("needs Forever Dungeon Routes, for the routes.")
-	elseif addon.Panel.Show() then
+	if addon.Panel.Show() then
 		report("back to the step after the last boss down.")
 	else
 		report("no dungeon route here. Enter a dungeon, or open a dungeon's route map.")
@@ -109,7 +107,7 @@ events:SetScript("OnEvent", function(self, event, name)
 		addon.SettingsPage.Register()
 	elseif event == "PLAYER_LOGIN" then
 		self:UnregisterAllEvents()
-		local routeMap = addon.Guide.RouteMap()
-		if routeMap and routeMap.On then listen(routeMap) end
+		if not _G.ForeverDungeonRoutes then addon.BuiltInRoutes.Start() end
+		listen(addon.Guide.RouteMap())
 	end
 end)

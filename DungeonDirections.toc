@@ -1,13 +1,21 @@
 ## Interface: 16001
 ## Title: Dungeon Directions
-## Notes: Left or right, step by step, through a dungeon: at the start and after each boss, the turns to the next stop with yards and rooms and a drawing of the way, from the routes of Forever Dungeon Routes. Opens on entering a dungeon, with the route map, from its map icon, /ddir or a key binding; /ddir reset goes back to the step after the last boss down.
+## Notes: Left or right, step by step, through a dungeon: at the start and after each boss, the turns to the next stop with yards and rooms and a drawing of the way, from the routes of Forever Dungeon Routes (built in; its own when installed). Opens on entering a dungeon, with the route map, from its map icon, /ddir or a key binding; /ddir reset goes back to the step after the last boss down.
 ## Author: Artisan
 ## Version: @project-version@
 ## SavedVariables: DungeonDirectionsDB
+## SavedVariablesPerCharacter: DungeonDirectionsRunDB
 ## Category: Map
-## IconTexture: Interface\AddOns\DungeonDirections\Code\Media\icon-64.png
+## IconTexture: Interface\Icons\INV_Misc_Map_01
 ## AddonCompartmentFunc: DungeonDirections_Toggle
 
+Code/RouteData.lua
+Code/Routes/Dungeons.lua
+Code/Routes/Floors.lua
+Code/Routes/DefaultRoutes.lua
+Code/Routes/Rooms.lua
+Code/Routes/Pictures.lua
+Code/BuiltInRoutes.lua
 Code/Directions.lua
 Code/Guide.lua
 Code/Progress.lua

@@ -7,6 +7,8 @@ ignore:
   # the CurseForge page material: its text, gallery screenshots, icon sources
   - Data
   - tests
+  # tools/copy_route_data.sh: copies the routes in, run by hand
+  - tools
 
 # The changelog shown with each release: written by hand, not built from commit messages.
 manual-changelog:

@@ -1,5 +1,5 @@
 -- Dungeon Directions outside the game. From the repo root: tests/run_both.sh (or luajit tests/run.lua)
--- FDR_FOLDER points to an installed Forever Dungeon Routes for the run over all its routes.
+-- The run over all routes reads the routes built in (Code/Routes/).
 local failures, passes = 0, 0
 local function check(condition, message)
 	if condition then
@@ -393,14 +393,12 @@ do
 end
 
 -- Every route of an installed Forever Dungeon Routes: directions for each step without an error.
-local folder = os.getenv("FDR_FOLDER")
-	or "/var/mnt/data/Jeux - Installations/World of Warcraft/_forever_/Interface/AddOns/ForeverDungeonRoutes"
-local floorsChunk = loadfile(folder .. "/Data/Floors.lua")
-if floorsChunk then
-	local data = { DefaultRoutes = {} }
-	for _, file in ipairs({ "Floors", "DefaultRoutes", "Rooms", "Pictures" }) do
-		assert(loadfile(folder .. "/Data/" .. file .. ".lua"))("ForeverDungeonRoutes", data)
+do
+	local builtIn = { RouteData = {} }
+	for _, file in ipairs({ "Dungeons", "Floors", "DefaultRoutes", "Rooms", "Pictures" }) do
+		assert(loadfile("Code/Routes/" .. file .. ".lua"))("DungeonDirections", builtIn)
 	end
+	local data = builtIn.RouteData
 	local routes, legs, unmatched, errors = 0, 0, 0, 0
 	for key, entry in pairs(data.DefaultRoutes) do
 		local list = entry.paths and { entry } or entry
@@ -433,10 +431,8 @@ if floorsChunk then
 			end
 		end
 	end
-	check(errors == 0, ("all %d installed routes, %d legs: no error"):format(routes, legs))
+	check(errors == 0, ("all %d built-in routes, %d legs: no error"):format(routes, legs))
 	check(unmatched == 0, ("every boss found on a route line (%d not)"):format(unmatched))
-else
-	print("skip installed routes: none at " .. folder)
 end
 
 do
@@ -481,6 +477,102 @@ do
 		if not fine then check(false, "short lines: 1 to 4, at most 40 letters, plain (" .. lines[1] .. ")") end
 	end
 	check(short > 100, "short lines for " .. short .. " boss fights")
+end
+
+-- The routes built in, without Forever Dungeon Routes: the same calls Guide.lua makes on it.
+do
+	local game = { instanceID = nil, zoneText = "", now = 1000, handlers = nil }
+	_G.GetLocale = function() return "deDE" end
+	_G.GetInstanceInfo = function() return "x", "party", 1, "", 5, 0, false, game.instanceID end
+	_G.GetMinimapZoneText = function() return game.zoneText end
+	_G.time = function() return game.now end
+	_G.tContains = function(list, value) for _, item in ipairs(list) do if item == value then return true end end return false end
+	_G.issecretvalue = function(value) return value == "secret" end
+	_G.INSTANCE_RESET_SUCCESS = "%s has been reset."
+	_G.CreateFrame = function()
+		return { SetScript = function(_, _, handler) game.handlers = handler end, RegisterEvent = function() end }
+	end
+	_G.DungeonDirectionsRunDB = nil
+	local built = {}
+	assert(loadfile("Code/RouteData.lua"))("DungeonDirections", built)
+	for _, file in ipairs({ "Dungeons", "Floors", "DefaultRoutes", "Rooms", "Pictures" }) do
+		assert(loadfile("Code/Routes/" .. file .. ".lua"))("DungeonDirections", built)
+	end
+	assert(loadfile("Code/BuiltInRoutes.lua"))("DungeonDirections", built)
+	local routes = built.BuiltInRoutes
+	local function fire(event, ...) game.handlers(nil, event, ...) end
+	local changes = {}
+	routes:On("DUNGEON_CHANGED", function(key) changes[#changes + 1] = tostring(key) end)
+	local progress = 0
+	routes:On("PROGRESS_CHANGED", function() progress = progress + 1 end)
+
+	routes.Start()
+	check(routes.currentKey == nil, "built in: outside a dungeon, no dungeon")
+	game.instanceID = 389
+	fire("PLAYER_ENTERING_WORLD")
+	check(routes.currentKey == "ragefire" and changes[1] == "ragefire", "built in: Ragefire Chasm from the game's instance")
+	check(routes:GetKeyName("ragefire") == "Ragefireabgrund", "built in: names in the game's language")
+	local route = routes:GetActiveRoute("ragefire")
+	check(route and #route.stops == 4 and routes:GetStopName(route.stops[2]) ~= nil, "built in: the route and its stops")
+	local maraudon = routes:GetActiveRoute("maraudon")
+	check(maraudon and maraudon.id == "default:purple", "built in: a dungeon with several routes shows its first")
+	check(not routes:IsStopDone("ragefire", route, 2), "built in: no boss down yet")
+	fire("ENCOUNTER_END", 2733, "Taragaman", 1, 5, 0)
+	check(not routes:IsStopDone("ragefire", route, 2), "built in: a wipe isn't a kill")
+	fire("ENCOUNTER_END", "secret", "Taragaman", 1, 5, 1)
+	check(progress == 0, "built in: a secret boss fight is left alone")
+	fire("ENCOUNTER_END", 2733, "Taragaman", 1, 5, 1)
+	check(routes:IsStopDone("ragefire", route, 2) and progress == 1, "built in: a kill ticks its stop off")
+	fire("BOSS_KILL", 2733, "Taragaman")
+	check(progress == 1, "built in: the same kill twice counts once")
+	local started = routes:GetRunTimes("ragefire")
+
+	game.instanceID, game.now = nil, 1100
+	fire("ZONE_CHANGED_NEW_AREA")
+	game.instanceID, game.now = 389, 1200
+	fire("PLAYER_ENTERING_WORLD")
+	check(routes:IsStopDone("ragefire", route, 2) and routes:GetRunTimes("ragefire") == started,
+		"built in: back in soon, the same run")
+	game.instanceID = nil
+	fire("ZONE_CHANGED_NEW_AREA")
+	fire("CHAT_MSG_SYSTEM", "Ragefireabgrund has been reset.")
+	game.instanceID, game.now = 389, 1300
+	fire("PLAYER_ENTERING_WORLD")
+	check(not routes:IsStopDone("ragefire", route, 2), "built in: after a reset, a new run")
+	game.instanceID, game.now = nil, 1400
+	fire("ZONE_CHANGED_NEW_AREA")
+	game.instanceID, game.now = 389, 1400 + 31 * 60
+	fire("ENCOUNTER_END", 2733, "Taragaman", 1, 5, 1)
+	fire("PLAYER_ENTERING_WORLD")
+	check(not routes:IsStopDone("ragefire", route, 2), "built in: back after 30 minutes, a new run")
+
+	game.instanceID, game.zoneText = 429, ""
+	fire("PLAYER_ENTERING_WORLD")
+	check(routes.currentKey == nil, "built in: Dire Maul, wing not known yet")
+	local kromcrush
+	for _, stop in ipairs(routes:GetActiveRoute("diremaul_north").stops) do
+		if stop.encounters and stop.encounters[1] == 366 then kromcrush = stop end
+	end
+	local started
+	routes:On("ENCOUNTER_STARTED", function(id) started = id end)
+	fire("ENCOUNTER_START", 366, "Captain Kromcrush", 1, 5)
+	check(kromcrush and routes.currentKey == "diremaul_north" and started == 366, "built in: a boss fight tells the wing")
+	game.zoneText = built.RouteData.Rooms.diremaul_west[1].nameDE or "Der Hof"
+	fire("ZONE_CHANGED_INDOORS")
+	check(routes.currentKey == "diremaul_north", "built in: a place two wings share keeps the wing")
+	game.instanceID, game.zoneText = 189, ""
+	fire("PLAYER_ENTERING_WORLD")
+	local firstRoom = built.RouteData.Rooms.sm_library[1]
+	game.zoneText = firstRoom.nameDE or firstRoom.name
+	fire("ZONE_CHANGED_INDOORS")
+	check(routes.currentKey == "sm_library" and routes.Room:Get() == firstRoom,
+		"built in: a room tells the wing, and the room you are in")
+
+	local box = { 1, 0.5, 0.5, 100, 20, math.pi / 2 }
+	check(routes.IsInBox(box, 0.5, 0.5 + 40 / 668) and not routes.IsInBox(box, 0.5 + 40 / 1002, 0.5),
+		"built in: a box turned a quarter is tall, not wide")
+	local roomBox = firstRoom.boxes[1]
+	check(routes.Room:At("sm_library", roomBox[1], roomBox[2], roomBox[3]) ~= nil, "built in: the room at a box's centre")
 end
 
 print(("%d passed, %d failed"):format(passes, failures))

@@ -1,8 +1,8 @@
 local _, addon = ...
 
 -- Which stop of the dungeon's route comes next, and what to read for it. The route, the dungeon the
--- player is in and the bosses down come from the route map addon (its global ForeverDungeonRoutes);
--- this file only reads them. The step follows the kills: the first stop after the last one ticked off.
+-- player is in and the bosses down come from Forever Dungeon Routes when installed (its global
+-- ForeverDungeonRoutes), else from the routes built in (BuiltInRoutes.lua); this file only reads them. The step follows the kills: the first stop after the last one ticked off.
 -- Previous and Next look at other steps until the next kill.
 
 local Guide = {}
@@ -13,8 +13,10 @@ local MAP_WIDTH, MAP_HEIGHT = 1002, 668 -- the route map's floor maps, in pixels
 local shownStep          -- step picked with Previous/Next, nil: follow the kills
 local trails = setmetatable({}, { __mode = "k" }) -- [route] = { trail, matches }
 
+-- Forever Dungeon Routes when installed (the route you picked there, its route map), else the routes
+-- built in (BuiltInRoutes.lua).
 function Guide.RouteMap()
-	return _G.ForeverDungeonRoutes
+	return _G.ForeverDungeonRoutes or addon.BuiltInRoutes
 end
 
 -- The dungeon the player is in, else the one the route map shows.
