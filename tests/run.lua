@@ -251,6 +251,13 @@ do
 		return nil
 	end
 	local shape = Directions.LegShape(trail, nil, matches[1], roomAt)
+	-- the pencil wavers by each point's yards (Sketch.Draw): no point without them
+	local allYards = true
+	for _, run in ipairs(shape.runs) do
+		for _, point in ipairs(run) do allYards = allYards and type(point.yards) == "number" end
+	end
+	for _, point in ipairs(shape.path) do allYards = allYards and type(point.yards) == "number" end
+	check(allYards, "sketch: every point of the shape has its yards")
 	check(math.abs(shape.length - 700) < 1, "along the step: 700 yd (" .. shape.length .. ")")
 	local x, y = Directions.PointAt(shape, 500)
 	check(math.abs(x - 100) < 1 and math.abs(y - 400) < 1, "500 yd on: 100 yd right after the turn")
