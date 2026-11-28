@@ -30,6 +30,8 @@ local RING_RADIUS = 6
 local RING_PIECES = 16
 local RING_THICKNESS = 1.5
 local ROUND_MASK = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
+local CLICK_REACH = 15 -- a click this many pixels from the way still lands on it
+local CLICK_TIE = 1    -- two passes of the way this close in pixels to a click are as near
 
 function Sketch.Create(parent, width)
 	local canvas = CreateFrame("Frame", nil, parent)
@@ -120,6 +122,7 @@ function Sketch.Draw(canvas, shape, theme, kind, estimate)
 		return offsetX + point.x * scale, offsetY + point.y * scale
 	end
 	canvas.place = place
+	canvas.offsetX, canvas.offsetY, canvas.scale, canvas.from = offsetX, offsetY, scale, from
 
 	local routeColor = theme.accent or { 1, 0.82, 0 }
 	local walkedTo = estimate and estimate.low or 0
@@ -191,4 +194,38 @@ function Sketch.Mark(canvas, shape, estimate)
 	canvas.guess:SetShown(shown)
 	for i = used + 1, #canvas.spanLines do canvas.spanLines[i]:Hide() end
 	for i = ringUsed + 1, #canvas.ringLines do canvas.ringLines[i]:Hide() end
+end
+
+-- The yards along the step of a click on the drawing made last, at pixelX, pixelY from its bottom
+-- left; nil when the click is not on the way in sight. The spot of the way nearest the click wins; a
+-- way walked twice (into a dead end and back) passes it twice: then the pass nearest hintYards (the guess).
+function Sketch.YardsAt(canvas, shape, pixelX, pixelY, hintYards)
+	if not canvas.scale then return nil end
+	local clickX, clickY = (pixelX - canvas.offsetX) / canvas.scale, (pixelY - canvas.offsetY) / canvas.scale
+	local best, bestGap
+	local path = shape.path
+	for i = 2, #path do
+		local before, point = path[i - 1], path[i]
+		if point.yards > before.yards and point.yards >= canvas.from then
+			-- the spot of this piece of the way closest to the click
+			local stepX, stepY = point.x - before.x, point.y - before.y
+			local lengthSquared = stepX * stepX + stepY * stepY
+			local share = 0
+			if lengthSquared > 0 then
+				share = ((clickX - before.x) * stepX + (clickY - before.y) * stepY) / lengthSquared
+				share = math.max(0, math.min(1, share))
+			end
+			local gapX, gapY = before.x + stepX * share - clickX, before.y + stepY * share - clickY
+			local gap = math.sqrt(gapX * gapX + gapY * gapY) * canvas.scale -- in pixels
+			local yards = before.yards + (point.yards - before.yards) * share
+			if gap <= CLICK_REACH and yards >= canvas.from then
+				local nearer = not best or gap < bestGap - CLICK_TIE
+				local asNear = best and math.abs(gap - bestGap) <= CLICK_TIE
+				if nearer or (asNear and math.abs(yards - hintYards) < math.abs(best - hintYards)) then
+					best, bestGap = yards, gap
+				end
+			end
+		end
+	end
+	return best
 end

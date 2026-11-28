@@ -1,14 +1,17 @@
 local _, addon = ...
 
 -- The small window with the step to walk: dungeon and step count, the stop, a drawing of the way
--- (Sketch.lua), the numbered lines of the way there, the stop's note, and Previous / Next / Map. Drag
--- to move; the place is kept. Drawn in the route map's window style (its StyleBox, ThemeText and
--- StyleButton), which also restyles it when the player picks another style there.
+-- (Sketch.lua), the numbered lines of the way there, the stop's note, and Previous / Next / Map. With
+-- "Guess where you are" on, also Turn back / Next turn, and a click on the drawing sets the guess
+-- there. Drag to move (on the drawing too); the place is kept. Drawn in the route map's window style
+-- (its StyleBox, ThemeText and StyleButton), which also restyles it when the player picks another
+-- style there.
 
 local Panel = {}
 addon.Panel = Panel
 
-local WIDTH, PADDING, BUTTON_HEIGHT = 300, 12, 20
+local WIDTH, PADDING, BUTTON_HEIGHT, BUTTON_GAP = 300, 12, 20, 4
+local CLICK_MOVE_PIXELS = 4 -- a press that moves farther is a drag of the window, not a click
 local KIND_LABELS = { optional = "Optional", rare = "Rare" }
 
 local frame
@@ -53,11 +56,13 @@ local function build()
 	frame:SetMovable(true)
 	frame:EnableMouse(true)
 	frame:RegisterForDrag("LeftButton")
-	frame:SetScript("OnDragStart", frame.StartMoving)
-	frame:SetScript("OnDragStop", function(self)
-		self:StopMovingOrSizing()
+	local function startMoving() frame:StartMoving() end
+	local function stopMoving()
+		frame:StopMovingOrSizing()
 		savePosition()
-	end)
+	end
+	frame:SetScript("OnDragStart", startMoving)
+	frame:SetScript("OnDragStop", stopMoving)
 	local position = addon.settings.position
 	if position.point then
 		frame:SetPoint(position.point, UIParent, position.relativePoint or position.point, position.x or 0, position.y or 0)
@@ -84,6 +89,21 @@ local function build()
 	frame.Room = text("GameFontHighlightSmall", frame.Stop, 2, "accent")
 	frame.Sketch = addon.Sketch.Create(frame, WIDTH - 2 * PADDING)
 	frame.Sketch:SetPoint("TOPLEFT", frame.Room, "BOTTOMLEFT", 0, -8)
+	-- a click on the drawing: you are there (the mouse is on only while there is a guess)
+	local sketch = frame.Sketch
+	sketch:RegisterForDrag("LeftButton")
+	sketch:SetScript("OnDragStart", startMoving)
+	sketch:SetScript("OnDragStop", stopMoving)
+	sketch:SetScript("OnMouseDown", function(_, mouseButton)
+		if mouseButton == "LeftButton" then sketch.pressedX, sketch.pressedY = GetCursorPosition() end
+	end)
+	sketch:SetScript("OnMouseUp", function(_, mouseButton)
+		if mouseButton ~= "LeftButton" or not sketch.pressedX then return end
+		local cursorX, cursorY = GetCursorPosition()
+		local moved = math.abs(cursorX - sketch.pressedX) + math.abs(cursorY - sketch.pressedY)
+		sketch.pressedX = nil
+		if moved <= CLICK_MOVE_PIXELS * sketch:GetEffectiveScale() then Panel.GuessAtCursor() end
+	end)
 	frame.Lines = text("GameFontHighlight", frame.Sketch, 8, "text")
 	frame.Lines:SetSpacing(3)
 	frame.Note = text("GameFontHighlightSmall", frame.Lines, 8, "muted")
@@ -94,19 +114,19 @@ local function build()
 	frame.Map:SetPoint("BOTTOM", 0, PADDING)
 	frame.Next = button("Next", 80, function() Panel.Move(1) end)
 	frame.Next:SetPoint("BOTTOMRIGHT", -PADDING, PADDING)
+	frame.TurnBack = button("Turn back", 80, function() Panel.Turn(-1) end)
+	frame.TurnBack:SetPoint("BOTTOMLEFT", PADDING, PADDING + BUTTON_HEIGHT + BUTTON_GAP)
+	frame.NextTurn = button("Next turn", 80, function() Panel.Turn(1) end)
+	frame.NextTurn:SetPoint("BOTTOMRIGHT", -PADDING, PADDING + BUTTON_HEIGHT + BUTTON_GAP)
 end
 
 -- The line of the step you are probably on (estimate from Progress.lua), with the yards left on it.
--- The lines' yards come from the route's corners, a little shorter than the route itself: they are
--- stretched to its length.
 local function currentLine(step, estimate)
-	local total = 0
-	for _, yards in ipairs(step.lineYards) do total = total + yards end
-	if total == 0 then return nil end
-	local stretch, walked = step.shape.length / total, 0
+	local starts = addon.Directions.LineStarts(step.lineYards, step.shape.length)
+	if not starts then return nil end
 	for index, yards in ipairs(step.lineYards) do
-		walked = walked + yards * stretch
-		if yards > 0 and walked >= estimate.yards then return index, walked - estimate.yards end
+		local lineEnd = starts[index + 1] or step.shape.length
+		if yards > 0 and lineEnd >= estimate.yards then return index, lineEnd - estimate.yards end
 	end
 	return nil
 end
@@ -153,12 +173,42 @@ function Panel.Refresh()
 	frame.Note:SetText(step.note or "")
 	frame.Previous:SetEnabled(step.step > 1)
 	frame.Next:SetEnabled(step.step < step.steps)
+	local guessing = estimate ~= nil
+	frame.TurnBack:SetShown(guessing)
+	frame.NextTurn:SetShown(guessing)
+	frame.Sketch:EnableMouse(guessing)
 
 	local height = PADDING + frame.Title:GetStringHeight() + 8 + frame.Stop:GetStringHeight() + 2
 		+ frame.Room:GetStringHeight() + (step.shape and (8 + frame.Sketch:GetHeight()) or 0)
 		+ 8 + frame.Lines:GetStringHeight()
 		+ (step.note and (8 + frame.Note:GetStringHeight()) or 0) + 12 + BUTTON_HEIGHT + PADDING
+		+ (guessing and (BUTTON_HEIGHT + BUTTON_GAP) or 0)
 	frame:SetHeight(height)
+end
+
+-- Next turn (direction 1) or Turn back (-1): the guess to the next or previous line of the way.
+function Panel.Turn(direction)
+	local step = addon.Guide.Describe()
+	local starts = step and step.shape and addon.Progress.Estimate()
+		and addon.Directions.LineStarts(step.lineYards, step.shape.length)
+	if not starts then return end
+	addon.Progress.Nudge(starts, direction)
+	Panel.Refresh()
+end
+
+-- A click on the drawing: the guess goes to the spot of the way under the cursor.
+function Panel.GuessAtCursor()
+	local step = addon.Guide.Describe()
+	local estimate = addon.Progress.Estimate()
+	if not (step and step.shape and estimate) then return end
+	local sketch = frame.Sketch
+	local scale = sketch:GetEffectiveScale()
+	local cursorX, cursorY = GetCursorPosition()
+	local yards = addon.Sketch.YardsAt(sketch, step.shape, cursorX / scale - sketch:GetLeft(),
+		cursorY / scale - sketch:GetBottom(), estimate.yards)
+	if not yards then return end
+	addon.Progress.SetYards(yards)
+	Panel.Refresh()
 end
 
 function Panel.Move(offset)

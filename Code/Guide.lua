@@ -140,6 +140,7 @@ function Guide.Describe()
 		steps = #route.stops,
 		stop = routeMap:GetStopName(stop),
 		kind = stop.kind,
+		encounters = stop.encounters, -- the game's boss fight IDs of the stop (DungeonEncounter)
 		done = routeMap:IsStopDone(key, route, step),
 		lines = leg.lines,
 		lineYards = leg.lineYards,

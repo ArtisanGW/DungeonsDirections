@@ -536,6 +536,21 @@ function Directions.PointAt(shape, yards)
 	return last.x, last.y
 end
 
+-- Where each line of the way (lineYards from Leg) starts, in yards along the LegShape of "length"
+-- yards. The lines' yards come from the route's corners, a little shorter than the route itself: they
+-- are stretched to its length. nil when the lines have no yards.
+function Directions.LineStarts(lineYards, length)
+	local total = 0
+	for _, yards in ipairs(lineYards) do total = total + yards end
+	if total == 0 then return nil end
+	local starts, walked = {}, 0
+	for index, yards in ipairs(lineYards) do
+		starts[index] = walked
+		walked = walked + yards * length / total
+	end
+	return starts
+end
+
 -- The rooms a LegShape walks through, in order: { { name, enter, leave } } in yards along it; a room
 -- walked through twice is there twice.
 function Directions.RoomSpans(shape)

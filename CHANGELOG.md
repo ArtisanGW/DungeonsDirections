@@ -6,6 +6,7 @@
 - The window opens by itself when you enter a dungeon.
 - /fdrc reset goes back to the step after the last boss down.
 - Guess where you are (Options, off by default): the drawing marks where you probably are on the step, from the yards you walk, and the line you are on counts down its yards while the guess is close. A boss kill or a named room sets it right again; walking backwards counts as going back. In a fight the game hides your speed: the guess grows wider instead. The guess stays over a /reload, and the drawing fades the walked part and zooms in on the rest of the way.
+- When the guess is off, set it yourself: Turn back and Next turn move it to the previous or next line of the way (both also have key bindings), a click on the drawing puts it there, and a boss fight at the stop puts it at the stop.
 - Inside dungeons the game hides where you stand, so the drawing doesn't move with you and no line can be drawn on the floor.
 
 ## 1.0.0

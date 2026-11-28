@@ -30,11 +30,15 @@ end
 function ForeverDungeonRoutesCompanion_Toggle() addon.Toggle() end
 function ForeverDungeonRoutesCompanion_Next() addon.Panel.Move(1) end
 function ForeverDungeonRoutesCompanion_Previous() addon.Panel.Move(-1) end
+function ForeverDungeonRoutesCompanion_TurnNext() addon.Panel.Turn(1) end
+function ForeverDungeonRoutesCompanion_TurnBack() addon.Panel.Turn(-1) end
 
 BINDING_HEADER_FOREVERDUNGEONROUTESCOMPANION = "Forever Dungeon Routes Companion"
 BINDING_NAME_FOREVERDUNGEONROUTESCOMPANION_TOGGLE = "Show directions"
 BINDING_NAME_FOREVERDUNGEONROUTESCOMPANION_NEXT = "Next stop"
 BINDING_NAME_FOREVERDUNGEONROUTESCOMPANION_PREVIOUS = "Previous stop"
+BINDING_NAME_FOREVERDUNGEONROUTESCOMPANION_TURN_NEXT = "Guess: next turn"
+BINDING_NAME_FOREVERDUNGEONROUTESCOMPANION_TURN_BACK = "Guess: turn back"
 
 SLASH_FOREVERDUNGEONROUTESCOMPANION1 = "/fdrc"
 SLASH_FOREVERDUNGEONROUTESCOMPANION2 = "/foreverdungeonroutescompanion"
@@ -74,6 +78,18 @@ local function listen(routeMap)
 	routeMap:On("ROOM_CHANGED", function()
 		addon.Progress.RoomChanged(addon.Guide.RoomName())
 		addon.Panel.Refresh()
+	end)
+	-- a boss fight of the step's stop: you are at the stop
+	routeMap:On("ENCOUNTER_STARTED", function(encounterID)
+		local step = addon.Guide.Describe()
+		local estimate = addon.Progress.Estimate()
+		if not (step and step.shape and step.encounters and estimate) then return end
+		for _, id in ipairs(step.encounters) do
+			if id == encounterID then
+				addon.Progress.SetYards(step.shape.length, 0)
+				return addon.Panel.Refresh()
+			end
+		end
 	end)
 	routeMap:On("SHOWN_CHANGED", addon.Panel.Refresh)
 	routeMap:On("SETTINGS_CHANGED", addon.Panel.Refresh) -- another window style: the stop's colour

@@ -332,13 +332,56 @@ do
 		"after a reload: the same guess")
 	Progress.RoomChanged("Hall")
 	check(Progress.Estimate().yards == saved.yards, "after a reload: the room the game names again changes nothing")
+	taken, restored = restoredWith({ length = saved.length + 5, high = shape.length + 50 })
+	check(taken and restored.yards == saved.yards and restored.high == shape.length,
+		"a route line changed since: the same yards, inside the step")
 	check(not restoredWith({}, 2000), "another run: from the start")
 	check(not restoredWith({ stepID = "test:2" }), "another step: from the start")
 	check(not restoredWith({}, 1000, 5000 + 31 * 60), "saved over 30 min ago: from the start")
 	check(not restoredWith({}, 1000, 4000), "saved later than now: from the start")
-	check(not restoredWith({ length = saved.length + 5 }), "another route line: from the start")
 	check(not Progress.Restore(saved, nil, 5060), "no run known: from the start")
 	check(Progress.Estimate().yards == 0, "not taken: the guess stays at the start")
+
+	-- the player sets the guess: a turn, a click, a boss fight at the stop
+	Progress.Start("test:1", shape)
+	Progress.SetYards(1000)
+	estimate = Progress.Estimate()
+	check(estimate.yards == shape.length and estimate.low == shape.length - 10 and estimate.tight,
+		"set past the stop: at the stop, sure to 10 yd")
+	Progress.SetYards(-5, 0)
+	check(Progress.Estimate().yards == 0 and Progress.Estimate().high == 0, "set before the start: at the start")
+	local starts = Directions.LineStarts({ 40, 30, 0, 50 }, 132)
+	check(#starts == 4 and starts[1] == 0 and math.abs(starts[2] - 44) < 1e-9 and math.abs(starts[3] - 77) < 1e-9
+		and starts[4] == starts[3], "line starts stretched to the step, a line of no yards shares the next start")
+	check(Directions.LineStarts({ 0 }, 100) == nil, "lines with no yards: no starts")
+	starts = { 0, 44, 77 }
+	Progress.SetYards(55)
+	Progress.Nudge(starts, 1)
+	check(Progress.Estimate().yards == 77, "Next turn from 55 yd: 77")
+	Progress.SetYards(55)
+	Progress.Nudge(starts, -1)
+	check(Progress.Estimate().yards == 44, "Turn back from 55 yd: 44")
+	Progress.Nudge(starts, -1)
+	check(Progress.Estimate().yards == 0, "Turn back at a turn: the one before")
+	Progress.SetYards(77)
+	Progress.Nudge(starts, 1)
+	check(Progress.Estimate().yards == shape.length, "Next turn at the last turn: the stop")
+
+	-- a click on the drawing: back to yards along the step
+	local canvas = { offsetX = 10, offsetY = 20, scale = 0.25, from = 0 }
+	local spotX, spotY = Directions.PointAt(shape, 500)
+	local clicked = addon.Sketch.YardsAt(canvas, shape, 10 + spotX * 0.25, 20 + spotY * 0.25 + 2, 0)
+	check(clicked and math.abs(clicked - 500) < 5, "click on the way 500 yd on: 500 yd, to a pixel (" .. tostring(clicked) .. ")")
+	check(addon.Sketch.YardsAt(canvas, shape, 10 + 200 * 0.25, 20, 0) == nil, "click off the way: nothing")
+	canvas.from = 600
+	check(addon.Sketch.YardsAt(canvas, shape, 10 + spotX * 0.25, 20 + spotY * 0.25, 0) == nil,
+		"click on the way out of sight: nothing")
+	local deadEnd = { length = 200, path = { { x = 0, y = 0, yards = 0 }, { x = 0, y = 100, yards = 100 },
+		{ x = 0, y = 0, yards = 200 } } }
+	canvas = { offsetX = 0, offsetY = 0, scale = 1, from = 0 }
+	check(math.abs(addon.Sketch.YardsAt(canvas, deadEnd, 0, 50, 10) - 50) < 1e-9
+		and math.abs(addon.Sketch.YardsAt(canvas, deadEnd, 0, 50, 140) - 150) < 1e-9,
+		"a dead end walked in and out: the pass nearest the guess")
 
 	-- after a stop off the route, the walk back to it comes first
 	Progress.Start("test:1", { length = shape.length, path = shape.path, leadIn = 30 })

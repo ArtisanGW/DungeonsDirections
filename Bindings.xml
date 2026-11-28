@@ -8,4 +8,10 @@
 	<Binding name="FOREVERDUNGEONROUTESCOMPANION_PREVIOUS" category="ADDONS">
 		ForeverDungeonRoutesCompanion_Previous()
 	</Binding>
+	<Binding name="FOREVERDUNGEONROUTESCOMPANION_TURN_NEXT" category="ADDONS">
+		ForeverDungeonRoutesCompanion_TurnNext()
+	</Binding>
+	<Binding name="FOREVERDUNGEONROUTESCOMPANION_TURN_BACK" category="ADDONS">
+		ForeverDungeonRoutesCompanion_TurnBack()
+	</Binding>
 </Bindings>
