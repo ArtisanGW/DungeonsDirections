@@ -159,14 +159,21 @@ function Panel.Refresh()
 	frame.Lines:SetPoint("TOPLEFT", step.shape and frame.Sketch or frame.Room, "BOTTOMLEFT", 0, -8)
 	local current, yardsLeft
 	if estimate and estimate.tight then current, yardsLeft = currentLine(step, estimate) end
+	-- the lines walked for sure (they end before the guess's low end) are faded, as on the drawing
+	local starts = estimate and addon.Directions.LineStarts(step.lineYards, step.shape.length)
+	local walkedColor = theme.done or theme.muted or { 0.5, 0.5, 0.5 }
 	local numbered = {}
 	for index, line in ipairs(step.lines) do
 		numbered[index] = index .. ". " .. line
+		local lineEnd = starts and (starts[index + 1] or step.shape.length)
 		if index == current then
 			-- the line you are probably on, in the guess's colour, with the yards left on it
-			local pink = addon.Sketch.GUESS_COLOR
-			numbered[index] = ("|cff%02x%02x%02x%s, %d yd left|r"):format(pink[1] * 255, pink[2] * 255, pink[3] * 255,
-				numbered[index], math.max(5, math.floor(yardsLeft / 5 + 0.5) * 5))
+			local guessColor = addon.Sketch.GUESS_COLOR
+			numbered[index] = ("|cff%02x%02x%02x%s, %d yd left|r"):format(guessColor[1] * 255, guessColor[2] * 255,
+				guessColor[3] * 255, numbered[index], math.max(5, math.floor(yardsLeft / 5 + 0.5) * 5))
+		elseif lineEnd and lineEnd <= estimate.low then
+			numbered[index] = ("|cff%02x%02x%02x%s|r"):format(walkedColor[1] * 255, walkedColor[2] * 255,
+				walkedColor[3] * 255, numbered[index])
 		end
 	end
 	frame.Lines:SetText(table.concat(numbered, "\n"))
