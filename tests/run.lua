@@ -539,6 +539,11 @@ do
 	addon.settings.caveman = false
 	check(BossTips.For(preview, nil)[1] == "X", "the preview follows Caveman boss tips off: the route's note")
 	addon.settings.caveman = true
+	local bulleted = BossTips.Bulleted({ "Tank away", "Run" })
+	check(bulleted[1] == "- Tank away" and bulleted[2] == "- Run", "Caveman boss tips: each tip a line of a bullet list")
+	addon.settings.caveman = false
+	check(BossTips.Bulleted({ "Tank away" })[1] == "Tank away", "Caveman off: no bullets")
+	addon.settings.caveman = true
 	check(BossTips.Of(nil, "Run; hide")[2] == "Hide" and BossTips.Of(nil, " ; ") == nil,
 		"a boss fight read ahead: its points, nil with none")
 	check(BossTips.Short({ 9, 2733 }, "enUS")[2] == "Uppercut knocks back", "English: the short lines of the boss fight")
@@ -553,6 +558,49 @@ do
 		if not fine then check(false, "short lines: 1 to 4, at most 40 letters, plain (" .. lines[1] .. ")") end
 	end
 	check(short > 100, "short lines for " .. short .. " boss fights")
+end
+
+-- Brann's note under the turns: lore of the dungeon, a jump or lava first; off, a picked line, your own.
+do
+	assert(loadfile("Code/RouteData.lua"))("DungeonsDirections", addon)
+	assert(loadfile("Code/Routes/Dungeons.lua"))("DungeonsDirections", addon)
+	assert(loadfile("Code/FieldNotes.lua"))("DungeonsDirections", addon)
+	local FieldNotes = addon.FieldNotes
+	local walk = { step = 2, lines = { "Ahead, 30 yd", "Left, 50 yd" } }
+	local jump = { step = 2, lines = { "Ahead, 30 yd", "Right, 20 yd, jump down to the lower ring" } }
+	check(FieldNotes.For(walk, "deadmines", {}) == FieldNotes.LORE.deadmines[2]
+		and FieldNotes.For(walk, "deadmines", {}) == FieldNotes.For(walk, "deadmines", {}),
+		"note: a line of the dungeon lore, the same while the step shows")
+	check(FieldNotes.For({ step = 3, lines = {} }, "deadmines", {}) == FieldNotes.LORE.deadmines[3]
+		and FieldNotes.For({ step = #FieldNotes.LORE.deadmines + 1, lines = {} }, "deadmines", {}) == FieldNotes.LORE.deadmines[1],
+		"note: another step, another line; past the last line, the first again")
+	check(FieldNotes.For(walk, "ragefire", {}) == "Don't drink the lava.", "note: lava wins over the lore")
+	check(FieldNotes.For(jump, "ragefire", {}) == "Mind your jump, friend: the drop is longer than it looks."
+		and FieldNotes.For({ step = 1, lines = { "Drop down into the pit" } }, "deadmines", {}) == FieldNotes.JUMP,
+		"note: a jump or a drop on the way wins over the lava and the lore")
+	check(FieldNotes.For(walk, "nowhere", {}) == FieldNotes.GENERAL[2].text, "note: a dungeon with no lore takes a general line")
+	check(FieldNotes.For(jump, "ragefire", { fieldNote = false }) == nil, "note: off, nothing")
+	check(FieldNotes.For(jump, "ragefire", { fieldNoteChoice = 2 }) == "Bring that map back, I'm not drawing another.",
+		"note: a general line picked, that line on every step")
+	local own = FieldNotes.ChoiceCount()
+	check(FieldNotes.For(jump, "ragefire", { fieldNoteChoice = own, fieldNoteText = "Mind the gap." }) == "Mind the gap."
+		and FieldNotes.For(jump, "ragefire", { fieldNoteChoice = own }) == nil
+		and FieldNotes.For(jump, "ragefire", { fieldNoteChoice = own, fieldNoteText = "" }) == nil,
+		"note: your own line; none written, nothing")
+	check(FieldNotes.SIGNATURE == "With love, Brann" and #FieldNotes.GENERAL >= 8, "note: signed, eight general lines or more")
+	local missing, possessive = {}, nil
+	for _, dungeon in ipairs(addon.RouteData.Dungeons) do
+		local lore = FieldNotes.LORE[dungeon.key]
+		if not lore or #lore < 4 or #lore > 6 then missing[#missing + 1] = dungeon.key end
+	end
+	check(#missing == 0, "note: every dungeon has 4 to 6 lines of lore (" .. table.concat(missing, " ") .. ")")
+	for key, lore in pairs(FieldNotes.LORE) do
+		for _, line in ipairs(lore) do
+			-- names the game writes with 's are kept (the Twilight's Hammer)
+			if line:gsub("Twilight's Hammer", ""):find("%a's ") then possessive = key .. ": " .. line end
+		end
+	end
+	check(possessive == nil, "note: no 's possessives in the lore (" .. tostring(possessive) .. ")")
 end
 
 -- The drawing's pencil: straight strokes with round corners, ends and yards kept.
@@ -1034,6 +1082,7 @@ do
 	check(SettingsPage.DelverLabel(fabled) == "<WhiteDotCircle-RaidBlips> Fabled", "options: box off, the dot it falls back to")
 
 	-- Text size: in points, the game's own size (the turns' font) by default, 70 to 150 % of it
+	assert(loadfile("Code/FieldNotes.lua"))("DungeonsDirections", addon)
 	assert(loadfile("Code/Panel.lua"))("DungeonsDirections", addon)
 	local Panel = addon.Panel
 	_G.QuestFont = { GetFont = function() return "Fonts\\FRIZQT__.TTF", 13.0000001, "" end }
@@ -1041,6 +1090,11 @@ do
 	check(textSizes.default == 13 and textSizes.lowest == 9 and textSizes.highest == 20,
 		"text size: 13 points as the game draws the turns, from 9 to 20")
 	check(Panel.TextScale() == 1, "text size: nothing changes until the slider is moved")
+	check(Panel.TIP_SIZE == 18 and Panel.FIRST_TIP_SIZE > Panel.TIP_SIZE, "boss tips: 18 px by default, the first one larger")
+	check(Panel.TipsFont().name == "Morpheus", "boss tips: in Morpheus by default")
+	addon.settings.tipsFont = 3
+	check(Panel.TipsFont().file == "Fonts\\ARIALN.TTF", "boss tips: the font picked in Options")
+	addon.settings.tipsFont = nil
 	addon.settings.textSize = 20
 	check(Panel.TextScale() == 20 / 13, "text size: the texts drawn larger by the slider's share")
 	addon.settings.textSize = nil
@@ -1110,9 +1164,12 @@ do
 		return page
 	end
 	register()
-	check(#page.buttons == 3 and page.buttons[1].title == "Preview" and page.buttons[2].title == "JiberishUI Icons"
-		and page.buttons[3].title == "Forever Dungeon Routes" and page.buttons[2].buttonText == "Get the addon",
-		"options: Preview first; neither addon installed, a Get the addon button each")
+	check(#page.buttons == 4 and page.buttons[1].title == "Preview" and page.buttons[2].buttonText == "Write your note"
+		and page.buttons[3].title == "JiberishUI Icons" and page.buttons[4].title == "Forever Dungeon Routes"
+		and page.buttons[3].buttonText == "Get the addon",
+		"options: Preview first, Write your note; neither addon installed, a Get the addon button each")
+	local writeNote = page.buttons[2]
+	table.remove(page.buttons, 1)
 	table.remove(page.buttons, 1)
 	addon.settings.jiberish, game.loaded.JiberishIcons = false, true
 	check(delverRow().max == 5, "options: Jiberish class icons off, the slider has the addon's 5 icons only")
@@ -1131,10 +1188,10 @@ do
 	local previewed = 0
 	addon.Panel.Preview = function() previewed = previewed + 1 end
 	for _, key in ipairs({ "estimate", "caveman", "routeColor", "startColor", "guessColor", "bossIcon", "delver", "jiberish",
-		"bossIconSize", "delverSize", "textSize" }) do
+		"bossIconSize", "delverSize", "textSize", "tipsFont", "fieldNote", "fieldNoteChoice" }) do
 		page.settings[key].callback()
 	end
-	check(previewed == 11, "options: each change shows the preview")
+	check(previewed == 14, "options: each change shows the preview")
 	check(page.settings.textSize.default == 13 and page.settings.textSize.label == "Text size"
 		and page.sliders[page.settings.textSize].low == 9 and page.sliders[page.settings.textSize].high == 20
 		and page.sliders[page.settings.textSize].step == 1, "options: Text size, the game's 13 points by default, 9 to 20 by 1")
@@ -1161,10 +1218,32 @@ do
 	check(popup.copyText == "https://www.curseforge.com/wow/addons/forever-dungeon-routes", "options: the routes addon's link")
 	game.installed.JiberishIcons = true
 	register()
-	check(#page.buttons == 2 and page.buttons[2].title == "Forever Dungeon Routes", "options: Jiberish installed, no button for it")
+	check(#page.buttons == 3 and page.buttons[3].title == "Forever Dungeon Routes", "options: Jiberish installed, no button for it")
 	game.installed.ForeverDungeonRoutes = true
 	register()
-	check(#page.buttons == 1 and page.buttons[1].title == "Preview", "options: both installed, only Preview")
+	check(#page.buttons == 2 and page.buttons[1].title == "Preview", "options: both installed, Preview and Write your note")
+
+	-- Brann's note in Options: on by default, the Note slider, and a line of your own
+	local FieldNotes = addon.FieldNotes
+	check(page.settings.fieldNote.default == true and page.settings.fieldNote.label == "Brann's note"
+		and page.settings.fieldNoteChoice.default == 1 and page.sliders[page.settings.fieldNoteChoice].high == FieldNotes.ChoiceCount(),
+		"options: Brann's note on, the Note slider from the dungeon lore to Your own")
+	check(FieldNotes.ChoiceLabel(1) == "Dungeon lore" and FieldNotes.ChoiceLabel(2) == "Bring it back"
+		and FieldNotes.ChoiceLabel(FieldNotes.ChoiceCount()) == "Your own", "options: what the Note slider's stops are called")
+	check(page.settings.tipsFont.default == 1 and page.sliders[page.settings.tipsFont].high == 4
+		and Panel.TIPS_FONTS[1].name == "Morpheus" and Panel.TIPS_FONTS[2].file == "Fonts\\FRIZQT__.TTF",
+		"options: Tips font, Morpheus first of four")
+	local setTo
+	_G.Settings.SetValue = function(variable, value) setTo = variable .. "=" .. value end
+	writeNote.onClick()
+	check(popup.editText == "" and popup.maxLetters == 120 and popup.buttons[1].text == "Save" and popup.buttons[2].text == "Cancel",
+		"options: Write your note, a line to type of 120 letters at most, Save and Cancel")
+	check(popup.buttons[1].onClick("   ") == false and addon.settings.fieldNoteText == nil and setTo == nil,
+		"options: an empty note is not kept")
+	check(popup.buttons[1].onClick("  Mind the gap.  ") == true and addon.settings.fieldNoteText == "Mind the gap."
+		and setTo == "DungeonsDirections_fieldNoteChoice=" .. FieldNotes.ChoiceCount(),
+		"options: a note saved, the slider moved to Your own")
+	addon.settings.fieldNoteText = nil
 	_G.Settings = nil
 end
 

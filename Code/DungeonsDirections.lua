@@ -15,6 +15,7 @@ local _, addon = ...
 --   Sketch.lua                         the drawing of the step, seen from above
 --   KeyLegend.lua                      a bar of controller keys under the window (DevTools snippet)
 --   ControllerFocus.lua                the window's own controller focus (DevTools snippet)
+--   FieldNotes.lua                     the note of Brann under the turns: dungeon lore and other lines
 --   Panel.lua                          the small window with the step to walk, and the options preview
 --   RouteMapButtons.lua                the map icon in the route map's windows
 --   Popup.lua                          a popup with a link to copy, for getting the optional addons

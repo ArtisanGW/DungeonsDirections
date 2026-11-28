@@ -36,6 +36,7 @@ The window shows:
 - A dungeon list on its side: every dungeon by level, or only those of your level, to read any route ahead
 - A clock: the time of day, or with a right click the time in this run, which stops when the last boss dies
 - The turns, with yards and the rooms you enter
+- A note from Brann Bronzebeard under them, with a line of lore about the dungeon, signed With love, Brann
 - The stop note from the route
 - Prev. boss and Next boss: what to do in each boss fight of the route, to read before you get there
 - Previous, Next and Map buttons, and a gear for Options; a controller moves between them with the D-pad
@@ -49,7 +50,8 @@ Yours to pick in Options, with a preview beside them:
 - The boss icon (boss, dungeon, skull or cross) and its size
 - The Delver, the mark where you are on the drawing, and its size: a dot, a dot in your class color, a stick figure in your class color, a running stick figure, or Hero, an animated pixel-art hero. The running ones run along the drawn way as you walk, swing a sword while you fight, and drink while you drink or eat
 - With the [JiberishUI Icons](https://www.curseforge.com/wow/addons/jiberish-fabled-icons) addon: your class icon in six of its Fabled styles
-- The text size
+- The text size, and the font of the boss tips
+- The note of Brann under the turns: on or off, dungeon lore, one of his lines, or a line of your own
 
 The hero is from [Animated Pixel Adventurer](https://rvros.itch.io/animated-pixel-hero) by rvros.
 

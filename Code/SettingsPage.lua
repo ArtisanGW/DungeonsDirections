@@ -20,6 +20,8 @@ SettingsPage.OPTIONAL_ADDONS = {
 			.. "A separate addon; Dungeons Directions works without it." },
 }
 
+SettingsPage.NOTE_LETTERS = 120 -- the longest note the player can write
+
 function SettingsPage.IsInstalled(optionalAddon)
 	return C_AddOns.DoesAddOnExist(optionalAddon.name) == true
 end
@@ -55,6 +57,26 @@ function SettingsPage.DelverLabel(value)
 	if not file then return dot .. " " .. icon.name end
 	return ("|T%s:16:16:0:0:%d:%d:%d:%d:%d:%d|t %s"):format(file, icon.size, icon.size, left * icon.size,
 		right * icon.size, top * icon.size, bottom * icon.size, icon.name)
+end
+
+-- Keeps the line the player wrote for the note (spaces at its ends cut) and moves Options' Note to
+-- Your own. An empty line is not kept. Returns whether it was kept.
+function SettingsPage.SaveNote(typed)
+	local line = (typed or ""):match("^%s*(.-)%s*$")
+	if line == "" then return false end
+	addon.settings.fieldNoteText = line
+	Settings.SetValue("DungeonsDirections_fieldNoteChoice", addon.FieldNotes.ChoiceCount())
+	return true
+end
+
+-- The Write your note button: a popup with a line to type the note in, Save and Cancel.
+function SettingsPage.WriteNote()
+	addon.Popup.Show({
+		text = "Your note under the turns:",
+		editText = addon.settings.fieldNoteText or "",
+		maxLetters = SettingsPage.NOTE_LETTERS,
+		buttons = { { text = "Save", onClick = SettingsPage.SaveNote }, { text = "Cancel" } },
+	})
 end
 
 -- Options at this page (the window's gear).
@@ -105,7 +127,41 @@ function SettingsPage.Register()
 	Settings.CreateCheckbox(category, caveman,
 		"At a boss, what to do in its fight in a few short words, the most important first:\n"
 		.. "Tank away from lava\nUppercut knocks back\n\n"
+		.. "With it on, each tip is a line of a list.\n\n"
 		.. "English only. Off, or in another language, the window shows the boss note from the route.")
+	-- the boss tips' font
+	local tipsFonts = addon.Panel.TIPS_FONTS
+	local tipsFont = Settings.RegisterAddOnSetting(category, "DungeonsDirections_tipsFont", "tipsFont", addon.settings,
+		Settings.VarType.Number, "Tips font", 1)
+	tipsFont:SetValueChangedCallback(showPreview)
+	local tipsFontOptions = Settings.CreateSliderOptions(1, #tipsFonts, 1)
+	tipsFontOptions:SetLabelFormatter(MinimalSliderWithSteppersMixin.Label.Right, function(value)
+		return (tipsFonts[math.floor(value + 0.5)] or tipsFonts[1]).name
+	end)
+	Settings.CreateSlider(category, tipsFont, tipsFontOptions, "The font of the boss tips in the window.")
+
+	-- Brann's note under the turns: on or off, which line, and a line of the player's own
+	local fieldNote = Settings.RegisterAddOnSetting(category, "DungeonsDirections_fieldNote", "fieldNote",
+		addon.settings, Settings.VarType.Boolean, "Brann's note", true)
+	fieldNote:SetValueChangedCallback(showPreview)
+	Settings.CreateCheckbox(category, fieldNote,
+		"A line under the turns from the explorer who drew the map, signed With love, Brann.")
+	local fieldNoteChoice = Settings.RegisterAddOnSetting(category, "DungeonsDirections_fieldNoteChoice",
+		"fieldNoteChoice", addon.settings, Settings.VarType.Number, "Note", 1)
+	fieldNoteChoice:SetValueChangedCallback(showPreview)
+	local noteOptions = Settings.CreateSliderOptions(1, addon.FieldNotes.ChoiceCount(), 1)
+	noteOptions:SetLabelFormatter(MinimalSliderWithSteppersMixin.Label.Right, function(value)
+		return addon.FieldNotes.ChoiceLabel(math.floor(value + 0.5))
+	end)
+	Settings.CreateSlider(category, fieldNoteChoice, noteOptions,
+		"What the note says:\n"
+		.. "• Dungeon lore: a line about the dungeon, or a warning for a jump or for lava\n"
+		.. "• One of the lines of Brann, the same on every step\n"
+		.. "• Your own: the line you wrote with Write your note")
+	if layout and CreateSettingsButtonInitializer then
+		layout:AddInitializer(CreateSettingsButtonInitializer("Your own note", "Write your note",
+			SettingsPage.WriteNote, "Write the line the note says. Brann signs it too.", true))
+	end
 
 	-- the window's texts, in points: the game's own size until the slider is moved
 	local textSizes = addon.Panel.TextSizes()

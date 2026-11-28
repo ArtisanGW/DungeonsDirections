@@ -58,6 +58,14 @@ function BossTips.For(step, estimate)
 	return BossTips.Of(step.encounters, step.note)
 end
 
+-- With Caveman boss tips on, each tip starts with "- ": a bullet list.
+function BossTips.Bulleted(points)
+	if not (addon.settings and addon.settings.caveman) then return points end
+	local bulleted = {}
+	for index, point in ipairs(points) do bulleted[index] = "- " .. point end
+	return bulleted
+end
+
 -- The points of a boss fight (its encounters and the stop's note): the short lines with Caveman boss
 -- tips on, else the note cut into points; nil when there are none.
 function BossTips.Of(encounters, note)

@@ -55,6 +55,17 @@ local LIST_WIDTH, LIST_HEIGHT, ROW_HEIGHT, LEVELS_WIDTH, MY_LEVEL_SIZE = 230, 38
 local LIST_LEFT = 9 -- its page's left edge, in a shell with no portrait
 local LIST_CLOSED, LIST_OPEN = "common-dropdown-icon-next", "common-dropdown-icon-back"
 local TEXT_SMALLEST, TEXT_LARGEST = 0.7, 1.5 -- Options' Text size, as shares of the game's own size
+-- The boss tips, in pixels at the game's own Text size: the first one larger than the rest.
+Panel.TIP_SIZE, Panel.FIRST_TIP_SIZE = 18, 20
+-- The fonts Options offers for the boss tips, the first by default; Brann's note is in the first.
+Panel.TIPS_FONTS = {
+	{ name = "Morpheus", file = "Fonts\\MORPHEUS.TTF" },
+	{ name = "Friz Quadrata", file = "Fonts\\FRIZQT__.TTF" },
+	{ name = "Arial Narrow", file = "Fonts\\ARIALN.TTF" },
+	{ name = "Skurri", file = "Fonts\\SKURRI.TTF" },
+}
+-- Brann's note: the gap before it (after the turns), between it and the signature, and after it
+local NOTE_GAP, SIGNATURE_GAP = 16, 4
 local PREVIEW_GAP = 8 -- between the preview and the options window
 local PREVIEW_GUESS_YARDS = 6 -- the preview's guess: this far before the boss, with a tight span
 local CLICK_MOVE_PIXELS = 4 -- a press that moves farther is a drag of the window, not a click
@@ -111,28 +122,37 @@ function Panel.TextScale()
 	return (addon.settings.textSize or sizes.default) / sizes.default
 end
 
--- Draws the window's texts (frame.texts, from text()) at Options' Text size: each keeps its game
--- font, at its own size times Panel.TextScale(), so a title stays larger than a note.
-local function sizeTexts()
+-- The font picked in Options for the boss tips (its number in TIPS_FONTS).
+function Panel.TipsFont()
+	return Panel.TIPS_FONTS[addon.settings.tipsFont or 1] or Panel.TIPS_FONTS[1]
+end
+
+-- Draws the page's texts (frame.texts, from text()) at Options' Text size: each keeps its font, at
+-- its own size times Panel.TextScale(), so a title stays larger than a note. With boss tips shown
+-- (tipsShown), the two tip texts take Options' Tips font and the tips' sizes.
+local function sizeTexts(tipsShown)
 	local scale = Panel.TextScale()
-	if frame.textScale == scale then return end
-	frame.textScale = scale
+	local tipsFont = Panel.TipsFont().file
 	for _, sized in ipairs(frame.texts) do
-		sized.line:SetFont(sized.file, sized.size * scale, sized.flags)
+		local file, size = sized.file, sized.size
+		if tipsShown and sized.tipSize then file, size = tipsFont, sized.tipSize end
+		sized.line:SetFont(file, size * scale, sized.flags)
 	end
 end
 
+-- A text of the page under anchor, in a game font and an ink; also returns what sizeTexts keeps of it.
 local function text(font, anchor, gap, color)
 	local line = frame.Page:CreateFontString(nil, "OVERLAY", font)
 	local file, size, flags = line:GetFont()
-	frame.texts[#frame.texts + 1] = { line = line, file = file, size = size, flags = flags }
+	local sized = { line = line, file = file, size = size, flags = flags }
+	frame.texts[#frame.texts + 1] = sized
 	line:SetTextColor(color[1], color[2], color[3])
 	line:SetShadowOffset(0, 0)
 	line:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -gap)
 	line:SetPoint("RIGHT", frame.Page, "RIGHT", -PADDING, 0)
 	line:SetJustifyH("LEFT")
 	line:SetWordWrap(true)
-	return line
+	return line, sized
 end
 
 local function button(label, width, onClick)
@@ -320,7 +340,6 @@ local function build()
 	frame:SetPortraitTextureRaw(GLOBE)
 	frame.Page = makePage(frame, WIDTH, BOTTOM_BAND)
 	frame.texts = {} -- the texts Options' Text size sizes
-	frame.textScale = 1
 	frame:SetFrameStrata("MEDIUM")
 	frame:SetClampedToScreen(true)
 	frame:SetMovable(true)
@@ -337,6 +356,8 @@ local function build()
 	-- the clock, over the portrait: a right click switches what it shows; a drag moves the window
 	frame.Clock = CreateFrame("Button", nil, frame.PortraitContainer)
 	frame.Clock:SetAllPoints(frame.PortraitContainer.portrait)
+	-- above the portrait's ring: a long time (1:57:10) is wider than the globe and shows over it
+	frame.Clock:SetFrameLevel(frame.TitleContainer:GetFrameLevel() + 10)
 	frame.Clock.Time = frame.Clock:CreateFontString(nil, "OVERLAY", "GameFontHighlightLarge")
 	frame.Clock.Time:SetPoint("CENTER", CLOCK_TEXT_X, 0)
 	frame.Clock:RegisterForClicks("RightButtonUp")
@@ -415,10 +436,24 @@ local function build()
 	drawingDivider:SetVertexColor(titleInk[1], titleInk[2], titleInk[3])
 	drawingDivider:SetWidth((WIDTH - 2 * PADDING) * DRAWING_DIVIDER_SHARE)
 	drawingDivider:SetPoint("CENTER")
-	frame.Tip = text("GameFontBlackMedium", frame.Sketch, 8, titleInk) -- the boss fight's first point
-	frame.Lines = text("QuestFont", frame.Sketch, 8, ink)
+	-- the boss fight's first point and the lines: in Options' Tips font while they hold boss tips
+	local tipSized, linesSized
+	frame.Tip, tipSized = text("GameFontBlackMedium", frame.Sketch, 8, titleInk)
+	frame.Lines, linesSized = text("QuestFont", frame.Sketch, 8, ink)
+	tipSized.tipSize, linesSized.tipSize = Panel.FIRST_TIP_SIZE, Panel.TIP_SIZE
 	frame.Lines:SetSpacing(3)
 	frame.Note = text("GameFontBlackSmall", frame.Lines, 8, MUTED_INK)
+	-- Brann's note under the turns, and his signature at the right, in the game's letter font
+	-- (Morpheus; that font file itself when the client has no letter font)
+	local letterFont = MailTextFontNormal and "MailTextFontNormal" or "QuestFont"
+	local noteSized, signatureSized
+	frame.FieldNote, noteSized = text(letterFont, frame.Lines, NOTE_GAP, ink)
+	frame.Signature, signatureSized = text(letterFont, frame.FieldNote, SIGNATURE_GAP, ink)
+	if not MailTextFontNormal then
+		noteSized.file, signatureSized.file = Panel.TIPS_FONTS[1].file, Panel.TIPS_FONTS[1].file
+	end
+	frame.Signature:SetJustifyH("RIGHT")
+	frame.Signature:SetText(addon.FieldNotes.SIGNATURE)
 
 	-- the bottom band: the stops' arrows at its ends, Prev. boss / Next boss between them, Map in
 	-- the middle
@@ -469,7 +504,6 @@ function Panel.Refresh()
 		frame:Hide()
 		return
 	end
-	sizeTexts()
 	readClock()
 	-- the title bar: the dungeon; the strip: the step count
 	frame:SetTitle(step.dungeon)
@@ -500,6 +534,7 @@ function Panel.Refresh()
 	local above = step.shape and frame.DrawingDivider or frame.Room
 	-- at the boss: what to do in the fight in place of the turns, its first point larger
 	local tips = addon.BossTips.For(step, estimate)
+	if tips then tips = addon.BossTips.Bulleted(tips) end
 	-- Prev. boss / Next boss: a boss fight of the route read ahead, in place of the turns
 	local bosses = not step.preview and addon.Guide.Bosses() or {}
 	if reading.dungeon ~= step.dungeon then reading.dungeon, reading.boss = step.dungeon, 0 end
@@ -507,10 +542,12 @@ function Panel.Refresh()
 	local bossRead = bosses[reading.boss]
 	if bossRead then
 		tips = { bossRead.name }
-		for _, point in ipairs(addon.BossTips.Of(bossRead.encounters, bossRead.note) or { NO_TIPS }) do
+		local points = addon.BossTips.Of(bossRead.encounters, bossRead.note)
+		for _, point in ipairs(points and addon.BossTips.Bulleted(points) or { NO_TIPS }) do
 			tips[#tips + 1] = point
 		end
 	end
+	sizeTexts(tips ~= nil)
 	frame.Tip:SetShown(tips ~= nil)
 	frame.Tip:SetPoint("TOPLEFT", above, "BOTTOMLEFT", 0, -8)
 	frame.Tip:SetText(tips and tips[1] or "")
@@ -542,6 +579,17 @@ function Panel.Refresh()
 	frame.Lines:SetText(table.concat(numbered, "\n"))
 	local note = not tips and step.note -- the tips are the note
 	frame.Note:SetText(note or "")
+	-- Brann's note under the turns, then his signature; on a boss page the signature alone
+	local fieldNote = not tips and addon.FieldNotes.For(step, step.key, addon.settings) or nil
+	local signed = addon.settings.fieldNote ~= false and (fieldNote ~= nil or tips ~= nil)
+	local linesShown = not tips or #tips > 1
+	local lastText = (note and frame.Note) or (linesShown and frame.Lines) or frame.Tip
+	frame.FieldNote:SetShown(fieldNote ~= nil)
+	frame.FieldNote:SetText(fieldNote or "")
+	frame.FieldNote:SetPoint("TOPLEFT", lastText, "BOTTOMLEFT", 0, -NOTE_GAP)
+	frame.Signature:SetShown(signed)
+	frame.Signature:SetPoint("TOPLEFT", fieldNote and frame.FieldNote or lastText, "BOTTOMLEFT", 0,
+		-(fieldNote and SIGNATURE_GAP or NOTE_GAP))
 	-- the preview shows the buttons, but they don't act on its sample step
 	local acting = not step.preview
 	frame.Previous:SetEnabled(acting and step.step > 1)
@@ -566,8 +614,11 @@ function Panel.Refresh()
 		+ 3 + frame.Divider:GetHeight() + 4 + frame.Room:GetStringHeight()
 		+ (step.shape and (8 + frame.Sketch:GetHeight() + 8 + frame.DrawingDivider:GetHeight()) or 0)
 		+ (tips and (8 + frame.Tip:GetStringHeight()) or 0)
-		+ ((not tips or #tips > 1) and (8 + frame.Lines:GetStringHeight()) or 0)
-		+ (note and (8 + frame.Note:GetStringHeight()) or 0) + PADDING
+		+ (linesShown and (8 + frame.Lines:GetStringHeight()) or 0)
+		+ (note and (8 + frame.Note:GetStringHeight()) or 0)
+		+ (fieldNote and (NOTE_GAP + frame.FieldNote:GetStringHeight()) or 0)
+		+ (signed and ((fieldNote and SIGNATURE_GAP or NOTE_GAP) + frame.Signature:GetStringHeight() + NOTE_GAP) or 0)
+		+ PADDING
 	sizeShell(frame, frame.Page, pageHeight)
 end
 

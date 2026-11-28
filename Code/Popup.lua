@@ -4,6 +4,8 @@
 -- (a web link: the game can't open one, so it's shown selected for Ctrl+C), and up
 -- to three buttons; one can be Reload, a secure /reload button (addon code can't
 -- call ReloadUI() on this client), with something to do just before it reloads.
+-- With editText in place of copyText the line is one to type in (at most maxLetters letters), and
+-- each button's onClick gets what was typed.
 --   addon.Popup.Show({ text = "...", copyText = "https://...",
 --       buttons = { { text = "Reload", reload = true, beforeReload = function() end },
 --                   { text = "Close" } } })
@@ -57,8 +59,9 @@ local function build()
         button:RegisterForClicks("AnyUp")
         button:SetScript("OnClick", function(self)
             local onClick = self.onClick
+            local typed = frame.editBox:GetText()
             frame:Hide()
-            if onClick then onClick() end
+            if onClick then onClick(typed) end
         end)
         frame.buttons[index] = button
     end
@@ -153,9 +156,11 @@ local function layout(options)
     -- Centered as the game's popups are; a list ("•" lines) reads better left-aligned.
     frame.text:SetJustifyH((options.text or ""):find("•", 1, true) and "LEFT" or "CENTER")
     local height = 20 + (frame.text:GetStringHeight() or 40) + 16
-    frame.editBox:SetShown(options.copyText ~= nil)
-    frame.editBox:SetText(options.copyText or "")
-    if options.copyText then height = height + 36 end
+    local line = options.copyText or options.editText
+    frame.editBox:SetShown(line ~= nil)
+    frame.editBox:SetMaxLetters(options.maxLetters or 0) -- 0: no limit
+    frame.editBox:SetText(line or "")
+    if line then height = height + 36 end
 
     for _, button in ipairs(frame.buttons) do button:Hide() end
     frame.reloadButton:Hide()
@@ -205,7 +210,7 @@ function Popup.Show(options)
     if not frame then build() end
     layout(options)
     frame:Show()
-    if options.copyText then
+    if options.copyText or options.editText then
         frame.editBox:SetFocus()
         frame.editBox:HighlightText()
     end

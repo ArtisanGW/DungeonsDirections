@@ -231,6 +231,7 @@ local function describe(key, step)
 		cached.legs[step] = leg
 	end
 	return {
+		key = key,
 		dungeon = routeMap:GetKeyName(key),
 		step = step,
 		steps = #route.stops,
