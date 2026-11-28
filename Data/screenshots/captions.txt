@@ -5,3 +5,4 @@
 05_shadowfang-keep.png: Shadowfang Keep: floor to floor, to Fenrus
 06_scholomance.png: Scholomance: the rooms you enter on the way
 07_maraudon.png: Maraudon: the jump down, read where it is
+08_caveman-taragaman.png: In the boss fight: what to do, in a few words
