@@ -7,9 +7,11 @@ local _, addon = ...
 -- Files, one job each (in the .toc's load order):
 --   Directions.lua                     a route turned into directions: "Right, 25 yd"
 --   Guide.lua                          which stop of the route comes next, and what to read for it
+--   Progress.lua                       how far along the step you probably are
 --   Sketch.lua                         the drawing of the step, seen from above
 --   Panel.lua                          the small window with the step to walk
 --   RouteMapButtons.lua                the map icon in the route map's windows
+--   SettingsPage.lua                   the options page
 --   ForeverDungeonRoutesCompanion.lua  saved settings, the chat command, key bindings, events
 
 local function report(message)
@@ -41,6 +43,7 @@ SLASH_FOREVERDUNGEONROUTESCOMPANION2 = "/foreverdungeonroutescompanion"
 SlashCmdList.FOREVERDUNGEONROUTESCOMPANION = function(message)
 	if strtrim(message or ""):lower() ~= "reset" then return addon.Toggle() end
 	addon.Guide.FollowKills()
+	addon.Progress.Reset()
 	if not addon.Guide.RouteMap() then
 		report("needs Forever Dungeon Routes, for the routes.")
 	elseif addon.Panel.Show() then
@@ -68,7 +71,10 @@ local function listen(routeMap)
 		addon.Guide.ForgetRoutes()
 		followKills()
 	end)
-	routeMap:On("ROOM_CHANGED", addon.Panel.Refresh)
+	routeMap:On("ROOM_CHANGED", function()
+		addon.Progress.RoomChanged(addon.Guide.RoomName())
+		addon.Panel.Refresh()
+	end)
 	routeMap:On("SHOWN_CHANGED", addon.Panel.Refresh)
 	routeMap:On("SETTINGS_CHANGED", addon.Panel.Refresh) -- another window style: the stop's colour
 	addon.RouteMapButtons.Attach(routeMap)
@@ -82,6 +88,7 @@ events:SetScript("OnEvent", function(self, event, name)
 		ForeverDungeonRoutesCompanionDB = ForeverDungeonRoutesCompanionDB or {}
 		ForeverDungeonRoutesCompanionDB.position = ForeverDungeonRoutesCompanionDB.position or {}
 		addon.settings = ForeverDungeonRoutesCompanionDB
+		addon.SettingsPage.Register()
 	elseif event == "PLAYER_LOGIN" then
 		self:UnregisterAllEvents()
 		local routeMap = addon.Guide.RouteMap()

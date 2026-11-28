@@ -36,7 +36,8 @@ local function trailOf(route)
 		local routeMap = Guide.RouteMap()
 		local width, height = routeMap.MAP_W or MAP_WIDTH, routeMap.MAP_H or MAP_HEIGHT
 		local trail = addon.Directions.BuildTrail(route, routeMap.Floors, width, height)
-		cached = { trail = trail, matches = addon.Directions.MatchStops(trail, route, routeMap.Floors, width, height) }
+		cached = { trail = trail, matches = addon.Directions.MatchStops(trail, route, routeMap.Floors, width, height),
+			legs = {} } -- [step] = { lines, lineYards, shape }, worked out once
 		trails[route] = cached
 	end
 	return cached
@@ -78,6 +79,18 @@ function Guide.ForgetRoutes()
 	for route in pairs(trails) do trails[route] = nil end
 end
 
+-- false while Previous or Next shows another step than the kills say
+function Guide.FollowingKills()
+	return shownStep == nil
+end
+
+-- The name of the room the player is in, as the route's rooms are named; nil: none known.
+function Guide.RoomName()
+	local routeMap = Guide.RouteMap()
+	local room = routeMap and routeMap.Room and routeMap.Room:Get()
+	return room and routeMap.LocText(room, "name")
+end
+
 local function roomName(key)
 	local routeMap = Guide.RouteMap()
 	return function(floor, u, v)
@@ -87,8 +100,8 @@ local function roomName(key)
 end
 
 -- What the panel shows: nil outside a dungeon with a route, or a table with the dungeon, the step,
--- the stop, the lines to walk there, their drawing (shape, nil with no route line), the stop's note
--- and the room the player is in.
+-- the stop, the lines to walk there with the yards of each, their drawing (shape, nil with no route
+-- line), the stop's note and the room the player is in.
 function Guide.Describe()
 	local key = Guide.CurrentKey()
 	local route = routeOf(key)
@@ -97,18 +110,23 @@ function Guide.Describe()
 	local routeMap = Guide.RouteMap()
 	local stop = route.stops[step]
 	local cached = trailOf(route)
-	local lines, shape
-	if #cached.trail > 0 then
-		lines = addon.Directions.Leg(cached.trail, cached.matches[step - 1], cached.matches[step], {
-			links = route.links,
-			floorName = function(floor) return routeMap:GetFloorName(floor) end,
-			roomAt = routeMap.Room and roomName(key),
-		})
-		shape = addon.Directions.LegShape(cached.trail, cached.matches[step - 1], cached.matches[step])
-	else
-		lines = { "This route has no route line" }
+	local leg = cached.legs[step]
+	if not leg then
+		leg = {}
+		if #cached.trail > 0 then
+			local roomAt = routeMap.Room and roomName(key)
+			leg.lines, leg.lineYards = addon.Directions.Leg(cached.trail, cached.matches[step - 1],
+				cached.matches[step], {
+					links = route.links,
+					floorName = function(floor) return routeMap:GetFloorName(floor) end,
+					roomAt = roomAt,
+				})
+			leg.shape = addon.Directions.LegShape(cached.trail, cached.matches[step - 1], cached.matches[step], roomAt)
+		else
+			leg.lines, leg.lineYards = { "This route has no route line" }, { 0 }
+		end
+		cached.legs[step] = leg
 	end
-	local room = routeMap.Room and routeMap.Room:Get()
 	return {
 		dungeon = routeMap:GetKeyName(key),
 		step = step,
@@ -116,10 +134,11 @@ function Guide.Describe()
 		stop = routeMap:GetStopName(stop),
 		kind = stop.kind,
 		done = routeMap:IsStopDone(key, route, step),
-		lines = lines,
-		shape = shape,
+		lines = leg.lines,
+		lineYards = leg.lineYards,
+		shape = leg.shape,
 		note = routeMap.LocText(stop, "note"),
-		room = room and routeMap.LocText(room, "name"),
+		room = Guide.RoomName(),
 	}
 end
 

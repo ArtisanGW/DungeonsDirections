@@ -238,6 +238,51 @@ do
 	check(Directions.LegShape({}, nil, nil) == nil, "sketch: nothing with no line")
 end
 
+do
+	-- along the step: yards walked to each route point, rooms on the way, a spot after some yards
+	local testRoute = route({ { kind = "main", floor = BIG, t0 = 0, pts = { 0.1, 0.9, 0.1, 0.5, 0.4, 0.5 } } },
+		{ { kind = "boss", floor = BIG, x = 0.4, y = 0.5, name = "Boss" } })
+	local trail = Directions.BuildTrail(testRoute, floors, 1002, 668)
+	local matches = Directions.MatchStops(trail, testRoute, floors, 1002, 668)
+	-- the hall: from 200 yards on, going north; the cave: from 50 yards after the turn east
+	local function roomAt(_, u, v)
+		if u > 0.15 then return "Cave" end
+		if v < 0.7 then return "Hall" end
+		return nil
+	end
+	local shape = Directions.LegShape(trail, nil, matches[1], roomAt)
+	check(math.abs(shape.length - 700) < 1, "along the step: 700 yd (" .. shape.length .. ")")
+	local x, y = Directions.PointAt(shape, 500)
+	check(math.abs(x - 100) < 1 and math.abs(y - 400) < 1, "500 yd on: 100 yd right after the turn")
+	local spans = Directions.RoomSpans(shape)
+	check(#spans == 2 and spans[1].name == "Hall" and math.abs(spans[1].enter - 200) <= 2
+		and spans[2].name == "Cave" and math.abs(spans[2].enter - 450) <= 2 and spans[2].leave == shape.length,
+		"rooms on the way: the hall from 200 yd, the cave from 450 yd")
+	local _, lineYards = Directions.Leg(trail, nil, matches[1], context())
+	check(lineYards[1] == 400 and lineYards[2] == 300, "each line's yards")
+
+	-- the guess: a span that grows as you walk, set right by a room
+	_G.CreateFrame = function() return { SetScript = function() end } end
+	assert(loadfile("Code/Progress.lua"))("ForeverDungeonRoutesCompanion", addon)
+	local Progress = addon.Progress
+	Progress.Start("test:1", shape)
+	Progress.Advance(100)
+	local estimate = Progress.Estimate()
+	check(estimate.low == 60 and estimate.yards == 80 and estimate.high == 100 and estimate.tight == false,
+		"guess after 100 yd walked: 60 to 100, best 80")
+	Progress.Advance(160)
+	Progress.RoomChanged("Hall")
+	estimate = Progress.Estimate()
+	check(math.abs(estimate.yards - 200) <= 2 and estimate.tight, "entering the hall: at its edge, close")
+	Progress.RoomChanged("Cave")
+	check(math.abs(Progress.Estimate().yards - 200) <= 2, "a room too far from the guess changes nothing")
+	Progress.Advance(1000)
+	check(Progress.Estimate().high == shape.length, "never past the stop")
+	Progress.Stop()
+	check(Progress.Estimate() == nil, "stopped: no guess")
+	_G.CreateFrame = nil
+end
+
 -- Every route of an installed Forever Dungeon Routes: directions for each step without an error.
 local folder = os.getenv("FDR_FOLDER")
 	or "/var/mnt/data/Jeux - Installations/World of Warcraft/_forever_/Interface/AddOns/ForeverDungeonRoutes"

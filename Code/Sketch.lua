@@ -13,6 +13,8 @@ local THICKNESS = 2
 local CHEVRON = 6      -- half the width of "you"
 local MARK_SIZE = 14
 local SKULL = "Interface\\TargetingFrame\\UI-RaidTargetingIcon_8"
+local SPAN_THICKNESS = 5 -- where you probably are (Progress.lua): the route drawn thicker there
+local GUESS_SIZE = 7
 
 function Sketch.Create(parent, width)
 	local canvas = CreateFrame("Frame", nil, parent)
@@ -20,16 +22,20 @@ function Sketch.Create(parent, width)
 	canvas.lines = {}
 	canvas.mark = canvas:CreateTexture(nil, "OVERLAY")
 	canvas.mark:SetSize(MARK_SIZE, MARK_SIZE)
+	canvas.spanLines = {}
+	canvas.guess = canvas:CreateTexture(nil, "OVERLAY")
+	canvas.guess:SetSize(GUESS_SIZE, GUESS_SIZE)
 	return canvas
 end
 
 -- Lines are kept and used again for the next step: the first unused one, made when there is none.
-local function line(canvas, used, color)
-	local made = canvas.lines[used]
+local function line(canvas, used, color, pool, thickness)
+	pool, thickness = pool or canvas.lines, thickness or THICKNESS
+	local made = pool[used]
 	if not made then
 		made = canvas:CreateLine(nil, "ARTWORK")
-		made:SetThickness(THICKNESS)
-		canvas.lines[used] = made
+		made:SetThickness(thickness)
+		pool[used] = made
 	end
 	made:SetColorTexture(color[1], color[2], color[3], 1)
 	made:Show()
@@ -56,6 +62,7 @@ function Sketch.Draw(canvas, shape, theme, kind)
 	local function place(point)
 		return offsetX + point.x * scale, offsetY + point.y * scale
 	end
+	canvas.place = place
 
 	local routeColor = theme.accent or { 1, 0.82, 0 }
 	local used = 0
@@ -91,4 +98,36 @@ function Sketch.Draw(canvas, shape, theme, kind)
 	mark:SetSize(kind == "boss" and MARK_SIZE or MARK_SIZE / 2, kind == "boss" and MARK_SIZE or MARK_SIZE / 2)
 	mark:ClearAllPoints()
 	mark:SetPoint("CENTER", canvas, "BOTTOMLEFT", place(shape.stop))
+end
+
+-- Where you probably are, on the drawing made last (Progress.Estimate; nil: no guess): the route
+-- thicker from low to high yards along the step, a dot at the best guess.
+function Sketch.Mark(canvas, shape, estimate, theme)
+	local used = 0
+	local shown = estimate ~= nil and canvas.place ~= nil
+	if shown then
+		local color = theme.title or { 1, 1, 1 }
+		local path = shape.path
+		-- the part of each piece of the route between low and high
+		local function at(from, to, yards)
+			local share = (yards - from.yards) / (to.yards - from.yards)
+			return canvas.place({ x = from.x + (to.x - from.x) * share, y = from.y + (to.y - from.y) * share })
+		end
+		for i = 2, #path do
+			local from, to = path[i - 1], path[i]
+			local first, last = math.max(from.yards, estimate.low), math.min(to.yards, estimate.high)
+			if to.yards > from.yards and first < last then
+				used = used + 1
+				local drawn = line(canvas, used, color, canvas.spanLines, SPAN_THICKNESS)
+				drawn:SetStartPoint("BOTTOMLEFT", canvas, at(from, to, first))
+				drawn:SetEndPoint("BOTTOMLEFT", canvas, at(from, to, last))
+			end
+		end
+		canvas.guess:SetColorTexture(color[1], color[2], color[3], 1)
+		canvas.guess:ClearAllPoints()
+		local guessX, guessY = addon.Directions.PointAt(shape, estimate.yards)
+		canvas.guess:SetPoint("CENTER", canvas, "BOTTOMLEFT", canvas.place({ x = guessX, y = guessY }))
+	end
+	canvas.guess:SetShown(shown)
+	for i = used + 1, #canvas.spanLines do canvas.spanLines[i]:Hide() end
 end

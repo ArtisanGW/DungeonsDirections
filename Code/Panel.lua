@@ -96,6 +96,21 @@ local function build()
 	frame.Next:SetPoint("BOTTOMRIGHT", -PADDING, PADDING)
 end
 
+-- The line of the step you are probably on (estimate from Progress.lua), with the yards left on it.
+-- The lines' yards come from the route's corners, a little shorter than the route itself: they are
+-- stretched to its length.
+local function currentLine(step, estimate)
+	local total = 0
+	for _, yards in ipairs(step.lineYards) do total = total + yards end
+	if total == 0 then return nil end
+	local stretch, walked = step.shape.length / total, 0
+	for index, yards in ipairs(step.lineYards) do
+		walked = walked + yards * stretch
+		if yards > 0 and walked >= estimate.yards then return index, walked - estimate.yards end
+	end
+	return nil
+end
+
 function Panel.Refresh()
 	if not frame or not frame:IsShown() then return end
 	local step = addon.Guide.Describe()
@@ -116,11 +131,23 @@ function Panel.Refresh()
 	frame.Room:SetText(step.room and ("You are in " .. step.room) or "")
 	-- the drawing of the way, between the room and the lines; the lines move up when there is none
 	frame.Sketch:SetShown(step.shape ~= nil)
-	if step.shape then addon.Sketch.Draw(frame.Sketch, step.shape, theme, step.kind) end
+	local estimate = step.shape and addon.Progress.Estimate()
+	if step.shape then
+		addon.Sketch.Draw(frame.Sketch, step.shape, theme, step.kind)
+		addon.Sketch.Mark(frame.Sketch, step.shape, estimate, theme)
+	end
 	frame.Lines:SetPoint("TOPLEFT", step.shape and frame.Sketch or frame.Room, "BOTTOMLEFT", 0, -8)
+	local current, yardsLeft
+	if estimate and estimate.tight then current, yardsLeft = currentLine(step, estimate) end
 	local numbered = {}
 	for index, line in ipairs(step.lines) do
 		numbered[index] = index .. ". " .. line
+		if index == current then
+			-- the line you are probably on, in the title colour, with the yards left on it
+			local title = theme.title or { 1, 1, 1 }
+			numbered[index] = ("|cff%02x%02x%02x%s, %d yd left|r"):format(title[1] * 255, title[2] * 255, title[3] * 255,
+				numbered[index], math.max(5, math.floor(yardsLeft / 5 + 0.5) * 5))
+		end
 	end
 	frame.Lines:SetText(table.concat(numbered, "\n"))
 	frame.Note:SetText(step.note or "")

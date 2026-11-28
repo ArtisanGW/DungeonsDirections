@@ -10,7 +10,9 @@
 
 Code/Directions.lua
 Code/Guide.lua
+Code/Progress.lua
 Code/Sketch.lua
 Code/Panel.lua
 Code/RouteMapButtons.lua
+Code/SettingsPage.lua
 Code/ForeverDungeonRoutesCompanion.lua

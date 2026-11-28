@@ -1,0 +1,123 @@
+local _, addon = ...
+
+-- How far along the step you probably are, when "Guess where you are" is on. Inside dungeons the game
+-- hides where you stand and which way you face, but tells your speed: the yards you walk are counted
+-- as if you walked the route. Walking off the line, pulls, going back or a jump down make the count
+-- wrong, so it is a span (low to high yards along the step) that grows as you walk and shrinks again
+-- where the game tells more: a kill (a new step starts at 0) and entering or leaving a named room
+-- (its edge on the route). /fdrc reset starts the step again at 0.
+
+local Progress = {}
+addon.Progress = Progress
+
+-- low, best and high grow by this share of the yards walked: walking beside the line, around a pull
+-- or into a wall counts more yards than the route has
+local SURE, LIKELY, UNSURE = 0.6, 0.8, 1
+local ROOM_SLACK = 15   -- a room's edge is known to about this many yards (its boxes overlap)
+local TIGHT_YARDS = 30  -- a span this narrow is good enough to count down the yards to the next turn
+local CHECK_SECONDS = 0.25
+
+local state -- { stepID, length, spans, yards, low, high, room }
+
+-- Starts a step at its beginning; shape from Directions.LegShape.
+function Progress.Start(stepID, shape)
+	state = {
+		stepID = stepID, length = shape.length, spans = addon.Directions.RoomSpans(shape),
+		yards = 0, low = 0, high = 0,
+	}
+end
+
+function Progress.Stop()
+	state = nil
+end
+
+local function clamp(yards)
+	return math.max(0, math.min(state.length, yards))
+end
+
+function Progress.Advance(yards)
+	if not state then return end
+	state.yards = clamp(state.yards + yards * LIKELY)
+	state.low = clamp(state.low + yards * SURE)
+	state.high = clamp(state.high + yards * UNSURE)
+end
+
+-- The room edge (enter or leave) of a room with this name closest to the guess, within the span.
+local function snapTo(name, edge)
+	local best, bestGap
+	for _, span in ipairs(state.spans) do
+		local yards = span[edge]
+		if span.name == name and yards >= state.low - ROOM_SLACK and yards <= state.high + ROOM_SLACK then
+			local gap = math.abs(yards - state.yards)
+			if not bestGap or gap < bestGap then best, bestGap = yards, gap end
+		end
+	end
+	if best then
+		state.yards, state.low, state.high = best, clamp(best - ROOM_SLACK), clamp(best + ROOM_SLACK)
+	end
+end
+
+-- The game named another room (nil: none): leaving the old one, entering the new one.
+function Progress.RoomChanged(room)
+	if not state or room == state.room then return end
+	if state.room then snapTo(state.room, "leave") end
+	if room then snapTo(room, "enter") end
+	state.room = room
+end
+
+-- nil when there is no guess, else { yards, low, high, tight } along the step.
+function Progress.Estimate()
+	if not state then return nil end
+	return { yards = state.yards, low = state.low, high = state.high, tight = state.high - state.low <= TIGHT_YARDS }
+end
+
+-- In the game: counts while in a dungeon with the guess on and the step followed from the kills.
+local sinceCheck, shownYards = 0, nil
+
+local function wanted()
+	local routeMap = addon.Guide.RouteMap()
+	return addon.settings and addon.settings.estimate and routeMap and routeMap.currentKey
+		and addon.Guide.FollowingKills()
+end
+
+local function checkStep()
+	if not wanted() then
+		Progress.Stop()
+		return
+	end
+	local step = addon.Guide.Describe()
+	local id = step and step.shape and (step.dungeon .. ":" .. step.step)
+	if not id then
+		Progress.Stop()
+	elseif not state or state.stepID ~= id then
+		Progress.Start(id, step.shape)
+		state.room = addon.Guide.RoomName()
+	end
+end
+
+local counter = CreateFrame("Frame")
+counter:SetScript("OnUpdate", function(_, elapsed)
+	sinceCheck = sinceCheck + elapsed
+	if sinceCheck >= CHECK_SECONDS then
+		sinceCheck = 0
+		checkStep()
+		-- the window follows the guess, a yard at a time
+		local yards = state and math.floor(state.yards)
+		if yards ~= shownYards then
+			shownYards = yards
+			addon.Panel.Refresh()
+		end
+	end
+	if not state then return end
+	local speed = GetUnitSpeed("player")
+	if issecretvalue and issecretvalue(speed) then return end
+	if type(speed) == "number" and speed > 0 then
+		Progress.Advance(speed * elapsed)
+	end
+end)
+
+-- A kill, another step or /fdrc reset: the step starts again at 0.
+function Progress.Reset()
+	Progress.Stop()
+	checkStep()
+end

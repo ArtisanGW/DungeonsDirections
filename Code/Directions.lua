@@ -19,6 +19,7 @@ local LOOK_BACK_YARDS = 8    -- how far back the way you came in is measured
 local OFF_ROUTE_YARDS = 15   -- a stop farther from the route line is a side way
 local PIXELS_PER_YARD = 1    -- floors with no world position: map pixels stand in for yards
 local GROUP_YARDS = 50       -- pieces shorter than this join into one general way, until it is this long
+local ROOM_STEP_YARDS = 2   -- along a step, the room is looked up this often
 local HEIGHT_NOTE_YARDS = 15 -- a route note this close to the route line marks its spot
 -- route notes about going up or down (a jump, stairs): the grouping stops there and the note is read
 local HEIGHT_WORDS = { "jump", "stair", "ramp", "climb", "ledge", "elevator", "lift", "fall", "drop down",
@@ -287,9 +288,10 @@ end
 
 -- One step of the route as lines to read, from the stop before (fromMatch, nil: the route start) to
 -- the stop (toMatch), both from MatchStops. context = { links, floorName(floor), roomAt(floor, u, v) }.
+-- Also returns the yards each line walks (0 for a line that walks none: a floor change, a note).
 function Directions.Leg(trail, fromMatch, toMatch, context)
 	local lines = {}
-	if not toMatch or #trail == 0 then return { "Close by" } end
+	if not toMatch or #trail == 0 then return { "Close by" }, { 0 } end
 	local fromIndex = fromMatch and fromMatch.index
 	local startIndex, endIndex = fromIndex or 1, toMatch.index
 	local direction = endIndex >= startIndex and 1 or -1
@@ -408,8 +410,9 @@ function Directions.Leg(trail, fromMatch, toMatch, context)
 		lines[#lines + 1] = { word = "Off the route " .. way, yards = toMatch.offRoute, inYards = exitPoint.inYards }
 	end
 
-	local texts = {}
+	local texts, lineYards = {}, {}
 	for _, line in ipairs(lines) do
+		lineYards[#texts + 1] = type(line) == "table" and line.inYards and line.yards or 0
 		if type(line) == "string" then
 			texts[#texts + 1] = line
 		else
@@ -419,18 +422,20 @@ function Directions.Leg(trail, fromMatch, toMatch, context)
 			texts[#texts + 1] = text
 		end
 	end
-	if #texts == 0 then texts[1] = "Close by" end
-	return texts
+	if #texts == 0 then texts[1], lineYards[1] = "Close by", 0 end
+	return texts, lineYards
 end
 
 -- One step of the route as a drawing seen from above, turned so that up is the way you face at its
 -- start: after a stop the way you came in, at the route start (or when that is unknown) the way the
 -- route goes. Inside dungeons the game gives no position, so the drawing doesn't follow you: it is
 -- the shape of the way, from the start of the step. Returns nil when there is no line, else
--- { runs = { { { x = right, y = ahead }, ... }, ... }, stop = { x, y }, inYards }: one run per
--- piece of the route (a floor, stairs), in yards (map pixels where the floor has no world position)
--- from the start.
-function Directions.LegShape(trail, fromMatch, toMatch)
+-- { runs = { { { x = right, y = ahead }, ... }, ... }, stop = { x, y }, inYards, path, length }: one
+-- run per piece of the route (a floor, stairs), in yards (map pixels where the floor has no world
+-- position) from the start. path is every route point in walking order with the yards walked to it
+-- ({ x, y, yards, room }; going to another floor counts no yards); length is the yards of the step.
+-- roomAt(floor, u, v), when given, names the room each point lies in.
+function Directions.LegShape(trail, fromMatch, toMatch, roomAt)
 	if not toMatch or #trail == 0 then return nil end
 	local startIndex, endIndex = fromMatch and fromMatch.index or 1, toMatch.index
 	local direction = endIndex >= startIndex and 1 or -1
@@ -477,11 +482,63 @@ function Directions.LegShape(trail, fromMatch, toMatch)
 		local east, north = point.east - start.east, point.north - start.north
 		return { x = east * headingNorth - north * headingEast, y = east * headingEast + north * headingNorth }
 	end
-	local runs = {}
+	local runs, path, walked = {}, {}, 0
 	for _, each in ipairs(pieces) do
 		local run = {}
 		for _, corner in ipairs(simplify(each.points, SIMPLIFY_YARDS)) do run[#run + 1] = turned(corner) end
 		runs[#runs + 1] = run
+		for i, point in ipairs(each.points) do
+			local before = each.points[i - 1]
+			local gap = before and distance(before, point) or 0
+			-- rooms are looked up every ROOM_STEP_YARDS between route points, which can lie far apart
+			local steps = (roomAt and point.u and before and before.u) and math.floor(gap / ROOM_STEP_YARDS) or 0
+			for step = 1, steps do
+				local share = step * ROOM_STEP_YARDS / gap
+				if share < 1 then
+					local spot = turned({ east = before.east + (point.east - before.east) * share,
+						north = before.north + (point.north - before.north) * share })
+					spot.yards = walked + gap * share
+					spot.room = roomAt(point.floor, before.u + (point.u - before.u) * share,
+						before.v + (point.v - before.v) * share)
+					path[#path + 1] = spot
+				end
+			end
+			walked = walked + gap
+			local spot = turned(point)
+			spot.yards = walked
+			spot.room = roomAt and point.u and roomAt(point.floor, point.u, point.v) or nil
+			path[#path + 1] = spot
+		end
 	end
-	return { runs = runs, stop = turned({ east = toMatch.east, north = toMatch.north }), inYards = start.inYards }
+	return { runs = runs, stop = turned({ east = toMatch.east, north = toMatch.north }), inYards = start.inYards,
+		path = path, length = walked }
+end
+
+-- The spot of a LegShape after walking "yards" along it: x, y.
+function Directions.PointAt(shape, yards)
+	local path = shape.path
+	for i = 2, #path do
+		local from, to = path[i - 1], path[i]
+		if to.yards >= yards and to.yards > from.yards then
+			local share = math.max(0, (yards - from.yards) / (to.yards - from.yards))
+			return from.x + (to.x - from.x) * share, from.y + (to.y - from.y) * share
+		end
+	end
+	local last = path[#path]
+	return last.x, last.y
+end
+
+-- The rooms a LegShape walks through, in order: { { name, enter, leave } } in yards along it; a room
+-- walked through twice is there twice.
+function Directions.RoomSpans(shape)
+	local spans, current = {}, nil
+	for _, spot in ipairs(shape.path) do
+		if spot.room ~= (current and current.name) then
+			if current then current.leave = spot.yards end
+			current = spot.room and { name = spot.room, enter = spot.yards } or nil
+			if current then spans[#spans + 1] = current end
+		end
+	end
+	if current then current.leave = shape.length end
+	return spans
 end
