@@ -4,16 +4,18 @@ local _, addon = ...
 -- (Sketch.lua), the numbered lines of the way there (at a boss: what to do in its fight, BossTips.lua),
 -- the stop's note, and Previous / Next / Map. With
 -- "Guess where you are" on, also Turn back / Next turn, and a click on the drawing sets the guess
--- there. Drag to move (on the drawing too); the place is kept. Drawn in the route map's window style
--- (its StyleBox, ThemeText and StyleButton), which also restyles it when the player picks another
--- style there.
+-- there. Drag to move (on the drawing too); the place is kept. Drawn as a page of the game's quest
+-- log: its parchment (in the player's quest text contrast), border, close button and ink colours.
 
 local Panel = {}
 addon.Panel = Panel
 
-local WIDTH, PADDING, BUTTON_HEIGHT, BUTTON_GAP = 300, 12, 20, 4
+local WIDTH, PADDING, BUTTON_HEIGHT, BUTTON_GAP, ARROW_SIZE = 300, 14, 20, 4, 28
 local CLICK_MOVE_PIXELS = 4 -- a press that moves farther is a drag of the window, not a click
 local KIND_LABELS = { optional = "Optional", rare = "Rare" }
+local MUTED_INK = { 0.38, 0.32, 0.24 }
+local WALKED_INK = { 0.45, 0.40, 0.33 }
+local PARCHMENT = "QuestDetailsBackgrounds"
 
 local frame
 
@@ -23,13 +25,10 @@ local function savePosition()
 	position.point, position.relativePoint, position.x, position.y = point, relativePoint, x, y
 end
 
-local function routeMap()
-	return addon.Guide.RouteMap()
-end
-
-local function text(font, anchor, gap, role)
+local function text(font, anchor, gap, color)
 	local line = frame:CreateFontString(nil, "OVERLAY", font)
-	routeMap().ThemeText(line, role)
+	line:SetTextColor(color[1], color[2], color[3])
+	line:SetShadowOffset(0, 0)
 	line:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -gap)
 	line:SetPoint("RIGHT", frame, "RIGHT", -PADDING, 0)
 	line:SetJustifyH("LEFT")
@@ -37,20 +36,33 @@ local function text(font, anchor, gap, role)
 	return line
 end
 
--- A button as the route map makes them: the game's template in the window style, small fonts.
-local function button(label, width, onClick, icon)
+local function button(label, width, onClick)
 	local made = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
 	made:SetSize(width, BUTTON_HEIGHT)
 	made:SetText(label)
 	made:GetFontString():SetFontObject(GameFontNormalSmall)
-	routeMap().StyleButton(made, { icon = icon, size = math.floor(width * 0.74 + 0.5), small = true })
+	made:SetScript("OnClick", onClick)
+	return made
+end
+
+-- Previous / Next stop: the spellbook's page arrows.
+local function arrow(page, onClick)
+	local made = CreateFrame("Button", nil, frame)
+	made:SetSize(ARROW_SIZE, ARROW_SIZE)
+	made:SetNormalTexture("Interface\\Buttons\\UI-SpellbookIcon-" .. page .. "-Up")
+	made:SetPushedTexture("Interface\\Buttons\\UI-SpellbookIcon-" .. page .. "-Down")
+	made:SetDisabledTexture("Interface\\Buttons\\UI-SpellbookIcon-" .. page .. "-Disabled")
+	made:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight", "ADD")
 	made:SetScript("OnClick", onClick)
 	return made
 end
 
 local function build()
-	frame = CreateFrame("Frame", "DungeonDirectionsPanel", UIParent, "BackdropTemplate")
-	routeMap().StyleBox(frame, 0.85, "small")
+	frame = CreateFrame("Frame", "DungeonDirectionsPanel", UIParent)
+	local parchment = frame:CreateTexture(nil, "BACKGROUND")
+	parchment:SetAtlas(QuestTextContrast and QuestTextContrast.GetDefaultDetailsBackgroundAtlas() or PARCHMENT)
+	parchment:SetAllPoints()
+	local border = CreateFrame("Frame", nil, frame, "QuestLogBorderFrameTemplate")
 	frame:SetWidth(WIDTH)
 	frame:SetFrameStrata("MEDIUM")
 	frame:SetClampedToScreen(true)
@@ -72,22 +84,30 @@ local function build()
 		frame:SetPoint("LEFT", UIParent, "LEFT", 40, 60)
 	end
 
-	local close = button("X", 20, function() frame:Hide() end, "close")
-	close:SetPoint("TOPRIGHT", -PADDING + 4, -PADDING + 4)
+	local ink, titleInk = GetMaterialTextColors("Parchment")
+	frame.titleInk = titleInk
+	local close = CreateFrame("Button", nil, frame, "UIPanelCloseButton")
+	close:SetFrameLevel(border:GetFrameLevel() + 1) -- the border sits at a fixed high level
+	close:SetPoint("TOPRIGHT", 2, 3)
 
-	frame.Title = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-	routeMap().ThemeText(frame.Title, "title")
+	frame.Title = text("GameFontBlack", frame, 0, titleInk)
+	frame.Title:ClearAllPoints()
 	frame.Title:SetPoint("TOPLEFT", PADDING, -PADDING)
 	frame.Title:SetPoint("RIGHT", close, "LEFT", -48, 0)
 	frame.Title:SetJustifyH("LEFT")
 	frame.Title:SetWordWrap(false)
-	frame.Count = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-	routeMap().ThemeText(frame.Count, "text")
-	frame.Count:SetPoint("RIGHT", close, "LEFT", -6, 0)
+	frame.Count = text("GameFontBlackSmall", frame, 0, MUTED_INK)
+	frame.Count:ClearAllPoints()
+	frame.Count:SetPoint("RIGHT", close, "LEFT", -2, 0)
 	frame.Count:SetPoint("TOP", frame.Title, "TOP", 0, 0)
 
-	frame.Stop = text("GameFontHighlightLarge", frame.Title, 8) -- coloured by the stop's kind
-	frame.Room = text("GameFontHighlightSmall", frame.Stop, 2, "accent")
+	frame.Stop = text("QuestTitleFont", frame.Title, 8, titleInk) -- coloured by the stop's kind
+	frame.Divider = frame:CreateTexture(nil, "ARTWORK")
+	frame.Divider:SetAtlas("Options_HorizontalDivider", true)
+	frame.Divider:SetVertexColor(titleInk[1], titleInk[2], titleInk[3])
+	frame.Divider:SetPoint("TOPLEFT", frame.Stop, "BOTTOMLEFT", 0, -3)
+	frame.Divider:SetPoint("RIGHT", frame, "RIGHT", -PADDING, 0)
+	frame.Room = text("GameFontBlackSmall", frame.Divider, 4, MUTED_INK)
 	frame.Sketch = addon.Sketch.Create(frame, WIDTH - 2 * PADDING)
 	frame.Sketch:SetPoint("TOPLEFT", frame.Room, "BOTTOMLEFT", 0, -8)
 	-- a click on the drawing: you are there (the mouse is on only while there is a guess)
@@ -105,21 +125,21 @@ local function build()
 		sketch.pressedX = nil
 		if moved <= CLICK_MOVE_PIXELS * sketch:GetEffectiveScale() then Panel.GuessAtCursor() end
 	end)
-	frame.Tip = text("GameFontNormalLarge", frame.Sketch, 8, "title") -- the boss fight's first point
-	frame.Lines = text("GameFontHighlight", frame.Sketch, 8, "text")
+	frame.Tip = text("GameFontBlackMedium", frame.Sketch, 8, titleInk) -- the boss fight's first point
+	frame.Lines = text("QuestFont", frame.Sketch, 8, ink)
 	frame.Lines:SetSpacing(3)
-	frame.Note = text("GameFontHighlightSmall", frame.Lines, 8, "muted")
+	frame.Note = text("GameFontBlackSmall", frame.Lines, 8, MUTED_INK)
 
-	frame.Previous = button("Previous", 80, function() Panel.Move(-1) end)
-	frame.Previous:SetPoint("BOTTOMLEFT", PADDING, PADDING)
+	frame.Previous = arrow("PrevPage", function() Panel.Move(-1) end)
+	frame.Previous:SetPoint("BOTTOMLEFT", PADDING - 4, PADDING - 4)
+	frame.Next = arrow("NextPage", function() Panel.Move(1) end)
+	frame.Next:SetPoint("BOTTOMRIGHT", -PADDING + 4, PADDING - 4)
 	frame.Map = button("Map", 80, function() addon.Guide.OpenMap() end)
-	frame.Map:SetPoint("BOTTOM", 0, PADDING)
-	frame.Next = button("Next", 80, function() Panel.Move(1) end)
-	frame.Next:SetPoint("BOTTOMRIGHT", -PADDING, PADDING)
+	frame.Map:SetPoint("CENTER", frame, "BOTTOM", 0, PADDING - 4 + ARROW_SIZE / 2)
 	frame.TurnBack = button("Turn back", 80, function() Panel.Turn(-1) end)
-	frame.TurnBack:SetPoint("BOTTOMLEFT", PADDING, PADDING + BUTTON_HEIGHT + BUTTON_GAP)
+	frame.TurnBack:SetPoint("BOTTOMLEFT", PADDING, PADDING + ARROW_SIZE)
 	frame.NextTurn = button("Next turn", 80, function() Panel.Turn(1) end)
-	frame.NextTurn:SetPoint("BOTTOMRIGHT", -PADDING, PADDING + BUTTON_HEIGHT + BUTTON_GAP)
+	frame.NextTurn:SetPoint("BOTTOMRIGHT", -PADDING, PADDING + ARROW_SIZE)
 end
 
 -- The line of the step you are probably on (estimate from Progress.lua), with the yards left on it.
@@ -151,16 +171,15 @@ function Panel.Refresh()
 	if KIND_LABELS[step.kind] then stopText = stopText .. " (" .. KIND_LABELS[step.kind] .. ")" end
 	if step.done then stopText = stopText .. " - done" end
 	frame.Stop:SetText(stopText)
-	-- the stop in its kind's colour, as in the route map's stop list
-	local theme = routeMap().Theme()
-	local color = (step.done and theme.done) or (theme.kinds and theme.kinds[step.kind]) or theme.text
-	if color then frame.Stop:SetTextColor(color[1], color[2], color[3]) end
+	-- the stop in its kind's colour, as on the drawing
+	local color = (step.done and WALKED_INK) or addon.Sketch.KIND_COLORS[step.kind] or frame.titleInk
+	frame.Stop:SetTextColor(color[1], color[2], color[3])
 	frame.Room:SetText(step.room and ("You are in " .. step.room) or "")
 	-- the drawing of the way, between the room and the lines; the lines move up when there is none
 	frame.Sketch:SetShown(step.shape ~= nil)
 	local estimate = step.shape and addon.Progress.Estimate()
 	if step.shape then
-		addon.Sketch.Draw(frame.Sketch, step.shape, theme, step.kind, estimate)
+		addon.Sketch.Draw(frame.Sketch, step.shape, step.kind, estimate)
 		addon.Sketch.Mark(frame.Sketch, step.shape, estimate)
 	end
 	local above = step.shape and frame.Sketch or frame.Room
@@ -174,7 +193,7 @@ function Panel.Refresh()
 	if estimate then current, yardsLeft = currentLine(step, estimate) end
 	-- the lines walked for sure (they end before the guess's low end) are faded, as on the drawing
 	local starts = estimate and addon.Directions.LineStarts(step.lineYards, step.shape.length)
-	local walkedColor = theme.done or theme.muted or { 0.5, 0.5, 0.5 }
+	local walkedColor = WALKED_INK
 	local numbered = {}
 	for index, line in ipairs(step.lines) do
 		numbered[index] = index .. ". " .. line
@@ -204,11 +223,11 @@ function Panel.Refresh()
 	frame.NextTurn:SetShown(guessing)
 	frame.Sketch:EnableMouse(guessing)
 
-	local height = PADDING + frame.Title:GetStringHeight() + 8 + frame.Stop:GetStringHeight() + 2
-		+ frame.Room:GetStringHeight() + (step.shape and (8 + frame.Sketch:GetHeight()) or 0)
+	local height = PADDING + frame.Title:GetStringHeight() + 8 + frame.Stop:GetStringHeight()
+		+ 3 + frame.Divider:GetHeight() + 4 + frame.Room:GetStringHeight() + (step.shape and (8 + frame.Sketch:GetHeight()) or 0)
 		+ (tips and (8 + frame.Tip:GetStringHeight()) or 0)
 		+ ((not tips or #tips > 1) and (8 + frame.Lines:GetStringHeight()) or 0)
-		+ (note and (8 + frame.Note:GetStringHeight()) or 0) + 12 + BUTTON_HEIGHT + PADDING
+		+ (note and (8 + frame.Note:GetStringHeight()) or 0) + 8 + ARROW_SIZE + PADDING - 4
 		+ (guessing and (BUTTON_HEIGHT + BUTTON_GAP) or 0)
 	frame:SetHeight(height)
 end

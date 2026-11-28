@@ -2,34 +2,35 @@ local _, addon = ...
 
 -- The drawing of the step in the panel: the way to the stop seen from above, up the way you face at
 -- the step's start (Directions.LegShape). It is a map, not a line on the floor: it stays put while you
--- walk. The start is a yellow ring, the stop a skull (a boss) or a square in its kind's colour. With
--- "Guess where you are" on (Progress.lua) the walked part fades and the drawing zooms in on the rest
--- of the way, keeping KEEP_BEHIND_YARDS behind the guess in sight in case the guess is wrong.
+-- walk. Drawn in ink on the panel's parchment: the way in brown, the start an ochre ring, the stop a
+-- skull (a boss) or a square in its kind's colour. With "Guess where you are" on (Progress.lua) the
+-- walked part fades and the drawing zooms in on the rest of the way, keeping KEEP_BEHIND_YARDS behind
+-- the guess in sight in case the guess is wrong.
 
 local Sketch = {}
 addon.Sketch = Sketch
 
 local HEIGHT = 140
 local MARGIN = 12      -- room for the marks at the edges
-local THICKNESS = 2
+local THICKNESS = 2.5
 local START_RADIUS = 5
--- colours of our addon icons
-local TEAL = { 0.36, 0.88, 0.78 }   -- the guess
-local PINK = { 0.96, 0.65, 0.73 }   -- where you probably are
-local YELLOW = { 0.96, 0.85, 0.55 } -- the start
-Sketch.GUESS_COLOR = TEAL
-local WALKED_ALPHA = 0.25    -- the part of the way behind the guess
+-- inks on parchment
+local ROUTE_INK = { 0.25, 0.15, 0.05 }
+local START_INK = { 0.55, 0.35, 0.05 }
+local TEAL_INK = { 0, 0.38, 0.36 } -- the guess, and where you probably are
+Sketch.GUESS_COLOR = TEAL_INK
+-- the stop's kind, here and on the panel's stop name; other stops in the parchment's title ink
+Sketch.KIND_COLORS = { optional = { 0.10, 0.30, 0.60 }, rare = { 0.35, 0.35, 0.35 } }
+local WALKED_ALPHA = 0.3     -- the part of the way behind the guess
 local KEEP_BEHIND_YARDS = 40 -- the way behind the guess still in the drawing
 local MIN_FIT_YARDS = 30     -- the drawing never zooms in closer than this many yards across
 local MARK_SIZE = 14
 local SKULL = "Interface\\TargetingFrame\\UI-RaidTargetingIcon_8"
 local SPAN_THICKNESS = 5 -- where you probably are (Progress.lua): the route drawn thicker there
-local SPAN_ALPHA = 0.5
-local DOT_SIZE = 5
-local RING_RADIUS = 6
+local SPAN_ALPHA = 0.35
+local GUESS_SIZE = 14
+local GUESS_ATLAS = "WhiteDotCircle-RaidBlips" -- a dot in a ring, as party members on the map
 local RING_PIECES = 16
-local RING_THICKNESS = 1.5
-local ROUND_MASK = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
 local CLICK_REACH = 15 -- a click this many pixels from the way still lands on it
 local CLICK_TIE = 1    -- two passes of the way this close in pixels to a click are as near
 
@@ -40,13 +41,10 @@ function Sketch.Create(parent, width)
 	canvas.mark = canvas:CreateTexture(nil, "OVERLAY")
 	canvas.mark:SetSize(MARK_SIZE, MARK_SIZE)
 	canvas.spanLines = {}
-	canvas.ringLines = {}
 	canvas.guess = canvas:CreateTexture(nil, "OVERLAY")
-	canvas.guess:SetSize(DOT_SIZE, DOT_SIZE)
-	local round = canvas:CreateMaskTexture()
-	round:SetTexture(ROUND_MASK, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
-	round:SetAllPoints(canvas.guess)
-	canvas.guess:AddMaskTexture(round)
+	canvas.guess:SetAtlas(GUESS_ATLAS)
+	canvas.guess:SetSize(GUESS_SIZE, GUESS_SIZE)
+	canvas.guess:SetVertexColor(TEAL_INK[1], TEAL_INK[2], TEAL_INK[3])
 	return canvas
 end
 
@@ -108,9 +106,9 @@ local function ring(canvas, pool, used, centerX, centerY, radius, color, thickne
 	return used
 end
 
--- Draws shape (from Directions.LegShape) to fit the canvas; theme is the route map's window style,
--- estimate the guess (Progress.Estimate, nil: none).
-function Sketch.Draw(canvas, shape, theme, kind, estimate)
+-- Draws shape (from Directions.LegShape) to fit the canvas; estimate is the guess (Progress.Estimate,
+-- nil: none).
+function Sketch.Draw(canvas, shape, kind, estimate)
 	local minX, maxX, minY, maxY, from = Sketch.Fit(shape, estimate)
 	local width, height = canvas:GetWidth() - 2 * MARGIN, canvas:GetHeight() - 2 * MARGIN
 	local spanX, spanY = math.max(maxX - minX, MIN_FIT_YARDS), math.max(maxY - minY, MIN_FIT_YARDS)
@@ -124,12 +122,11 @@ function Sketch.Draw(canvas, shape, theme, kind, estimate)
 	canvas.place = place
 	canvas.offsetX, canvas.offsetY, canvas.scale, canvas.from = offsetX, offsetY, scale, from
 
-	local routeColor = theme.accent or { 1, 0.82, 0 }
 	local walkedTo = estimate and estimate.low or 0
 	local used = 0
 	local function draw(first, last, alpha)
 		used = used + 1
-		local drawn = line(canvas, used, routeColor, nil, nil, nil, alpha)
+		local drawn = line(canvas, used, ROUTE_INK, nil, nil, nil, alpha)
 		local firstX, firstY = place(first)
 		local lastX, lastY = place(last)
 		drawn:SetStartPoint("BOTTOMLEFT", canvas, firstX, firstY)
@@ -150,7 +147,7 @@ function Sketch.Draw(canvas, shape, theme, kind, estimate)
 	end
 	if from == 0 then
 		local startX, startY = place({ x = 0, y = 0 })
-		used = ring(canvas, canvas.lines, used, startX, startY, START_RADIUS, YELLOW, THICKNESS)
+		used = ring(canvas, canvas.lines, used, startX, startY, START_RADIUS, START_INK, THICKNESS)
 	end
 	for i = used + 1, #canvas.lines do canvas.lines[i]:Hide() end
 
@@ -159,7 +156,7 @@ function Sketch.Draw(canvas, shape, theme, kind, estimate)
 		mark:SetTexture(SKULL)
 		mark:SetVertexColor(1, 1, 1)
 	else
-		local color = (theme.kinds and theme.kinds[kind]) or theme.text or { 1, 1, 1 }
+		local color = Sketch.KIND_COLORS[kind] or ROUTE_INK
 		mark:SetColorTexture(color[1], color[2], color[3], 1)
 	end
 	mark:SetSize(kind == "boss" and MARK_SIZE or MARK_SIZE / 2, kind == "boss" and MARK_SIZE or MARK_SIZE / 2)
@@ -170,7 +167,7 @@ end
 -- Where you probably are, on the drawing made last (Progress.Estimate; nil: no guess): the route
 -- thicker from low to high yards along the step, a dot in a ring at the best guess.
 function Sketch.Mark(canvas, shape, estimate)
-	local used, ringUsed = 0, 0
+	local used = 0
 	local shown = estimate ~= nil and canvas.place ~= nil
 	if shown then
 		local path = shape.path
@@ -179,21 +176,18 @@ function Sketch.Mark(canvas, shape, estimate)
 			local first, last = math.max(before.yards, estimate.low), math.min(point.yards, estimate.high)
 			if point.yards > before.yards and first < last then
 				used = used + 1
-				local drawn = line(canvas, used, PINK, canvas.spanLines, SPAN_THICKNESS, "ARTWORK", SPAN_ALPHA)
+				local drawn = line(canvas, used, TEAL_INK, canvas.spanLines, SPAN_THICKNESS, "ARTWORK", SPAN_ALPHA)
 				drawn:SetStartPoint("BOTTOMLEFT", canvas, canvas.place(along(before, point, first)))
 				drawn:SetEndPoint("BOTTOMLEFT", canvas, canvas.place(along(before, point, last)))
 			end
 		end
-		canvas.guess:SetColorTexture(TEAL[1], TEAL[2], TEAL[3], 1)
 		canvas.guess:ClearAllPoints()
 		local alongX, alongY = addon.Directions.PointAt(shape, estimate.yards)
 		local guessX, guessY = canvas.place({ x = alongX, y = alongY })
 		canvas.guess:SetPoint("CENTER", canvas, "BOTTOMLEFT", guessX, guessY)
-		ringUsed = ring(canvas, canvas.ringLines, 0, guessX, guessY, RING_RADIUS, TEAL, RING_THICKNESS)
 	end
 	canvas.guess:SetShown(shown)
 	for i = used + 1, #canvas.spanLines do canvas.spanLines[i]:Hide() end
-	for i = ringUsed + 1, #canvas.ringLines do canvas.ringLines[i]:Hide() end
 end
 
 -- The yards along the step of a click on the drawing made last, at pixelX, pixelY from its bottom

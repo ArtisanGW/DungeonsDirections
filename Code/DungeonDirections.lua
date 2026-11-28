@@ -92,7 +92,6 @@ local function listen(routeMap)
 		end
 	end)
 	routeMap:On("SHOWN_CHANGED", addon.Panel.Refresh)
-	routeMap:On("SETTINGS_CHANGED", addon.Panel.Refresh) -- another window style: the stop's colour
 	addon.RouteMapButtons.Attach(routeMap)
 end
 

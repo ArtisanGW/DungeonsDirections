@@ -3,6 +3,8 @@
 ## 1.1.0
 
 - Forever Dungeon Routes Companion is now Dungeon Directions: /ddir replaces /fdrc. Your settings come along; set its key bindings again.
+- Works on its own: the routes of Forever Dungeon Routes (MIT, by Checkov23) come built in. Install Forever Dungeon Routes too for its maps and your own routes: then its route guides you, as before.
+- The window is a page of quest parchment, in the game's own art; the icon is the game's map icon.
 - The window draws the way to the next stop, seen from above: up is the way you face at the start of the step, a chevron marks you and a skull the boss.
 - The window opens by itself when you enter a dungeon.
 - /ddir reset goes back to the step after the last boss down.

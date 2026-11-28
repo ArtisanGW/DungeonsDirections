@@ -30,7 +30,7 @@ The window shows:
 - The stop's note from the route
 - Previous, Next and Map buttons
 
-The routes come from Forever Dungeon Routes, which needs to be installed: the route you picked there is the one you are guided along, built-in or your own.
+**None of this would exist without [Forever Dungeon Routes](https://www.curseforge.com/wow/addons/forever-dungeon-routes) by Checkov23.** Its hand-made routes, rooms and boss notes for every dungeon are what Dungeon Directions reads, and they come built in (MIT licence), so it works on its own. But go install it: its full dungeon maps, routes you can edit and share, and bosses that tick themselves off are amazing, and with it installed you are guided along the route you picked there, built-in or your own, and the Map button opens its map.
 
 Inside dungeons the game tells addons neither where you stand nor which way you face. So the directions and the drawing follow the route itself: at the start you face along the route, after a boss you face the way you came in. No line can be drawn on the floor, and the drawing doesn't move with you. If the step looks wrong, /ddir reset goes back to the step after the last boss down.
 
@@ -41,7 +41,7 @@ Guess where you are (Options > AddOns, off by default) counts the yards you walk
 [![Support me on Ko-fi](https://images.weserv.nl/?url=storage.ko-fi.com/cdn/kofi5.png&h=36)](https://ko-fi.com/artisangw)
 
 Ways to open it:
-- On entering a dungeon, and with the route map, by itself
-- The map icon in the route map's window and small map
+- On entering a dungeon by itself, and with the Forever Dungeon Routes map
+- The map icon in the Forever Dungeon Routes window and small map
 - /ddir, or the AddOns menu
 - Key bindings, under AddOns: Show directions, Next stop, Previous stop
