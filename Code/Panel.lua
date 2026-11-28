@@ -403,10 +403,6 @@ function Panel.EndPreview()
 	if shownBeforePreview then Panel.Show() end
 end
 
-function Panel.IsPreviewing()
-	return previewing == true
-end
-
 function Panel.Toggle()
 	if frame and frame:IsShown() then
 		frame:Hide()
