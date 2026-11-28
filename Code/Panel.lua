@@ -8,9 +8,9 @@ local _, addon = ...
 --                  that opens the options, then the arrow that opens the dungeon list;
 --   the page       a blue background (the game's Communities list column) with a page
 --                  of quest parchment laid on it (in the player's quest text contrast, with the quest
---                  log's inks): the stop, the room you are in, a drawing of the way (Sketch.lua), a
---                  divider under it, the numbered lines of the way there (at a boss: what to do in its fight,
---                  BossTips.lua) and the stop's note;
+--                  log's inks): the stop, the room you are in, a drawing of the way (Sketch.lua),
+--                  two lines of room, the numbered lines of the way there (at a boss: what to do in
+--                  its fight, BossTips.lua), the stop's note, a short divider and the note of Brann;
 --   the bottom band  under the page: Previous / Next stop at its ends, Prev. boss / Next boss between
 --                  them, and Map in the middle with Forever Dungeon Routes loaded.
 -- Prev. boss / Next boss read the boss fights of the route ahead, in place of the turns: Next boss
@@ -43,7 +43,8 @@ local SURROUND = 47
 -- part of the picture it shows, as left, right, top and bottom shares.
 local BLUE_BACKGROUND = "Interface\\Common\\bluemenu-main"
 local BLUE_BACKGROUND_PART = { 0.00390625, 0.82421875, 0.18554688, 0.58984375 }
-local DRAWING_DIVIDER_SHARE = 0.7 -- the divider under the drawing, as a share of the one under the stop
+local NOTE_DIVIDER_SHARE = 0.7 -- the divider before the note of Brann, as a share of the one under the stop
+local TEXT_GAP, DRAWING_GAP_LINES, LINE_SPACING = 8, 2, 3 -- between two texts; more under the drawing: turn lines
 local STRIP_Y = -41 -- the middle of the strip, from the shell's top
 local STEP_BOX_LEFT, STEP_BOX_WIDTH, STEP_BOX_HEIGHT = 66, 110, 22
 -- The clock in the portrait: the game's own (the Time Manager's globe, its time in large white
@@ -121,6 +122,12 @@ end
 function Panel.TextScale()
 	local sizes = Panel.TextSizes()
 	return (addon.settings.textSize or sizes.default) / sizes.default
+end
+
+-- The gap under the drawing, before the turns: the gap between two texts and the room of
+-- DRAWING_GAP_LINES turn lines (turnLineHeight each, so it follows Text size).
+function Panel.DrawingGap(turnLineHeight)
+	return TEXT_GAP + DRAWING_GAP_LINES * turnLineHeight
 end
 
 -- Whether a page has Brann's note: the turns have it, boss tips don't, the options preview always.
@@ -432,23 +439,23 @@ local function build()
 		sketch.pressedX = nil
 		if moved <= CLICK_MOVE_PIXELS * sketch:GetEffectiveScale() then Panel.GuessAtCursor() end
 	end)
-	-- under the drawing, the same divider as under the stop, shorter and in the middle, sets it
-	-- apart from the turns (in a row as wide as the texts, which hang under it)
-	frame.DrawingDivider = CreateFrame("Frame", nil, frame.Page)
-	frame.DrawingDivider:SetPoint("TOPLEFT", frame.Sketch, "BOTTOMLEFT", 0, -8)
-	frame.DrawingDivider:SetSize(WIDTH - 2 * PADDING, frame.Divider:GetHeight())
-	local drawingDivider = frame.DrawingDivider:CreateTexture(nil, "ARTWORK")
-	drawingDivider:SetAtlas("Options_HorizontalDivider", true)
-	drawingDivider:SetVertexColor(titleInk[1], titleInk[2], titleInk[3])
-	drawingDivider:SetWidth((WIDTH - 2 * PADDING) * DRAWING_DIVIDER_SHARE)
-	drawingDivider:SetPoint("CENTER")
 	-- the boss fight's first point and the lines: in Options' Tips font while they hold boss tips
 	local tipSized, linesSized
 	frame.Tip, tipSized = text("GameFontBlackMedium", frame.Sketch, 8, titleInk)
 	frame.Lines, linesSized = text("QuestFont", frame.Sketch, 8, ink)
 	tipSized.tipSize, linesSized.tipSize = Panel.FIRST_TIP_SIZE, Panel.TIP_SIZE
-	frame.Lines:SetSpacing(3)
+	frame.Lines:SetSpacing(LINE_SPACING)
+	frame.turnsSized = linesSized -- for the height of a turn line (the gap under the drawing)
 	frame.Note = text("GameFontBlackSmall", frame.Lines, 8, MUTED_INK)
+	-- before Brann's note, the same divider as under the stop, shorter and in the middle, sets it
+	-- apart from the turns (in a row as wide as the texts; Refresh puts it under the last of them)
+	frame.NoteDivider = CreateFrame("Frame", nil, frame.Page)
+	frame.NoteDivider:SetSize(WIDTH - 2 * PADDING, frame.Divider:GetHeight())
+	local noteDivider = frame.NoteDivider:CreateTexture(nil, "ARTWORK")
+	noteDivider:SetAtlas("Options_HorizontalDivider", true)
+	noteDivider:SetVertexColor(titleInk[1], titleInk[2], titleInk[3])
+	noteDivider:SetWidth((WIDTH - 2 * PADDING) * NOTE_DIVIDER_SHARE)
+	noteDivider:SetPoint("CENTER")
 	-- Brann's note under the turns and his signature, both at the right, in the game's letter font
 	-- (Morpheus; that font file itself when the client has no letter font)
 	local letterFont = MailTextFontNormal and "MailTextFontNormal" or "QuestFont"
@@ -537,8 +544,7 @@ function Panel.Refresh()
 		addon.Sketch.Draw(frame.Sketch, step.shape, step.kind, estimate)
 		addon.Sketch.Mark(frame.Sketch, step.shape, estimate)
 	end
-	frame.DrawingDivider:SetShown(step.shape ~= nil)
-	local above = step.shape and frame.DrawingDivider or frame.Room
+	local above = step.shape and frame.Sketch or frame.Room
 	-- at the boss: what to do in the fight in place of the turns, its first point larger
 	local tips = addon.BossTips.For(step, estimate)
 	if tips then tips = addon.BossTips.Bulleted(tips) end
@@ -556,9 +562,12 @@ function Panel.Refresh()
 	end
 	sizeTexts(tips ~= nil)
 	frame.Tip:SetShown(tips ~= nil)
-	frame.Tip:SetPoint("TOPLEFT", above, "BOTTOMLEFT", 0, -8)
+	-- under the drawing, the room of two turn lines more than between two texts
+	local turnLineHeight = frame.turnsSized.size * Panel.TextScale() + LINE_SPACING
+	local gapAbove = step.shape and Panel.DrawingGap(turnLineHeight) or TEXT_GAP
+	frame.Tip:SetPoint("TOPLEFT", above, "BOTTOMLEFT", 0, -gapAbove)
 	frame.Tip:SetText(tips and tips[1] or "")
-	frame.Lines:SetPoint("TOPLEFT", tips and frame.Tip or above, "BOTTOMLEFT", 0, -8)
+	frame.Lines:SetPoint("TOPLEFT", tips and frame.Tip or above, "BOTTOMLEFT", 0, tips and -TEXT_GAP or -gapAbove)
 	local current, yardsLeft
 	if estimate then current, yardsLeft = currentLine(step, estimate) end
 	-- the lines walked for sure (they end before the guess's low end) are faded, as on the drawing
@@ -595,10 +604,13 @@ function Panel.Refresh()
 	local lastText = (note and frame.Note) or (linesShown and frame.Lines) or frame.Tip
 	frame.FieldNote:SetShown(fieldNote ~= nil)
 	frame.FieldNote:SetText(fieldNote or "")
-	frame.FieldNote:SetPoint("TOPLEFT", lastText, "BOTTOMLEFT", 0, -NOTE_GAP)
+	-- the divider between the turns and the note; none with the note off
+	frame.NoteDivider:SetShown(signed)
+	frame.NoteDivider:SetPoint("TOPLEFT", lastText, "BOTTOMLEFT", 0, -TEXT_GAP)
+	frame.FieldNote:SetPoint("TOPLEFT", frame.NoteDivider, "BOTTOMLEFT", 0, -TEXT_GAP)
 	frame.Signature:SetShown(signed)
-	frame.Signature:SetPoint("TOPLEFT", fieldNote and frame.FieldNote or lastText, "BOTTOMLEFT", 0,
-		-(fieldNote and SIGNATURE_GAP or NOTE_GAP))
+	frame.Signature:SetPoint("TOPLEFT", fieldNote and frame.FieldNote or frame.NoteDivider, "BOTTOMLEFT", 0,
+		-(fieldNote and SIGNATURE_GAP or TEXT_GAP))
 	-- the preview shows the buttons, but they don't act on its sample step
 	local acting = not step.preview
 	frame.Previous:SetEnabled(acting and step.step > 1)
@@ -621,12 +633,13 @@ function Panel.Refresh()
 	-- the page as tall as what it holds, the window as tall as its page takes
 	local pageHeight = PADDING + frame.Stop:GetStringHeight()
 		+ 3 + frame.Divider:GetHeight() + 4 + frame.Room:GetStringHeight()
-		+ (step.shape and (8 + frame.Sketch:GetHeight() + 8 + frame.DrawingDivider:GetHeight()) or 0)
+		+ (step.shape and (8 + frame.Sketch:GetHeight() + gapAbove - TEXT_GAP) or 0)
 		+ (tips and (8 + frame.Tip:GetStringHeight()) or 0)
 		+ (linesShown and (8 + frame.Lines:GetStringHeight()) or 0)
 		+ (note and (8 + frame.Note:GetStringHeight()) or 0)
-		+ (fieldNote and (NOTE_GAP + frame.FieldNote:GetStringHeight()) or 0)
-		+ (signed and ((fieldNote and SIGNATURE_GAP or NOTE_GAP) + frame.Signature:GetStringHeight() + NOTE_GAP) or 0)
+		+ (signed and (TEXT_GAP + frame.NoteDivider:GetHeight()) or 0)
+		+ (fieldNote and (TEXT_GAP + frame.FieldNote:GetStringHeight()) or 0)
+		+ (signed and ((fieldNote and SIGNATURE_GAP or TEXT_GAP) + frame.Signature:GetStringHeight() + NOTE_GAP) or 0)
 		+ PADDING
 	sizeShell(frame, frame.Page, pageHeight)
 end

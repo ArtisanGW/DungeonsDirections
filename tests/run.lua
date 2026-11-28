@@ -1098,6 +1098,8 @@ do
 	check(Panel.TextScale() == 1, "text size: nothing changes until the slider is moved")
 	check(Panel.TIP_SIZE == 18 and Panel.FIRST_TIP_SIZE > Panel.TIP_SIZE, "boss tips: 18 px by default, the first one larger")
 	check(Panel.TipsFont().name == "Morpheus", "boss tips: in Morpheus by default")
+	check(Panel.DrawingGap(16) == 8 + 2 * 16 and Panel.DrawingGap(24) - Panel.DrawingGap(16) == 16,
+		"drawing: two turn lines of room more before the turns, following the text size")
 	check(Panel.ShowsFieldNote(false, false) and not Panel.ShowsFieldNote(true, false) and Panel.ShowsFieldNote(true, true),
 		"note: on the turns, not on boss tips, but always in the options preview")
 	local previewStep = { step = addon.Guide.PREVIEW_STEP, lines = {} }
