@@ -15,6 +15,7 @@ local Panel = {}
 addon.Panel = Panel
 
 local WIDTH, PADDING, BUTTON_HEIGHT, BUTTON_GAP, ARROW_SIZE, OPTIONS_SIZE = 300, 14, 20, 4, 28, 18
+local COUNT_GAP = 6 -- between the dungeon name and the step count
 local PREVIEW_GAP = 8 -- between the preview and the options window
 local PREVIEW_GUESS_YARDS = 6 -- the preview's guess: this far before the boss, with a tight span
 local CLICK_MOVE_PIXELS = 4 -- a press that moves farther is a drag of the window, not a click
@@ -128,13 +129,14 @@ local function build()
 	frame.Title = text("GameFontBlack", frame, 0, titleInk)
 	frame.Title:ClearAllPoints()
 	frame.Title:SetPoint("TOPLEFT", PADDING, -PADDING)
-	frame.Title:SetPoint("RIGHT", frame.Options, "LEFT", -48, 0)
 	frame.Title:SetJustifyH("LEFT")
 	frame.Title:SetWordWrap(false)
-	frame.Count = text("GameFontBlackSmall", frame, 0, MUTED_INK)
+	-- The step count, right after the dungeon name, as large and dark as it.
+	frame.Count = text("GameFontBlack", frame, 0, titleInk)
 	frame.Count:ClearAllPoints()
-	frame.Count:SetPoint("RIGHT", frame.Options, "LEFT", -2, 0)
-	frame.Count:SetPoint("TOP", frame.Title, "TOP", 0, 0)
+	frame.Count:SetPoint("LEFT", frame.Title, "RIGHT", COUNT_GAP, 0)
+	-- The room for the name and the count, left of the gear.
+	frame.titleRoom = WIDTH - PADDING - (close:GetWidth() - 2) - 4 - OPTIONS_SIZE - COUNT_GAP
 
 	frame.Stop = text("QuestTitleFont", frame.Title, 8, titleInk) -- coloured by the stop's kind
 	frame.Divider = frame:CreateTexture(nil, "ARTWORK")
@@ -213,6 +215,10 @@ function Panel.Refresh()
 	end
 	frame.Title:SetText(step.dungeon)
 	frame.Count:SetText(step.preview and "Preview" or (step.step .. "/" .. step.steps))
+	-- The name keeps its own width, so the count follows it; a long name is cut to leave the count room.
+	frame.Title:SetWidth(0)
+	local nameRoom = frame.titleRoom - frame.Count:GetStringWidth() - COUNT_GAP
+	frame.Title:SetWidth(math.min(frame.Title:GetStringWidth(), nameRoom))
 	local stopText = step.stop
 	if KIND_LABELS[step.kind] then stopText = stopText .. " (" .. KIND_LABELS[step.kind] .. ")" end
 	if step.done then stopText = stopText .. " - done" end
