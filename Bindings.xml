@@ -1,0 +1,11 @@
+<Bindings>
+	<Binding name="ROUTEDIRECTIONS_TOGGLE" header="ROUTEDIRECTIONS" category="ADDONS">
+		RouteDirections_Toggle()
+	</Binding>
+	<Binding name="ROUTEDIRECTIONS_NEXT" category="ADDONS">
+		RouteDirections_Next()
+	</Binding>
+	<Binding name="ROUTEDIRECTIONS_PREVIOUS" category="ADDONS">
+		RouteDirections_Previous()
+	</Binding>
+</Bindings>

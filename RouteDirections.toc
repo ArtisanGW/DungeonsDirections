@@ -1,0 +1,13 @@
+## Interface: 16001
+## Title: Route Directions
+## Notes: Left or right, step by step, through a dungeon: at the start and after each boss, the turns to the next stop with yards and rooms, from the routes of Forever Dungeon Routes. /rdir or a key binding.
+## Author: Artisan
+## Version: @project-version@
+## SavedVariables: RouteDirectionsDB
+## Category: Map
+## IconTexture: Interface\Icons\INV_Misc_Map_01
+
+Directions.lua
+Guide.lua
+Panel.lua
+RouteDirections.lua

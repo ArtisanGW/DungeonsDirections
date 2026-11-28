@@ -1,0 +1,174 @@
+-- Route Directions outside the game. From the repo root: tests/run_both.sh (or luajit tests/run.lua)
+-- FDR_FOLDER points to an installed Forever Dungeon Routes for the run over all its routes.
+local failures, passes = 0, 0
+local function check(condition, message)
+	if condition then
+		passes = passes + 1
+		print("ok   " .. message)
+	else
+		failures = failures + 1
+		print("FAIL " .. message)
+	end
+end
+
+local addon = {}
+assert(loadfile("Directions.lua"))("RouteDirections", addon)
+local Directions = addon.Directions
+
+-- A floor 100 x 100 yards: u runs east, v runs south.
+local FLOOR = 1
+local floors = { [FLOOR] = { world = { 0, -100, 100, 0 } }, [2] = { world = { 0, -100, 100, 0 } } }
+local function context(extra)
+	local made = { links = {}, floorName = function(floor) return "Floor " .. floor end }
+	for name, value in pairs(extra or {}) do made[name] = value end
+	return made
+end
+local function route(paths, stops, links)
+	return { paths = paths, stops = stops or {}, links = links or {} }
+end
+local function legFor(testRoute, fromStop, toStop, extra)
+	local trail = Directions.BuildTrail(testRoute, floors, 1002, 668)
+	local matches = Directions.MatchStops(trail, testRoute, floors, 1002, 668)
+	local fromMatch = fromStop and matches[fromStop]
+	local options = context(extra)
+	options.links = testRoute.links
+	return Directions.Leg(trail, fromMatch, matches[toStop], options), matches
+end
+
+do
+	local east, north, inYards = Directions.ToGround(floors[FLOOR], 1, 0, 1002, 668)
+	check(math.abs(east - 100) < 1e-9 and math.abs(north - 100) < 1e-9 and inYards, "world floor: top right is north-east")
+	-- a map turned a quarter: u = north / 100, v = west / 100
+	local turned = { frame = { 0.01, 0, 0, 0, 0.01, 0 } }
+	east, north = Directions.ToGround(turned, 0.5, 0.25, 1002, 668)
+	check(math.abs(north - 50) < 1e-9 and math.abs(east + 25) < 1e-9, "turned floor: solved back to north and west")
+	local _, _, real = Directions.ToGround(nil, 0.5, 0.5, 1002, 668)
+	check(real == false, "floor with no world position: no yards")
+end
+
+do
+	-- start in the south, walk north 40 yards, then east 30
+	local testRoute = route({ { kind = "main", floor = FLOOR, t0 = 0, pts = { 0.1, 0.9, 0.1, 0.5, 0.4, 0.5 } } },
+		{ { kind = "boss", floor = FLOOR, x = 0.4, y = 0.5, name = "Boss" } })
+	local lines = legFor(testRoute, nil, 1)
+	check(lines[1] == "Ahead, 40 yd", "start: ahead first (" .. tostring(lines[1]) .. ")")
+	check(lines[2] == "Right, 30 yd", "then right (" .. tostring(lines[2]) .. ")")
+	check(#lines == 2, "two lines")
+end
+
+do
+	-- north, a boss at the end of a dead end, back south and west
+	local testRoute = route({ { kind = "main", floor = FLOOR, t0 = 0,
+		pts = { 0.5, 0.9, 0.5, 0.5, 0.5, 0.7, 0.2, 0.7 } } },
+		{ { kind = "boss", floor = FLOOR, x = 0.5, y = 0.5, name = "First" },
+		  { kind = "boss", floor = FLOOR, x = 0.2, y = 0.7, name = "Second" } })
+	local lines = legFor(testRoute, 1, 2)
+	check(lines[1] == "Turn back (south), 20 yd", "after a boss in a dead end: turn back (" .. tostring(lines[1]) .. ")")
+	check(lines[2] == "Right, 30 yd", "then right: west, as seen walking south (" .. tostring(lines[2]) .. ")")
+end
+
+do
+	-- small wiggles are no turn
+	local testRoute = route({ { kind = "main", floor = FLOOR, t0 = 0,
+		pts = { 0.5, 0.9, 0.51, 0.8, 0.49, 0.7, 0.51, 0.6, 0.5, 0.5 } } },
+		{ { kind = "boss", floor = FLOOR, x = 0.5, y = 0.5 } })
+	local lines = legFor(testRoute, nil, 1)
+	check(#lines == 1 and lines[1] == "Ahead, 40 yd", "wiggles join one line (" .. table.concat(lines, " / ") .. ")")
+end
+
+do
+	-- stairs down to another floor, then east there
+	local testRoute = route({
+		{ kind = "main", floor = FLOOR, t0 = 0, pts = { 0.5, 0.9, 0.5, 0.5 } },
+		{ kind = "main", floor = 2, t0 = 0.5, pts = { 0.5, 0.5, 0.8, 0.5 } } },
+		{ { kind = "boss", floor = 2, x = 0.8, y = 0.5 } },
+		{ { floor = FLOOR, x = 0.5, y = 0.5, to = 2, label = "v" } })
+	local lines = legFor(testRoute, nil, 1)
+	check(lines[2] == "Down to Floor 2", "stairs down named (" .. tostring(lines[2]) .. ")")
+	check(lines[3] == "Head east, 30 yd", "new floor: compass way (" .. tostring(lines[3]) .. ")")
+end
+
+do
+	-- a stop off the main line: a side way at the end
+	local testRoute = route({ { kind = "main", floor = FLOOR, t0 = 0, pts = { 0.5, 0.9, 0.5, 0.5 } } },
+		{ { kind = "optional", floor = FLOOR, x = 0.8, y = 0.5 } })
+	local lines = legFor(testRoute, nil, 1)
+	check(lines[#lines] == "Off the route east, 30 yd", "side way last (" .. tostring(lines[#lines]) .. ")")
+end
+
+do
+	-- a route that passes the same room twice keeps the stops in order
+	local testRoute = route({ { kind = "main", floor = FLOOR, t0 = 0,
+		pts = { 0.5, 0.9, 0.5, 0.5, 0.8, 0.5, 0.8, 0.9, 0.52, 0.9, 0.52, 0.6 } } },
+		{ { kind = "boss", floor = FLOOR, x = 0.8, y = 0.9 }, { kind = "boss", floor = FLOOR, x = 0.52, y = 0.6 } })
+	local _, matches = legFor(testRoute, 1, 2)
+	check(matches[2].index == 6, "second stop matched after the first, not on the way out")
+end
+
+do
+	-- room names on entering
+	local function roomAt(_, u) return u > 0.3 and "Great Hall" or nil end
+	local testRoute = route({ { kind = "main", floor = FLOOR, t0 = 0, pts = { 0.1, 0.9, 0.1, 0.5, 0.4, 0.5 } } },
+		{ { kind = "boss", floor = FLOOR, x = 0.4, y = 0.5 } })
+	local lines = legFor(testRoute, nil, 1, { roomAt = roomAt })
+	check(lines[2] == "Right, 30 yd, into Great Hall", "room named on entering (" .. tostring(lines[2]) .. ")")
+end
+
+do
+	-- a rare at the end of a side way, then on along the main line
+	local testRoute = route({
+		{ kind = "main", floor = FLOOR, t0 = 0, pts = { 0.5, 0.9, 0.5, 0.5, 0.5, 0.1 } },
+		{ kind = "side", floor = FLOOR, title = "Rare", pts = { 0.5, 0.5, 0.8, 0.5 } } },
+		{ { kind = "rare", floor = FLOOR, x = 0.8, y = 0.5, name = "Rare" },
+		  { kind = "boss", floor = FLOOR, x = 0.5, y = 0.1, name = "Boss" } })
+	local lines, matches = legFor(testRoute, nil, 1)
+	check(matches[1].index == 2, "side way stop lies where the side way leaves the route")
+	check(lines[2] == "Right, 30 yd", "side way followed with the heading kept (" .. tostring(lines[2]) .. ")")
+	lines = legFor(testRoute, 1, 2)
+	check(lines[1] == "Back to the route, 30 yd", "after a side way: back to the route (" .. tostring(lines[1]) .. ")")
+	check(lines[2] == "Head north, 40 yd", "then the compass way (" .. tostring(lines[2]) .. ")")
+end
+
+-- Every route of an installed Forever Dungeon Routes: directions for each step without an error.
+local folder = os.getenv("FDR_FOLDER")
+	or "/var/mnt/data/Jeux - Installations/World of Warcraft/_forever_/Interface/AddOns/ForeverDungeonRoutes"
+local floorsChunk = loadfile(folder .. "/Data/Floors.lua")
+if floorsChunk then
+	local data = { DefaultRoutes = {} }
+	for _, file in ipairs({ "Floors", "DefaultRoutes", "Rooms", "Pictures" }) do
+		assert(loadfile(folder .. "/Data/" .. file .. ".lua"))("ForeverDungeonRoutes", data)
+	end
+	local routes, legs, unmatched, errors = 0, 0, 0, 0
+	for key, entry in pairs(data.DefaultRoutes) do
+		local list = entry.paths and { entry } or entry
+		for _, testRoute in ipairs(list) do
+			routes = routes + 1
+			local ok, problem = pcall(function()
+				local trail = Directions.BuildTrail(testRoute, data.Floors, 1002, 668)
+				if #trail == 0 then return end
+				local matches = Directions.MatchStops(trail, testRoute, data.Floors, 1002, 668)
+				for stopIndex = 1, #testRoute.stops do
+					if matches[stopIndex] then
+						local previous = matches[stopIndex - 1]
+						Directions.Leg(trail, previous, matches[stopIndex],
+							{ links = testRoute.links, floorName = tostring })
+						legs = legs + 1
+					elseif testRoute.stops[stopIndex].kind == "boss" then
+						unmatched = unmatched + 1
+					end
+				end
+			end)
+			if not ok then
+				errors = errors + 1
+				print("     " .. key .. ": " .. tostring(problem))
+			end
+		end
+	end
+	check(errors == 0, ("all %d installed routes, %d legs: no error"):format(routes, legs))
+	check(unmatched == 0, ("every boss found on a route line (%d not)"):format(unmatched))
+else
+	print("skip installed routes: none at " .. folder)
+end
+
+print(("%d passed, %d failed"):format(passes, failures))
+if failures > 0 then os.exit(1) end
