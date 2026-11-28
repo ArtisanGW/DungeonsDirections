@@ -28,4 +28,5 @@
 - Options, Jiberish class icons (off by default): with the JiberishUI Icons addon, the Delver can be your class icon in six of its Fabled styles.
 - Options, Preview: the window beside the options while they are open, at a boss with its fight tips, drawn as the options say; each change shows there at once.
 - Options: a Get the addon button for Forever Dungeon Routes and for JiberishUI Icons while they aren't installed, with the link to copy.
+- Compact (Options, off by default): the page alone on its parchment, with the stop, the clock and the gear on one line over the drawing and the turns; the window fits just that. Turns, under it, leaves only the drawing. The bottom buttons hide, their key bindings still work.
 - Inside dungeons the game hides where you stand, so the drawing doesn't move with you and no line can be drawn on the floor.

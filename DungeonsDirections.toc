@@ -1,6 +1,6 @@
 ## Interface: 16001
 ## Title: Dungeons Directions
-## Notes: Left or right, step by step, through a dungeon: at the start and after each boss, the turns to the next stop with yards and rooms and a drawing of the way, from the routes of Forever Dungeon Routes (built in; its own when installed). Opens on entering a dungeon, with the route map, from its map icon, /ddir or a key binding; /ddir reset goes back to the step after the last boss down.
+## Notes: Left or right, step by step, through a dungeon: the turns to the next stop with yards and rooms, a drawing of the way and the boss tips. Times each run and keeps your best. Compact mode in Options. Opens on entering a dungeon, with /ddir or a key binding.
 ## Author: Artisan
 ## Version: @project-version@
 ## SavedVariables: DungeonsDirectionsDB

@@ -1,6 +1,6 @@
 # Summary
 
-Every dungeon in Azeroth is a maze built to swallow adventurers. Never take the wrong turn again: left or right, yards and rooms, step by step to the next boss, every route built in, and a pixel hero who runs the way with you.
+Brann Bronzebeard mapped every dungeon so you never take a wrong turn again. Follow the way step by step, read each boss fight before you pull, and race the clock: every finished run is timed and your best one is kept.
 
 # Categories
 
@@ -28,6 +28,15 @@ It works on its own: a route for every dungeon comes built in, with its rooms an
 
 **None of this would exist without [Forever Dungeon Routes](https://www.curseforge.com/wow/addons/forever-dungeon-routes) by Checkov23.** Its hand-made routes, rooms and boss notes for every dungeon are the ones built into Dungeons Directions (MIT licence). Go install it too: its full dungeon maps, routes you can edit and share, and bosses that tick themselves off are amazing. With it installed, you are guided along the route you picked there, built-in or your own, and the Map button opens its map.
 
+## Made for speedruns
+
+- A run clock in the round portrait: from entering the dungeon to the last boss, still counting while you run back after a death. Right-click it, or press Y on it with a controller
+- Every finished run saved with each boss kill, timed by the realm clock, not the clock of your computer
+- Sealed: a time edited by hand no longer counts
+- Your best time for each dungeon in the clock tooltip
+- Kept on your computer, ready for what comes next
+- Boss tips to read ahead, so nobody stops to ask what the next boss does
+
 Turns closer together than 50 yards read as one general way, so the window stays short. A turn back, and a jump, stairs or a drop named in the route notes, are always read where they are.
 
 The window shows:
@@ -36,15 +45,16 @@ The window shows:
 - A drawing of the way in pencil, seen from above: up is the way you face at the start of the step
 - A pixel-art hero, or a stick figure, running along the drawn way as you walk: it swings a sword while you fight and drinks while you drink or eat
 - A dungeon list on its side: every dungeon by level, or only those of your level, to read any route ahead
-- A clock: the time of day, or with a right click the time in this run, which stops when the last boss dies
-- Your finished runs saved on the realm clock, with your best time for each dungeon
+- A clock: the time of day, or the time in this run
 - The turns, with yards and the rooms you enter
-- A note from Brann Bronzebeard under them, with a line of lore about the dungeon, signed With love, Brann
+- A note from Brann Bronzebeard at the bottom of the page, with a line of lore about the dungeon, signed With love, Brann
+- One page size for the whole dungeon, so the window doesn't jump from step to step
 - The stop note from the route
 - Prev. boss and Next boss: what to do in each boss fight of the route, to read before you get there
 - Here: you are at the start of the step shown, or walking to the boss read
 - After a death: the way back from the entrance to the next boss
-- Previous, Next and Map buttons, and a gear for Options; a controller moves between them with the D-pad
+- Prev. boss, Here, Map and Next boss at the bottom, and a gear for Options; a controller moves between them with the D-pad
+- Compact: just the stop, the clock and the gear on one line, the drawing and the turns, on parchment
 
 At a boss, the window shows what to do in its fight in place of the turns: the boss note from the route, its first point larger. It shows when the fight starts, or with Guess where you are on once you may be within 35 yards, and stays until the boss dies. Caveman boss tips (Options, off by default) cut it to a few short words, in English: "Tank away from lava / Uppercut knocks back".
 
@@ -55,8 +65,9 @@ Yours to pick in Options, with a preview beside them:
 - The boss icon (boss, dungeon, skull or cross) and its size
 - The Delver, the mark where you are on the drawing, and its size: a dot, a dot in your class color, a stick figure in your class color, a running stick figure, or Hero, an animated pixel-art hero. The running ones run along the drawn way as you walk, swing a sword while you fight, and drink while you drink or eat
 - With the [JiberishUI Icons](https://www.curseforge.com/wow/addons/jiberish-fabled-icons) addon: your class icon in six of its Fabled styles
-- The text size, and the font of the boss tips
-- The note of Brann under the turns: on or off, dungeon lore, one of his lines, or a line of your own
+- The text size, and the font of the boss tips and of the note from Brann: Friz Quadrata, Morpheus, Arial Narrow or Skurri
+- The note from Brann: on or off, dungeon lore, one of his lines, or a line of your own
+- Compact, with or without the turns
 
 The hero is from [Animated Pixel Adventurer](https://rvros.itch.io/animated-pixel-hero) by rvros.
 
