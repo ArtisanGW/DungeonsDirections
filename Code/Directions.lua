@@ -430,7 +430,7 @@ end
 -- start: after a stop the way you came in, at the route start (or when that is unknown) the way the
 -- route goes. Inside dungeons the game gives no position, so the drawing doesn't follow you: it is
 -- the shape of the way, from the start of the step. Returns nil when there is no line, else
--- { runs = { { { x = right, y = ahead }, ... }, ... }, stop = { x, y }, inYards, path, length }: one
+-- { runs = { { { x = right, y = ahead, yards }, ... }, ... }, stop = { x, y }, inYards, path, length }: one
 -- run per piece of the route (a floor, stairs), in yards (map pixels where the floor has no world
 -- position) from the start. path is every route point in walking order with the yards walked to it
 -- ({ x, y, yards, room }; going to another floor counts no yards); length is the yards of the step;
@@ -484,10 +484,8 @@ function Directions.LegShape(trail, fromMatch, toMatch, roomAt)
 		return { x = east * headingNorth - north * headingEast, y = east * headingEast + north * headingNorth }
 	end
 	local runs, path, walked = {}, {}, 0
+	local yardsAt = {} -- route point -> yards walked to it
 	for _, each in ipairs(pieces) do
-		local run = {}
-		for _, corner in ipairs(simplify(each.points, SIMPLIFY_YARDS)) do run[#run + 1] = turned(corner) end
-		runs[#runs + 1] = run
 		for i, point in ipairs(each.points) do
 			local before = each.points[i - 1]
 			local gap = before and distance(before, point) or 0
@@ -505,11 +503,19 @@ function Directions.LegShape(trail, fromMatch, toMatch, roomAt)
 				end
 			end
 			walked = walked + gap
+			yardsAt[point] = walked
 			local spot = turned(point)
 			spot.yards = walked
 			spot.room = roomAt and point.u and roomAt(point.floor, point.u, point.v) or nil
 			path[#path + 1] = spot
 		end
+		local run = {}
+		for _, corner in ipairs(simplify(each.points, SIMPLIFY_YARDS)) do
+			local spot = turned(corner)
+			spot.yards = yardsAt[corner]
+			run[#run + 1] = spot
+		end
+		runs[#runs + 1] = run
 	end
 	return { runs = runs, stop = turned({ east = toMatch.east, north = toMatch.north }), inYards = start.inYards,
 		path = path, length = walked,

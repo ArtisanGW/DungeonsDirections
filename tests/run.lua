@@ -258,6 +258,16 @@ do
 	check(#spans == 2 and spans[1].name == "Hall" and math.abs(spans[1].enter - 200) <= 2
 		and spans[2].name == "Cave" and math.abs(spans[2].enter - 450) <= 2 and spans[2].leave == shape.length,
 		"rooms on the way: the hall from 200 yd, the cave from 450 yd")
+	-- the drawing: the whole step, or zoomed in on the rest of the way, 40 yd behind the guess kept
+	assert(loadfile("Code/Sketch.lua"))("ForeverDungeonRoutesCompanion", addon)
+	local minX, maxX, minY, maxY, from = addon.Sketch.Fit(shape)
+	check(from == 0 and math.abs(minX) < 1 and math.abs(minY) < 1 and math.abs(maxX - 300) < 1
+		and math.abs(maxY - 400) < 1, "no guess: the whole step")
+	minX, maxX, minY, maxY, from = addon.Sketch.Fit(shape, { low = 500, yards = 520, high = 540 })
+	check(from == 460 and math.abs(minX - 60) < 1 and math.abs(maxX - 300) < 1 and math.abs(minY - 400) < 1,
+		"500 yd on: from 40 yd before the guess to the stop, the start out of sight")
+	minX, _, minY, _, from = addon.Sketch.Fit(shape, { low = 20, yards = 25, high = 30 })
+	check(from == 0 and math.abs(minY) < 1 and math.abs(minX) < 1, "close to the start: the start stays in sight")
 	local _, lineYards = Directions.Leg(trail, nil, matches[1], context())
 	check(lineYards[1] == 400 and lineYards[2] == 300, "each line's yards")
 

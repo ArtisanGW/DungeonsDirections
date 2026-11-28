@@ -133,7 +133,7 @@ function Panel.Refresh()
 	frame.Sketch:SetShown(step.shape ~= nil)
 	local estimate = step.shape and addon.Progress.Estimate()
 	if step.shape then
-		addon.Sketch.Draw(frame.Sketch, step.shape, theme, step.kind)
+		addon.Sketch.Draw(frame.Sketch, step.shape, theme, step.kind, estimate)
 		addon.Sketch.Mark(frame.Sketch, step.shape, estimate)
 	end
 	frame.Lines:SetPoint("TOPLEFT", step.shape and frame.Sketch or frame.Room, "BOTTOMLEFT", 0, -8)

@@ -2,7 +2,9 @@ local _, addon = ...
 
 -- The drawing of the step in the panel: the way to the stop seen from above, up the way you face at
 -- the step's start (Directions.LegShape). It is a map, not a line on the floor: it stays put while you
--- walk. "You" is a teal arrow at the start, the stop a skull (a boss) or a square in its kind's colour.
+-- walk. The start is a yellow ring, the stop a skull (a boss) or a square in its kind's colour. With
+-- "Guess where you are" on (Progress.lua) the walked part fades and the drawing zooms in on the rest
+-- of the way, keeping KEEP_BEHIND_YARDS behind the guess in sight in case the guess is wrong.
 
 local Sketch = {}
 addon.Sketch = Sketch
@@ -10,11 +12,15 @@ addon.Sketch = Sketch
 local HEIGHT = 140
 local MARGIN = 12      -- room for the marks at the edges
 local THICKNESS = 2
-local ARROW = 6        -- half the width of "you"
-local ARROW_THICKNESS = 3
-local TEAL = { 0.36, 0.88, 0.78 } -- the teal of our addon icons
-local PINK = { 0.96, 0.65, 0.73 } -- the pastel pink of our addon icons: the guess
-Sketch.GUESS_COLOR = PINK
+local START_RADIUS = 5
+-- colours of our addon icons
+local TEAL = { 0.36, 0.88, 0.78 }   -- the guess
+local PINK = { 0.96, 0.65, 0.73 }   -- where you probably are
+local YELLOW = { 0.96, 0.85, 0.55 } -- the start
+Sketch.GUESS_COLOR = TEAL
+local WALKED_ALPHA = 0.25    -- the part of the way behind the guess
+local KEEP_BEHIND_YARDS = 40 -- the way behind the guess still in the drawing
+local MIN_FIT_YARDS = 30     -- the drawing never zooms in closer than this many yards across
 local MARK_SIZE = 14
 local SKULL = "Interface\\TargetingFrame\\UI-RaidTargetingIcon_8"
 local SPAN_THICKNESS = 5 -- where you probably are (Progress.lua): the route drawn thicker there
@@ -58,52 +64,90 @@ local function line(canvas, used, color, pool, thickness, layer, alpha)
 	return made
 end
 
--- Draws shape (from Directions.LegShape) to fit the canvas; theme is the route map's window style.
-function Sketch.Draw(canvas, shape, theme, kind)
-	local minX, maxX, minY, maxY = 0, 0, 0, 0
+-- A point "yards" along the segment from-to (both with yards).
+local function along(from, to, yards)
+	if to.yards == from.yards then return { x = to.x, y = to.y } end
+	local share = (yards - from.yards) / (to.yards - from.yards)
+	return { x = from.x + (to.x - from.x) * share, y = from.y + (to.y - from.y) * share }
+end
+
+-- What the drawing shows of shape (from Directions.LegShape): the way from "from" yards on, the stop,
+-- and the start while it is in sight. estimate (Progress.Estimate, or nil: the whole step) moves
+-- "from" to KEEP_BEHIND_YARDS before its low end. Returns minX, maxX, minY, maxY, from.
+function Sketch.Fit(shape, estimate)
+	local from = estimate and math.max(0, estimate.low - KEEP_BEHIND_YARDS) or 0
+	local minX, maxX, minY, maxY = shape.stop.x, shape.stop.x, shape.stop.y, shape.stop.y
 	local function widen(point)
 		minX, maxX = math.min(minX, point.x), math.max(maxX, point.x)
 		minY, maxY = math.min(minY, point.y), math.max(maxY, point.y)
 	end
+	if from == 0 then widen({ x = 0, y = 0 }) end
 	for _, run in ipairs(shape.runs) do
-		for _, point in ipairs(run) do widen(point) end
+		for i, point in ipairs(run) do
+			if point.yards >= from then
+				widen(point)
+				local before = run[i - 1]
+				if before and before.yards < from then widen(along(before, point, from)) end
+			end
+		end
 	end
-	widen(shape.stop)
+	return minX, maxX, minY, maxY, from
+end
+
+-- Draws a ring of lines from the pool, from line used + 1 on; returns the last line used.
+local function ring(canvas, pool, used, centerX, centerY, radius, color, thickness)
+	for piece = 1, RING_PIECES do
+		local first, last = (piece - 1) / RING_PIECES * 2 * math.pi, piece / RING_PIECES * 2 * math.pi
+		used = used + 1
+		local drawn = line(canvas, used, color, pool, thickness, "OVERLAY")
+		drawn:SetStartPoint("BOTTOMLEFT", canvas, centerX + radius * math.cos(first), centerY + radius * math.sin(first))
+		drawn:SetEndPoint("BOTTOMLEFT", canvas, centerX + radius * math.cos(last), centerY + radius * math.sin(last))
+	end
+	return used
+end
+
+-- Draws shape (from Directions.LegShape) to fit the canvas; theme is the route map's window style,
+-- estimate the guess (Progress.Estimate, nil: none).
+function Sketch.Draw(canvas, shape, theme, kind, estimate)
+	local minX, maxX, minY, maxY, from = Sketch.Fit(shape, estimate)
 	local width, height = canvas:GetWidth() - 2 * MARGIN, canvas:GetHeight() - 2 * MARGIN
-	local spanX, spanY = math.max(maxX - minX, 1), math.max(maxY - minY, 1)
+	local spanX, spanY = math.max(maxX - minX, MIN_FIT_YARDS), math.max(maxY - minY, MIN_FIT_YARDS)
 	local scale = math.min(width / spanX, height / spanY)
-	-- centred in the canvas
-	local offsetX = MARGIN + (width - spanX * scale) / 2 - minX * scale
-	local offsetY = MARGIN + (height - spanY * scale) / 2 - minY * scale
+	-- the middle of what is shown in the middle of the canvas
+	local offsetX = MARGIN + width / 2 - (minX + maxX) / 2 * scale
+	local offsetY = MARGIN + height / 2 - (minY + maxY) / 2 * scale
 	local function place(point)
 		return offsetX + point.x * scale, offsetY + point.y * scale
 	end
 	canvas.place = place
 
 	local routeColor = theme.accent or { 1, 0.82, 0 }
+	local walkedTo = estimate and estimate.low or 0
 	local used = 0
+	local function draw(first, last, alpha)
+		used = used + 1
+		local drawn = line(canvas, used, routeColor, nil, nil, nil, alpha)
+		local firstX, firstY = place(first)
+		local lastX, lastY = place(last)
+		drawn:SetStartPoint("BOTTOMLEFT", canvas, firstX, firstY)
+		drawn:SetEndPoint("BOTTOMLEFT", canvas, lastX, lastY)
+	end
 	for _, run in ipairs(shape.runs) do
 		for i = 2, #run do
-			used = used + 1
-			local drawn = line(canvas, used, routeColor)
-			local fromX, fromY = place(run[i - 1])
-			local toX, toY = place(run[i])
-			drawn:SetStartPoint("BOTTOMLEFT", canvas, fromX, fromY)
-			drawn:SetEndPoint("BOTTOMLEFT", canvas, toX, toY)
+			local before, point = run[i - 1], run[i]
+			-- the part out of sight is left out, the walked part faded
+			local first = math.max(before.yards, from)
+			if point.yards > first then
+				local fadedTo = math.min(point.yards, walkedTo)
+				if fadedTo > first then draw(along(before, point, first), along(before, point, fadedTo), WALKED_ALPHA) end
+				local fullFrom = math.max(first, walkedTo)
+				if point.yards > fullFrom then draw(along(before, point, fullFrom), point, 1) end
+			end
 		end
 	end
-	-- "you": an arrow pointing up at the start, a shaft under an open head
-	local startX, startY = place({ x = 0, y = 0 })
-	local arrow = {
-		{ 0, -ARROW * 1.5, 0, ARROW },
-		{ -ARROW, 0, 0, ARROW },
-		{ ARROW, 0, 0, ARROW },
-	}
-	for _, piece in ipairs(arrow) do
-		used = used + 1
-		local drawn = line(canvas, used, TEAL, nil, ARROW_THICKNESS, "OVERLAY")
-		drawn:SetStartPoint("BOTTOMLEFT", canvas, startX + piece[1], startY + piece[2])
-		drawn:SetEndPoint("BOTTOMLEFT", canvas, startX + piece[3], startY + piece[4])
+	if from == 0 then
+		local startX, startY = place({ x = 0, y = 0 })
+		used = ring(canvas, canvas.lines, used, startX, startY, START_RADIUS, YELLOW, THICKNESS)
 	end
 	for i = used + 1, #canvas.lines do canvas.lines[i]:Hide() end
 
@@ -121,40 +165,28 @@ function Sketch.Draw(canvas, shape, theme, kind)
 end
 
 -- Where you probably are, on the drawing made last (Progress.Estimate; nil: no guess): the route
--- thicker from low to high yards along the step, a dot in a circle at the best guess.
+-- thicker from low to high yards along the step, a dot in a ring at the best guess.
 function Sketch.Mark(canvas, shape, estimate)
 	local used, ringUsed = 0, 0
 	local shown = estimate ~= nil and canvas.place ~= nil
 	if shown then
 		local path = shape.path
-		-- the part of each piece of the route between low and high
-		local function at(from, to, yards)
-			local share = (yards - from.yards) / (to.yards - from.yards)
-			return canvas.place({ x = from.x + (to.x - from.x) * share, y = from.y + (to.y - from.y) * share })
-		end
 		for i = 2, #path do
-			local from, to = path[i - 1], path[i]
-			local first, last = math.max(from.yards, estimate.low), math.min(to.yards, estimate.high)
-			if to.yards > from.yards and first < last then
+			local before, point = path[i - 1], path[i]
+			local first, last = math.max(before.yards, estimate.low), math.min(point.yards, estimate.high)
+			if point.yards > before.yards and first < last then
 				used = used + 1
 				local drawn = line(canvas, used, PINK, canvas.spanLines, SPAN_THICKNESS, "ARTWORK", SPAN_ALPHA)
-				drawn:SetStartPoint("BOTTOMLEFT", canvas, at(from, to, first))
-				drawn:SetEndPoint("BOTTOMLEFT", canvas, at(from, to, last))
+				drawn:SetStartPoint("BOTTOMLEFT", canvas, canvas.place(along(before, point, first)))
+				drawn:SetEndPoint("BOTTOMLEFT", canvas, canvas.place(along(before, point, last)))
 			end
 		end
-		canvas.guess:SetColorTexture(PINK[1], PINK[2], PINK[3], 1)
+		canvas.guess:SetColorTexture(TEAL[1], TEAL[2], TEAL[3], 1)
 		canvas.guess:ClearAllPoints()
 		local alongX, alongY = addon.Directions.PointAt(shape, estimate.yards)
 		local guessX, guessY = canvas.place({ x = alongX, y = alongY })
 		canvas.guess:SetPoint("CENTER", canvas, "BOTTOMLEFT", guessX, guessY)
-		for piece = 1, RING_PIECES do
-			local from, to = (piece - 1) / RING_PIECES * 2 * math.pi, piece / RING_PIECES * 2 * math.pi
-			ringUsed = ringUsed + 1
-			local drawn = line(canvas, ringUsed, PINK, canvas.ringLines, RING_THICKNESS, "OVERLAY")
-			drawn:SetStartPoint("BOTTOMLEFT", canvas, guessX + RING_RADIUS * math.cos(from),
-				guessY + RING_RADIUS * math.sin(from))
-			drawn:SetEndPoint("BOTTOMLEFT", canvas, guessX + RING_RADIUS * math.cos(to), guessY + RING_RADIUS * math.sin(to))
-		end
+		ringUsed = ring(canvas, canvas.ringLines, 0, guessX, guessY, RING_RADIUS, TEAL, RING_THICKNESS)
 	end
 	canvas.guess:SetShown(shown)
 	for i = used + 1, #canvas.spanLines do canvas.spanLines[i]:Hide() end
