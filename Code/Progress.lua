@@ -16,7 +16,7 @@ addon.Progress = Progress
 local SURE, LIKELY, UNSURE = 0.6, 0.8, 1
 local ROOM_SLACK = 15   -- a room's edge is known to about this many yards (its boxes overlap)
 local TIGHT_YARDS = 30  -- a span this narrow is good enough to count down the yards to the next turn
-local CHECK_SECONDS = 0.25
+local TICK_SECONDS = 0.25
 
 local state -- { stepID, length, spans, yards, low, high, room }
 
@@ -76,7 +76,7 @@ function Progress.Estimate()
 end
 
 -- In the game: counts while in a dungeon with the guess on and the step followed from the kills.
-local sinceCheck, shownYards = 0, nil
+local shownYards
 
 local function wanted()
 	local routeMap = addon.Guide.RouteMap()
@@ -122,27 +122,25 @@ local function checkStep()
 	end
 end
 
-local counter = CreateFrame("Frame")
-counter:RegisterEvent("PLAYER_LOGIN")
-counter:RegisterEvent("UPDATE_BINDINGS")
-counter:SetScript("OnEvent", readBackKeys)
-counter:SetScript("OnUpdate", function(_, elapsed)
-	sinceCheck = sinceCheck + elapsed
-	if sinceCheck >= CHECK_SECONDS then
-		sinceCheck = 0
-		checkStep()
-		-- the window follows the guess, a yard at a time
-		local yards = state and math.floor(state.yards)
-		if yards ~= shownYards then
-			shownYards = yards
-			addon.Panel.Refresh()
+local bindings = CreateFrame("Frame")
+bindings:RegisterEvent("PLAYER_LOGIN")
+bindings:RegisterEvent("UPDATE_BINDINGS")
+bindings:SetScript("OnEvent", readBackKeys)
+
+-- 4 times a second, not every frame: the speed then holds for the whole tick
+C_Timer.NewTicker(TICK_SECONDS, function()
+	checkStep()
+	if state then
+		local speed = GetUnitSpeed("player")
+		if not (issecretvalue and issecretvalue(speed)) and type(speed) == "number" and speed > 0 then
+			Progress.Advance(movingBack() and -speed * TICK_SECONDS or speed * TICK_SECONDS)
 		end
 	end
-	if not state then return end
-	local speed = GetUnitSpeed("player")
-	if issecretvalue and issecretvalue(speed) then return end
-	if type(speed) == "number" and speed > 0 then
-		Progress.Advance(movingBack() and -speed * elapsed or speed * elapsed)
+	-- the window follows the guess, a yard at a time
+	local yards = state and math.floor(state.yards)
+	if yards ~= shownYards then
+		shownYards = yards
+		addon.Panel.Refresh()
 	end
 end)
 

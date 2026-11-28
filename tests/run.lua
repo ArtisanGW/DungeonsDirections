@@ -263,6 +263,7 @@ do
 
 	-- the guess: a span that grows as you walk, set right by a room
 	_G.CreateFrame = function() return { SetScript = function() end, RegisterEvent = function() end } end
+	_G.C_Timer = _G.C_Timer or { NewTicker = function() end }
 	assert(loadfile("Code/Progress.lua"))("ForeverDungeonRoutesCompanion", addon)
 	local Progress = addon.Progress
 	Progress.Start("test:1", shape)
