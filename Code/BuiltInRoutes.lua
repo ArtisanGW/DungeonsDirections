@@ -14,6 +14,7 @@ local RUN_GAP_SECONDS = 30 * 60 -- out of the dungeon longer than this: the next
 
 BuiltInRoutes.MAP_W, BuiltInRoutes.MAP_H = 1002, 668 -- the floor maps the route data is drawn on
 BuiltInRoutes.Floors = data.Floors
+BuiltInRoutes.Dungeons = data.Dungeons -- for the dungeon list: each with its key and levels
 
 -- name, nameDE, nameFR, ...: the field in the game's language, else in English
 local LANGUAGE_SUFFIXES = { deDE = "DE", frFR = "FR", esES = "ES", esMX = "ES", ptBR = "PT", ruRU = "RU",

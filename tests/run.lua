@@ -195,7 +195,44 @@ do
 	Guide.FollowKills()
 	check(Guide.Step() == 3, "after the last kill: the last stop")
 	_G.ForeverDungeonRoutes.currentKey = nil
-	check(Guide.Describe() == nil, "no dungeon: nothing to show")
+	_G.UnitLevel = function() return 20 end
+	check(Guide.Describe() == nil, "no dungeon and no dungeon list: nothing to show")
+
+	-- the dungeon list: the dungeons with a route by level, a tick for your level; a pick is read
+	-- from its first stop, in a key of our own
+	local routeMap = _G.ForeverDungeonRoutes
+	routeMap.Dungeons = {
+		{ key = "high", levels = { 50, 60 } }, { key = "test", levels = { 18, 25 } },
+		{ key = "low", levels = { 13, 19 } }, { key = "empty", levels = { 1, 5 } }, { key = "raid", levels = { 60, 60 } },
+	}
+	local names = { high = "High Keep", test = "Test Dungeon", low = "Low Cave", raid = "A Raid" }
+	routeMap.GetKeyName = function(_, key) return names[key] end
+	routeMap.GetActiveRoute = function(_, key) return names[key] and testRoute or nil end
+	local dungeons = Guide.Dungeons()
+	local order = {}
+	for index, dungeon in ipairs(dungeons) do order[index] = dungeon.key .. (dungeon.fits and "+" or "") end
+	check(table.concat(order, " ") == "low test+ high raid", "list: by level, those with a route, yours ticked ("
+		.. table.concat(order, " ") .. ")")
+	check(dungeons[1].name == "Low Cave" and dungeons[1].low == 13 and dungeons[1].high == 19, "list: name and levels")
+	addon.settings = {}
+	done = {}
+	check(Guide.CurrentKey() == "test" and Guide.Describe().dungeon == "Test Dungeon",
+		"list: outside a dungeon the window opens on the first dungeon of your level")
+	Guide.Pick("high")
+	check(Guide.CurrentKey() == "high" and Guide.Reading() and addon.settings.lastDungeon == "high"
+		and Guide.Describe().dungeon == "High Keep" and Guide.Step() == 1, "list: a pick, read from its first stop")
+	routeMap.currentKey = "test"
+	done[1], done[2] = true, true
+	check(routeMap.currentKey == "test" and Guide.CurrentKey() == "high" and Guide.Step() == 1
+		and Guide.Describe().room == nil, "list: inside another dungeon the pick stays, and the route map's dungeon too")
+	Guide.Move(1)
+	check(Guide.Step() == 2, "list: Next stop reads ahead in the pick")
+	Guide.Pick("test")
+	check(not Guide.Reading() and Guide.CurrentKey() == "test" and Guide.Step() == 3,
+		"list: the dungeon you are in picked, back to the step after the last boss down")
+	routeMap.currentKey = nil
+	check(Guide.CurrentKey() == "test", "list: outside again, the window opens on the last pick")
+	addon.settings = nil
 	_G.ForeverDungeonRoutes = nil
 end
 

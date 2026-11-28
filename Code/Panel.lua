@@ -11,6 +11,9 @@ local _, addon = ...
 --   4. the buttons: Previous / Next stop, Map, and Next boss (what to do in the next boss fight on the
 --      way, read ahead in place of the turns). With "Guess where you are" on, also Previous turn /
 --      Next turn, and a click on the drawing sets the guess there.
+-- The dungeon list: a panel on the window's right side, hidden until the arrow in the title bar
+-- opens it, with every dungeon that has a route, by level, and a tick by those of your level. A
+-- dungeon picked there is read from its first stop (Guide.Pick), whether you are in a dungeon or not.
 -- Its texts are the game's for a dark window: gold for the title, the stop, a boss fight's first
 -- point and the buttons, white text, grey for what is behind you. Drag to move (on the drawing too); the place is kept.
 -- The gear next to the close button opens the options. On a controller the window has its own focus
@@ -30,6 +33,11 @@ local CASE_GAP, CASE_PADDING, DRAWING_PADDING, TEXT_GAP = 2, 8, 4, 6
 local FIRST_CASE_HEIGHT = 38 -- at least: down to the portrait's lower edge
 local BACKGROUND_TILE = "collections-background-tile" -- the game's collections (SharedCollectionTemplates.xml)
 local PORTRAIT_ICON = "Interface\\Icons\\INV_Misc_Map_01" -- the addon's icon
+-- The dungeon list: its size, its rows, the room for a row's tick and levels, and the game's own
+-- tick and arrows (the dropdown menus').
+local LIST_WIDTH, LIST_HEIGHT, ROW_HEIGHT, TICK_SIZE, LEVELS_WIDTH = 250, 340, 18, 14, 40
+local TICK, LIST_CLOSED, LIST_OPEN = "common-dropdown-icon-checkmark-yellow", "common-dropdown-icon-next",
+	"common-dropdown-icon-back"
 local ON_DARK = 0.5 -- the drawing's colours on the dark cases: this share of the way to white
 local TEXT_SMALLEST, TEXT_LARGEST = 0.7, 1.5 -- Options' Text size, as shares of the game's own size
 local PREVIEW_GAP = 8 -- between the preview and the options window
@@ -168,17 +176,92 @@ local function arrow(page, onClick)
 	return made
 end
 
-local function build()
-	frame = CreateFrame("Frame", "DungeonsDirectionsPanel", UIParent, "PortraitFrameTemplate")
-	frame:SetPortraitToAsset(PORTRAIT_ICON)
-	-- behind the cases: the background of the game's collections, in place of the frame's rock
-	local background = frame:CreateTexture(nil, "BACKGROUND", nil, -6)
+-- The background of the game's collections behind a window's cases, in place of its rock.
+local function collectionsBackground(window)
+	local background = window:CreateTexture(nil, "BACKGROUND", nil, -6)
 	background:SetAtlas(BACKGROUND_TILE)
 	background:SetHorizTile(true)
 	background:SetVertTile(true)
-	background:SetAllPoints(frame.Bg)
-	frame.Bg:Hide()
-	frame.TopTileStreaks:Hide()
+	background:SetAllPoints(window.Bg)
+	window.Bg:Hide()
+	window.TopTileStreaks:Hide()
+end
+
+-- A row of the dungeon list: a tick when the dungeon is of your level, its levels, its name. A
+-- click picks the dungeon.
+local function listRow(rows, index)
+	local row = CreateFrame("Button", nil, rows)
+	row:SetSize(rows:GetWidth(), ROW_HEIGHT)
+	row:SetPoint("TOPLEFT", 0, -(index - 1) * ROW_HEIGHT)
+	row:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight", "ADD")
+	row.Tick = row:CreateTexture(nil, "ARTWORK")
+	row.Tick:SetAtlas(TICK)
+	row.Tick:SetSize(TICK_SIZE, TICK_SIZE)
+	row.Tick:SetPoint("LEFT", 2, 0)
+	row.Levels = row:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
+	row.Levels:SetPoint("LEFT", TICK_SIZE + 6, 0)
+	row.Levels:SetWidth(LEVELS_WIDTH)
+	row.Levels:SetJustifyH("LEFT")
+	row.Name = row:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
+	row.Name:SetPoint("LEFT", row.Levels, "RIGHT", 4, 0)
+	row.Name:SetPoint("RIGHT", -2, 0)
+	row.Name:SetJustifyH("LEFT")
+	row.Name:SetWordWrap(false)
+	row:SetScript("OnClick", function(self) Panel.PickDungeon(self.key) end)
+	return row
+end
+
+-- The dungeon list, on the window's right side: one of the game's plain panels with a case, its
+-- rows in a scroll frame. Hidden until the title bar's arrow opens it.
+local function buildList()
+	local list = CreateFrame("Frame", nil, frame, "DefaultPanelTemplate")
+	list:SetSize(LIST_WIDTH, LIST_HEIGHT)
+	list:SetPoint("TOPLEFT", frame, "TOPRIGHT", -4, 0)
+	list:EnableMouse(true)
+	list.TitleContainer.TitleText:SetText("Dungeons")
+	collectionsBackground(list)
+	local inset = CreateFrame("Frame", nil, list, "InsetFrameTemplate")
+	inset:SetPoint("TOPLEFT", 9, -TITLE_BAR)
+	inset:SetPoint("BOTTOMRIGHT", -CASE_RIGHT + 2, CASE_BOTTOM)
+	local scroll = CreateFrame("ScrollFrame", nil, list, "ScrollFrameTemplate")
+	scroll:SetPoint("TOPLEFT", inset, "TOPLEFT", 5, -5)
+	scroll:SetPoint("BOTTOMRIGHT", inset, "BOTTOMRIGHT", -24, 5)
+	list.Rows = CreateFrame("Frame", nil, scroll)
+	list.Rows:SetSize(LIST_WIDTH - 9 - CASE_RIGHT + 2 - 5 - 24, 1)
+	scroll:SetScrollChild(list.Rows)
+	list.rowButtons = {}
+	list:Hide()
+	return list
+end
+
+-- Fills the dungeon list: the dungeons with a route by level (Guide.Dungeons), the one the window
+-- shows in gold.
+local function fillList(shownKey)
+	local list = frame.List
+	local dungeons = addon.Guide.Dungeons()
+	for index, dungeon in ipairs(dungeons) do
+		local row = list.rowButtons[index]
+		if not row then
+			row = listRow(list.Rows, index)
+			list.rowButtons[index] = row
+		end
+		row.key = dungeon.key
+		row.Tick:SetShown(dungeon.fits)
+		row.Levels:SetText(dungeon.low and (dungeon.low == dungeon.high and tostring(dungeon.low)
+			or (dungeon.low .. "-" .. dungeon.high)) or "")
+		row.Name:SetText(dungeon.name)
+		local nameColor = dungeon.key == shownKey and NORMAL_FONT_COLOR or HIGHLIGHT_FONT_COLOR
+		row.Name:SetTextColor(nameColor.r, nameColor.g, nameColor.b)
+		row:Show()
+	end
+	for index = #dungeons + 1, #list.rowButtons do list.rowButtons[index]:Hide() end
+	list.Rows:SetHeight(math.max(1, #dungeons * ROW_HEIGHT))
+end
+
+local function build()
+	frame = CreateFrame("Frame", "DungeonsDirectionsPanel", UIParent, "PortraitFrameTemplate")
+	frame:SetPortraitToAsset(PORTRAIT_ICON)
+	collectionsBackground(frame)
 	frame:SetWidth(WIDTH)
 	frame.texts = {} -- the texts Options' Text size sizes
 	frame.textScale = 1
@@ -214,7 +297,23 @@ local function build()
 		GameTooltip:Show()
 	end)
 	frame.Options:SetScript("OnLeave", function() GameTooltip:Hide() end)
-	frame:SetTitleOffsets(PORTRAIT_ROOM, -(close:GetWidth() + OPTIONS_SIZE + 4))
+	-- the dungeon list and its arrow, left of the gear
+	frame.List = buildList()
+	frame.ListToggle = CreateFrame("Button", nil, frame)
+	frame.ListToggle:SetSize(OPTIONS_SIZE, OPTIONS_SIZE)
+	frame.ListToggle:SetFrameLevel(close:GetFrameLevel())
+	frame.ListToggle:SetPoint("RIGHT", frame.Options, "LEFT", -2, 0)
+	frame.ListToggle:SetNormalAtlas(LIST_CLOSED)
+	frame.ListToggle:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight", "ADD")
+	frame.ListToggle:SetScript("OnClick", Panel.ToggleList)
+	frame.ListToggle:SetScript("OnEnter", function(self)
+		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+		GameTooltip:SetText("Dungeons")
+		GameTooltip:AddLine("Every dungeon with a route, by level. A tick: one of your level.", nil, nil, nil, true)
+		GameTooltip:Show()
+	end)
+	frame.ListToggle:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	frame:SetTitleOffsets(PORTRAIT_ROOM, -(close:GetWidth() + 2 * OPTIONS_SIZE + 6))
 
 	-- 1. the stop (coloured by its kind) and the room, beside the portrait
 	frame.StopCase = case(PORTRAIT_ROOM)
@@ -331,7 +430,12 @@ function Panel.Refresh()
 	frame.Sketch:SetShown(step.shape ~= nil)
 	frame.DrawingCase:SetShown(step.shape ~= nil)
 	local estimate
-	if step.preview then estimate = previewEstimate(step) else estimate = step.shape and addon.Progress.Estimate() end
+	-- the guess counts only in the dungeon you are in, not in one picked in the list
+	if step.preview then
+		estimate = previewEstimate(step)
+	elseif step.shape and not addon.Guide.Reading() then
+		estimate = addon.Progress.Estimate()
+	end
 	if step.shape then
 		addon.Sketch.Draw(frame.Sketch, step.shape, step.kind, estimate)
 		addon.Sketch.Mark(frame.Sketch, step.shape, estimate)
@@ -381,6 +485,11 @@ function Panel.Refresh()
 	frame.Map:SetShown(addon.Guide.RouteMap().ToggleWindow ~= nil) -- the map is Forever Dungeon Routes'
 	frame.Map:SetEnabled(acting)
 	frame.Options:SetShown(acting)
+	-- the dungeon list: not with the preview
+	frame.ListToggle:SetShown(acting)
+	if not acting then frame.List:Hide() end
+	frame.ListToggle:SetNormalAtlas(frame.List:IsShown() and LIST_OPEN or LIST_CLOSED)
+	if frame.List:IsShown() then fillList(addon.Guide.CurrentKey()) end
 	local guessing = estimate ~= nil
 	frame.PreviousTurn:SetShown(guessing)
 	frame.NextTurn:SetShown(guessing)
@@ -420,6 +529,19 @@ function Panel.ReadNextBoss()
 	local step = addon.Guide.Describe()
 	if not step then return end
 	readingFor = not readingFor and step.dungeon or nil
+	Panel.Refresh()
+end
+
+-- The arrow in the title bar: the dungeon list opens or closes.
+function Panel.ToggleList()
+	frame.List:SetShown(not frame.List:IsShown())
+	Panel.Refresh()
+end
+
+-- A dungeon picked in the list: the window reads its route from its first stop, turns first.
+function Panel.PickDungeon(key)
+	addon.Guide.Pick(key)
+	readingFor = nil
 	Panel.Refresh()
 end
 

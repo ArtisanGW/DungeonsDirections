@@ -152,13 +152,14 @@ function Progress.Restore(saved, runStarted, now)
 	return true
 end
 
--- In the game: counts while in a dungeon with the guess on and the step followed from the kills.
+-- In the game: counts while in a dungeon with the guess on and the step followed from the kills, not
+-- while the window reads another dungeon picked in its list.
 local shownGuess -- the guess the window shows, as text
 
 local function wanted()
 	local routeMap = addon.Guide.RouteMap()
 	return addon.settings and addon.settings.estimate and routeMap and routeMap.currentKey
-		and addon.Guide.FollowingKills()
+		and addon.Guide.FollowingKills() and not addon.Guide.Reading()
 end
 
 -- The keys bound to Move Backward, without modifiers (IsKeyDown takes the key alone).

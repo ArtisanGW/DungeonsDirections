@@ -73,6 +73,8 @@ local function listen(routeMap)
 	local inside = routeMap.currentKey ~= nil
 	if inside then addon.Panel.Show() end
 	routeMap:On("DUNGEON_CHANGED", function()
+		-- entering a dungeon: the window is on that one, whatever was picked in its list
+		if routeMap.currentKey then addon.Guide.Pick(routeMap.currentKey) end
 		followKills()
 		if routeMap.currentKey and not inside then addon.Panel.Show() end
 		inside = routeMap.currentKey ~= nil

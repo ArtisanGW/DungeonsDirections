@@ -5,6 +5,9 @@ local _, addon = ...
 -- ForeverDungeonRoutes), else from the routes built in (BuiltInRoutes.lua); this file only reads them.
 -- The step follows the kills: the first stop after the last one ticked off.
 -- Previous and Next look at other steps until the next kill.
+-- The dungeon list (Panel.lua) picks another dungeon to read ahead (Guide.Pick): its route from the
+-- first stop, in a key of our own. The route map's own dungeon (its currentKey, the one you are in)
+-- is never changed.
 
 local Guide = {}
 addon.Guide = Guide
@@ -12,6 +15,7 @@ addon.Guide = Guide
 local MAP_WIDTH, MAP_HEIGHT = 1002, 668 -- the route map's floor maps, in pixels
 
 local shownStep          -- step picked with Previous/Next, nil: follow the kills
+local pickedKey          -- the dungeon picked in the list to read ahead, nil: the one you are in
 local trails = setmetatable({}, { __mode = "k" }) -- [route] = { trail, matches }
 
 -- Forever Dungeon Routes when installed (the route you picked there, its route map), else the routes
@@ -20,17 +24,68 @@ function Guide.RouteMap()
 	return _G.ForeverDungeonRoutes or addon.BuiltInRoutes
 end
 
--- The dungeon the player is in, else the one the route map shows.
-function Guide.CurrentKey()
-	local routeMap = Guide.RouteMap()
-	if not routeMap then return nil end
-	if routeMap.currentKey then return routeMap.currentKey end
-	return routeMap.Window and routeMap.Window.GetShownKey and routeMap.Window:GetShownKey()
-end
-
 local function routeOf(key)
 	local routeMap = Guide.RouteMap()
 	return key and routeMap and routeMap:GetActiveRoute(key)
+end
+
+-- The dungeons that have a route, by level: { key, name, low, high, fits }, low and high the levels
+-- the dungeon is for (from the route data), fits whether your level is one of them.
+function Guide.Dungeons()
+	local routeMap = Guide.RouteMap()
+	local playerLevel = UnitLevel("player")
+	local dungeons = {}
+	for _, dungeon in ipairs(routeMap and routeMap.Dungeons or {}) do
+		local route = routeOf(dungeon.key)
+		if route and #route.stops > 0 then
+			local low, high = dungeon.levels and dungeon.levels[1], dungeon.levels and dungeon.levels[2]
+			dungeons[#dungeons + 1] = { key = dungeon.key, name = routeMap:GetKeyName(dungeon.key), low = low,
+				high = high or low, fits = low ~= nil and playerLevel >= low and playerLevel <= (high or low) }
+		end
+	end
+	table.sort(dungeons, function(first, second)
+		if first.low ~= second.low then return (first.low or math.huge) < (second.low or math.huge) end
+		if first.high ~= second.high then return (first.high or math.huge) < (second.high or math.huge) end
+		return first.name < second.name
+	end)
+	return dungeons
+end
+
+-- The dungeon the window opens on outside a dungeon: the one picked last, else the first that fits
+-- your level, else the first of the list.
+local function dungeonToOpenOn()
+	local lastPicked = addon.settings and addon.settings.lastDungeon
+	if routeOf(lastPicked) then return lastPicked end
+	local dungeons = Guide.Dungeons()
+	for _, dungeon in ipairs(dungeons) do
+		if dungeon.fits then return dungeon.key end
+	end
+	return dungeons[1] and dungeons[1].key
+end
+
+-- The dungeon the window shows: the one picked in the list, else the one the player is in, else the
+-- one the route map shows, else the one to open on.
+function Guide.CurrentKey()
+	local routeMap = Guide.RouteMap()
+	if not routeMap then return nil end
+	if pickedKey then return pickedKey end
+	if routeMap.currentKey then return routeMap.currentKey end
+	return routeMap.Window and routeMap.Window.GetShownKey and routeMap.Window:GetShownKey() or dungeonToOpenOn()
+end
+
+-- Picks a dungeon in the list: its route is read from its first stop. Picking the dungeon you are in
+-- goes back to it, at the step after the last boss down.
+function Guide.Pick(key)
+	local routeMap = Guide.RouteMap()
+	pickedKey = key ~= (routeMap and routeMap.currentKey) and key or nil
+	shownStep = nil
+	if addon.settings then addon.settings.lastDungeon = key end
+end
+
+-- Whether the window reads a dungeon picked in the list, not the one you are in: nothing of where
+-- you are (the room, the guess) counts for it.
+function Guide.Reading()
+	return pickedKey ~= nil
 end
 
 local function trailOf(route)
@@ -46,8 +101,10 @@ local function trailOf(route)
 	return cached
 end
 
--- The first stop after the last one done; the first stop before any kill, the last after all.
+-- The first stop after the last one done; the first stop before any kill, the last after all. A
+-- dungeon picked to read ahead starts at its first stop.
 local function stepFromKills(key, route)
+	if pickedKey then return 1 end
 	local routeMap = Guide.RouteMap()
 	local lastDone = 0
 	for index = 1, #route.stops do
@@ -147,7 +204,7 @@ local function describe(key, step)
 		lineYards = leg.lineYards,
 		shape = leg.shape,
 		note = routeMap.LocText(stop, "note"),
-		room = Guide.RoomName(),
+		room = not pickedKey and Guide.RoomName() or nil,
 	}
 end
 
