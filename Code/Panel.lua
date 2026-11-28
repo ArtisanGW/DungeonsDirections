@@ -565,17 +565,21 @@ local function fillPage(step, tips, estimate)
 	local fieldNote = addon.FieldNotes.For(step, step.key, addon.settings)
 	local signed = addon.settings.fieldNote ~= false and (fieldNote ~= nil or tips ~= nil)
 	local linesShown = not tips or #tips > 1
-	local lastText = (note and frame.Note) or (linesShown and frame.Lines) or (hasTips and frame.Tip) or above
 	frame.FieldNote:SetShown(fieldNote ~= nil)
 	frame.FieldNote:SetText(fieldNote or "")
-	-- the divider between the turns and the note; none with the note off
+	-- the note at the bottom of the page, built up from it: the signature, the note, then the divider
+	-- (none with the note off). The page is as tall as the longest of the dungeon, so on a shorter
+	-- page the room is between the turns and the divider.
 	frame.NoteDivider:SetShown(signed)
-	-- the same room above the divider as under the drawing: two turn lines more than between texts
-	frame.NoteDivider:SetPoint("TOPLEFT", lastText, "BOTTOMLEFT", 0, -Panel.DrawingGap(turnLineHeight))
-	frame.FieldNote:SetPoint("TOPLEFT", frame.NoteDivider, "BOTTOMLEFT", 0, -TEXT_GAP)
 	frame.Signature:SetShown(signed)
-	frame.Signature:SetPoint("TOPLEFT", fieldNote and frame.FieldNote or frame.NoteDivider, "BOTTOMLEFT", 0,
-		-(fieldNote and SIGNATURE_GAP or TEXT_GAP))
+	frame.Signature:ClearAllPoints()
+	frame.Signature:SetPoint("BOTTOMLEFT", frame.Page, "BOTTOMLEFT", PADDING, PADDING + NOTE_GAP)
+	frame.Signature:SetPoint("RIGHT", frame.Page, "RIGHT", -PADDING, 0)
+	frame.FieldNote:ClearAllPoints()
+	frame.FieldNote:SetPoint("BOTTOMLEFT", frame.Signature, "TOPLEFT", 0, SIGNATURE_GAP)
+	frame.FieldNote:SetPoint("RIGHT", frame.Page, "RIGHT", -PADDING, 0)
+	frame.NoteDivider:ClearAllPoints()
+	frame.NoteDivider:SetPoint("BOTTOMLEFT", fieldNote and frame.FieldNote or frame.Signature, "TOPLEFT", 0, TEXT_GAP)
 	-- the page as tall as what it holds
 	local pageHeight = PADDING + frame.Stop:GetStringHeight()
 		+ 3 + frame.Divider:GetHeight() + 4 + frame.Room:GetStringHeight()
