@@ -22,13 +22,16 @@ local PREVIEW_GAP = 8 -- between the preview and the options window
 local PREVIEW_GUESS_YARDS = 6 -- the preview's guess: this far before the boss, with a tight span
 local CLICK_MOVE_PIXELS = 4 -- a press that moves farther is a drag of the window, not a click
 local KIND_LABELS = { optional = "Optional", rare = "Rare" }
+local NO_TIPS = "The route has no tips for this boss."
 local MUTED_INK = { 0.38, 0.32, 0.24 }
 local WALKED_INK = { 0.45, 0.40, 0.33 }
 local PARCHMENT = "QuestDetailsBackgrounds"
 
 local frame, focus
 local previewing, shownBeforePreview, settingsHooked
-local readingFor -- the step ("dungeon:step") Next boss shows the next boss fight for, in place of the turns
+-- the dungeon Next boss reads the boss fights of, in place of the turns: it stays on while Previous /
+-- Next stop look at other steps, so the run can be read boss by boss before it starts
+local readingFor
 
 local function placeSaved()
 	local position = addon.settings.position
@@ -219,7 +222,7 @@ local function build()
 		if self:IsEnabled() or not self.bossName then return end
 		GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
 		GameTooltip:SetText(self.bossName, 1, 1, 1)
-		GameTooltip:AddLine("The route has no tips for this boss.", nil, nil, nil, true)
+		GameTooltip:AddLine(NO_TIPS, nil, nil, nil, true)
 		GameTooltip:Show()
 	end)
 	frame.NextBoss:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -286,13 +289,12 @@ function Panel.Refresh()
 	-- at the boss: what to do in the fight in place of the turns, its first point larger
 	local tips = addon.BossTips.For(step, estimate)
 	-- Next boss: what to do in the next boss fight on the way, read ahead (not over the tips shown)
-	local stepKey = step.dungeon .. ":" .. step.step
 	local nextBoss = not step.preview and not tips and addon.Guide.NextBoss()
 	local nextTips = nextBoss and addon.BossTips.Of(nextBoss.encounters, nextBoss.note)
-	if not nextTips or readingFor ~= stepKey then readingFor = nil end
-	if readingFor then
+	if readingFor ~= step.dungeon then readingFor = nil end
+	if readingFor and nextBoss then
 		tips = { nextBoss.name }
-		for _, point in ipairs(nextTips) do tips[#tips + 1] = point end
+		for _, point in ipairs(nextTips or { NO_TIPS }) do tips[#tips + 1] = point end
 	end
 	frame.Tip:SetShown(tips ~= nil)
 	frame.Tip:SetPoint("TOPLEFT", above, "BOTTOMLEFT", 0, -8)
@@ -339,7 +341,7 @@ function Panel.Refresh()
 	frame.NextTurn:SetEnabled(acting)
 	frame.Sketch:EnableMouse(guessing and acting)
 	frame.NextBoss:SetShown(nextBoss ~= nil and nextBoss ~= false)
-	frame.NextBoss:SetEnabled(nextTips ~= nil)
+	frame.NextBoss:SetEnabled(nextTips ~= nil or readingFor ~= nil) -- Turns always takes you back
 	frame.NextBoss.bossName = nextBoss and nextBoss.name
 	frame.NextBoss:SetText(readingFor and "Turns" or "Next boss")
 	local buttonRow = guessing or frame.NextBoss:IsShown()
@@ -367,8 +369,7 @@ end
 function Panel.ReadNextBoss()
 	local step = addon.Guide.Describe()
 	if not step then return end
-	local stepKey = step.dungeon .. ":" .. step.step
-	readingFor = readingFor ~= stepKey and stepKey or nil
+	readingFor = not readingFor and step.dungeon or nil
 	Panel.Refresh()
 end
 
