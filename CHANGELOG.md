@@ -17,6 +17,6 @@
 - Options: the colors of the way, the start and where you are; the boss icon (boss, dungeon, skull or cross) and its size; the text size.
 - Options, Delver and its size, the mark where you are on the drawing: a dot, a dot in your class color, a stick figure in your class color, a running stick figure, or Hero, an animated pixel-art hero. The running ones run along the drawn way as you walk, swing a sword while you fight, drink while you drink or eat, and stand and breathe when you stop. Hero is from Animated Pixel Adventurer by rvros (https://rvros.itch.io/animated-pixel-hero).
 - Options, Jiberish class icons (off by default): with the JiberishUI Icons addon, the Delver can be your class icon in six of its Fabled styles.
-- Options, Preview: the window beside the options, at a boss with its fight tips, drawn as the options say; each change shows there at once.
+- Options, Preview: the window beside the options while they are open, at a boss with its fight tips, drawn as the options say; each change shows there at once.
 - Options: a Get the addon button for Forever Dungeon Routes and for JiberishUI Icons while they aren't installed, with the link to copy.
 - Inside dungeons the game hides where you stand, so the drawing doesn't move with you and no line can be drawn on the floor.

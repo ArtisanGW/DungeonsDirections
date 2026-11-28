@@ -1030,6 +1030,18 @@ do
 	addon.settings.textSize = 20
 	check(Panel.TextScale() == 20 / 13, "text size: the texts drawn larger by the slider's share")
 	addon.settings.textSize = nil
+	-- the options preview starts only beside the options window
+	local describePreview, described = addon.Guide.DescribePreview, 0
+	addon.Guide.DescribePreview = function() described = described + 1 end
+	_G.SettingsPanel = nil
+	Panel.Preview()
+	_G.SettingsPanel = { IsShown = function() return false end }
+	Panel.Preview()
+	check(described == 0, "preview: none while the options window is closed (a setting changed from elsewhere)")
+	_G.SettingsPanel = { IsShown = function() return true end }
+	Panel.Preview()
+	check(described == 1, "preview: beside the options window when it is shown")
+	addon.Guide.DescribePreview = describePreview
 
 	local page
 	local function settingStub() return { SetValueChangedCallback = function(self, callback) self.callback = callback end } end

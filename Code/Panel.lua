@@ -570,20 +570,22 @@ function Panel.OpenOptions()
 end
 
 -- The options preview: the sample step beside the options window, above it, until they close.
+-- Nothing while the options window isn't shown.
 function Panel.Preview()
+	-- only beside the options window: it ends when that window closes, so a setting changed from
+	-- elsewhere (another addon, a tool) starts no preview
+	local settingsPanel = SettingsPanel
+	if not (settingsPanel and settingsPanel:IsShown()) then return end
 	if not addon.Guide.DescribePreview() then return end
 	if not frame then build() end
 	if not previewing then shownBeforePreview = frame:IsShown() end
 	previewing = true
 	frame:SetFrameStrata("DIALOG")
-	local settingsPanel = SettingsPanel
-	if settingsPanel and settingsPanel:IsShown() then
-		frame:ClearAllPoints()
-		frame:SetPoint("TOPRIGHT", settingsPanel, "TOPLEFT", -PREVIEW_GAP - SURROUND, 0)
-		if not settingsHooked then
-			settingsHooked = true
-			settingsPanel:HookScript("OnHide", Panel.EndPreview)
-		end
+	frame:ClearAllPoints()
+	frame:SetPoint("TOPRIGHT", settingsPanel, "TOPLEFT", -PREVIEW_GAP - SURROUND, 0)
+	if not settingsHooked then
+		settingsHooked = true
+		settingsPanel:HookScript("OnHide", Panel.EndPreview)
 	end
 	local wasShown = frame:IsShown()
 	frame:Show()
