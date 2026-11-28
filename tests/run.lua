@@ -1142,7 +1142,7 @@ do
 	check(textSizes.default == 13 and textSizes.lowest == 9 and textSizes.highest == 20,
 		"text size: 13 points as the game draws the turns, from 9 to 20")
 	check(Panel.TextScale() == 1, "text size: nothing changes until the slider is moved")
-	check(Panel.TIP_SIZE == 18 and Panel.FIRST_TIP_SIZE > Panel.TIP_SIZE, "boss tips: 18 px by default, the first one larger")
+	check(Panel.TIP_SIZE == 16 and Panel.FIRST_TIP_SIZE > Panel.TIP_SIZE, "boss tips: 16 px by default, the first one larger")
 	check(Panel.TipsFont().name == "Friz Quadrata", "boss tips: in the game letter font by default, as the note")
 	check(Panel.NOTE_SIZE == 11, "note: 11 px at the default text size")
 	check(Panel.DrawingGap(16) == 8 + 2 * 16 and Panel.DrawingGap(24) - Panel.DrawingGap(16) == 16,

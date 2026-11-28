@@ -59,7 +59,7 @@ local LIST_LEFT = 9 -- its page's left edge, in a shell with no portrait
 local LIST_CLOSED, LIST_OPEN = "common-dropdown-icon-next", "common-dropdown-icon-back"
 local TEXT_SMALLEST, TEXT_LARGEST = 0.7, 1.5 -- Options' Text size, as shares of the game's own size
 -- The boss tips, in pixels at the game's own Text size: the first one larger than the rest.
-Panel.TIP_SIZE, Panel.FIRST_TIP_SIZE = 18, 20
+Panel.TIP_SIZE, Panel.FIRST_TIP_SIZE = 16, 18
 Panel.NOTE_SIZE = 11 -- the note of Brann and his signature, at the game's own Text size
 -- The fonts Options offers for the boss tips and the note of Brann (both in the same one), the first
 -- by default: the font of the game letters.

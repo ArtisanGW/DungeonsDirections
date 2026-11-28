@@ -9,7 +9,7 @@
 - Opens with /ddir, a key binding (Next stop and Previous stop have bindings too) or the AddOns menu.
 - The window is built as the Toy Box of the game: the dungeon in its title bar, the step count (Step 1/4) in a strip under it with the dungeon list arrow and the gear, a page of quest parchment on a blue background, and the buttons in a band under it. The gear opens the options, and the window works with a controller: the D-pad moves between its buttons, A presses, B closes, Select focuses it.
 - A note from Brann Bronzebeard under the turns, signed With love, Brann: a line of lore about the dungeon, or a warning before a jump. Options: turn it off, pick one of his lines for every step, or write your own with Write your note.
-- The boss tips are larger, 18 pixels, in the same font as the note from Brann, which you pick in Options (Font: Friz Quadrata, Morpheus, Arial Narrow or Skurri). With Caveman boss tips on, they read as a list.
+- The boss tips are larger, 16 pixels, in the same font as the note from Brann, which you pick in Options (Font: Friz Quadrata, Morpheus, Arial Narrow or Skurri). With Caveman boss tips on, they read as a list.
 - Prev. boss and Next boss show the walk to that boss on the drawing, with its name on top of the page. They carry the page arrows: one pair of buttons at the bottom.
 - Here, between them: on a boss read ahead, that boss becomes the one you walk to; on the turns, the guess starts the step again from where you stand.
 - After a death, coming back in: the way to the next boss reads from the entrance (run back).
