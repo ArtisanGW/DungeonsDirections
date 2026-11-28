@@ -620,6 +620,11 @@ function Panel.EndPreview()
 	if shownBeforePreview then Panel.Show() end
 end
 
+-- Closes the panel (leaving a dungeon); /ddir and the AddOns menu open it again.
+function Panel.Hide()
+	if frame then frame:Hide() end
+end
+
 function Panel.Toggle()
 	if frame and frame:IsShown() then
 		frame:Hide()

@@ -69,15 +69,13 @@ local function listen(routeMap)
 		addon.Panel.Refresh()
 	end
 	routeMap:On("PROGRESS_CHANGED", followKills)
-	-- entering a dungeon (or logging in inside one) opens the panel; a wing found later doesn't again
-	local inside = routeMap.currentKey ~= nil
-	if inside then addon.Panel.Show() end
+	-- entering a dungeon (or logging in inside one) opens the panel, leaving it closes the panel
+	if addon.Guide.DungeonChanged() == "entered" then addon.Panel.Show() end
 	routeMap:On("DUNGEON_CHANGED", function()
-		-- entering a dungeon: the window is on that one, whatever was picked in its list
-		if routeMap.currentKey then addon.Guide.Pick(routeMap.currentKey) end
+		local change = addon.Guide.DungeonChanged()
 		followKills()
-		if routeMap.currentKey and not inside then addon.Panel.Show() end
-		inside = routeMap.currentKey ~= nil
+		if change == "entered" then addon.Panel.Show() end
+		if change == "left" then addon.Panel.Hide() end
 	end)
 	routeMap:On("ROUTE_CHANGED", function()
 		addon.Guide.ForgetRoutes()

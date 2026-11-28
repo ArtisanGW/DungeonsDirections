@@ -234,6 +234,18 @@ do
 		"list: the dungeon you are in picked, back to the step after the last boss down")
 	routeMap.currentKey = nil
 	check(Guide.CurrentKey() == "test", "list: outside again, the window opens on the last pick")
+	-- entering a dungeon opens the window on it, leaving closes it
+	check(Guide.DungeonChanged() == nil, "dungeon changed: outside at login, nothing")
+	Guide.Pick("high")
+	routeMap.currentKey = "low"
+	check(Guide.DungeonChanged() == "entered" and Guide.CurrentKey() == "low" and not Guide.Reading(),
+		"dungeon changed: entered, the window on that dungeon whatever was picked")
+	routeMap.currentKey = "test"
+	check(Guide.DungeonChanged() == nil and Guide.CurrentKey() == "test", "dungeon changed: a wing found later, no opening again")
+	routeMap.currentKey = nil
+	check(Guide.DungeonChanged() == "left", "dungeon changed: left, the window closes")
+	check(Guide.DungeonChanged() == nil and Guide.CurrentKey() == "test" and Guide.Describe() ~= nil,
+		"dungeon changed: outside, the window can still open on the last dungeon")
 	addon.settings = nil
 	_G.ForeverDungeonRoutes = nil
 end

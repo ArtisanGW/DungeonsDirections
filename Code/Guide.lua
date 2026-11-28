@@ -86,6 +86,21 @@ function Guide.Pick(key)
 	if addon.settings then addon.settings.lastDungeon = key end
 end
 
+-- The route map says the dungeon you are in changed (and once at login). Returns "entered" when you
+-- came into a dungeon: the window opens on it, whatever was picked in its list; "left" when you
+-- came out of one: the window closes; nil for a wing found later or no change.
+local inside = false
+function Guide.DungeonChanged()
+	local routeMap = Guide.RouteMap()
+	local insideKey = routeMap and routeMap.currentKey
+	local wasInside = inside
+	inside = insideKey ~= nil
+	if insideKey then Guide.Pick(insideKey) end
+	if inside and not wasInside then return "entered" end
+	if wasInside and not inside then return "left" end
+	return nil
+end
+
 -- Whether the window reads a dungeon picked in the list, not the one you are in: nothing of where
 -- you are (the room, the guess) counts for it.
 function Guide.Reading()
