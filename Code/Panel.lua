@@ -13,9 +13,11 @@ local _, addon = ...
 --      Next turn, and a click on the drawing sets the guess there.
 -- The dungeon list: a panel on the window's right side, hidden until the arrow in the title bar
 -- opens it, with every dungeon that has a route, by level; its My level box (kept in the settings)
--- leaves only those of your level. A dungeon picked there is read from its first stop (Guide.Pick), whether you are in a dungeon or not.
+-- leaves only those of your level. A dungeon picked there is read from its first stop (Guide.Pick),
+-- whether you are in a dungeon or not.
 -- Its texts are the game's for a dark window: gold for the title, the stop, a boss fight's first
--- point and the buttons, white text, grey for what is behind you. Drag to move (on the drawing too); the place is kept.
+-- point and the buttons, white text, grey for what is behind you. Drag to move (on the drawing
+-- too); the place is kept.
 -- The gear next to the close button opens the options. On a controller the window has its own focus
 -- (ControllerFocus.lua): the D-pad moves between its buttons, A presses, B closes.
 -- The options preview: while the options are open, the window shows a sample step (Guide's preview,
