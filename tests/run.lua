@@ -636,45 +636,45 @@ do
 	}
 	_G.CreateColorFromHexString = function() return { r = 0.2, g = 0.4, b = 0.6 } end
 	addon.settings = {}
-	check(Sketch.HereIcon() == Sketch.HERE_ICONS[1] and Sketch.HERE_ICONS[1].atlas == "WhiteDotCircle-RaidBlips",
+	check(Sketch.Delver() == Sketch.DELVERS[1] and Sketch.DELVERS[1].atlas == "WhiteDotCircle-RaidBlips",
 		"here icon: the dot by default")
-	addon.settings.hereIcon = 2
-	check(Sketch.HereIcon().ring == true, "here icon: the class color dot")
-	check(Sketch.HERE_ICONS[2].name == "Class color dot", "here icon: its name on the slider")
-	addon.settings.hereIcon = 3
-	check(Sketch.HereIcon().figure == true, "here icon: the stick figure")
+	addon.settings.delver = 2
+	check(Sketch.Delver().ring == true, "here icon: the class color dot")
+	check(Sketch.DELVERS[2].name == "Class color dot", "here icon: its name on the slider")
+	addon.settings.delver = 3
+	check(Sketch.Delver().figure == true, "here icon: the stick figure")
 	local fabled
 	local jiberishLast = true
-	for index, icon in ipairs(Sketch.HERE_ICONS) do
+	for index, icon in ipairs(Sketch.DELVERS) do
 		if icon.jiberish == "fabled" then fabled = index end
 		if fabled and not icon.jiberish then jiberishLast = false end
 	end
 	local names = {}
-	for index = 1, fabled - 1 do names[index] = Sketch.HERE_ICONS[index].name end
+	for index = 1, fabled - 1 do names[index] = Sketch.DELVERS[index].name end
 	check(table.concat(names, ", ") == "Dot, Class color dot, Stick figure, Running stick figure, Hero"
 		and jiberishLast, "here icon: the addon's own icons, the Jiberish ones last (" .. table.concat(names, ", ") .. ")")
 	local runningFigure, hero = 4, 5
-	check(Sketch.HERE_ICONS[3].moves == nil and Sketch.HERE_ICONS[runningFigure].moves == true
-		and Sketch.HERE_ICONS[hero].moves == true,
+	check(Sketch.DELVERS[3].moves == nil and Sketch.DELVERS[runningFigure].moves == true
+		and Sketch.DELVERS[hero].moves == true,
 		"here icon: the stick figure stands, the running stick figure and the hero move")
-	addon.settings.hereIcon = fabled
-	check(Sketch.HereIcon() == Sketch.HERE_ICONS[1], "here icon: Jiberish not loaded, box off: the dot")
+	addon.settings.delver = fabled
+	check(Sketch.Delver() == Sketch.DELVERS[1], "here icon: Jiberish not loaded, box off: the dot")
 	addon.settings.jiberish = true
-	check(Sketch.HereIcon() == Sketch.HERE_ICONS[1], "here icon: Jiberish not loaded: the dot")
+	check(Sketch.Delver() == Sketch.DELVERS[1], "here icon: Jiberish not loaded: the dot")
 	addon.settings.jiberish, game.loaded.JiberishIcons = false, true
-	check(Sketch.HereIcon() == Sketch.HERE_ICONS[1], "here icon: Jiberish loaded, box off: the dot")
+	check(Sketch.Delver() == Sketch.DELVERS[1], "here icon: Jiberish loaded, box off: the dot")
 	addon.settings.jiberish = true
-	check(Sketch.HereIcon().jiberish == "fabled", "here icon: Jiberish loaded and box on: its class icon")
-	local file, left, right, top, bottom = Sketch.JiberishTexture(Sketch.HereIcon())
+	check(Sketch.Delver().jiberish == "fabled", "here icon: Jiberish loaded and box on: its class icon")
+	local file, left, right, top, bottom = Sketch.JiberishTexture(Sketch.Delver())
 	check(file == "Interface\\AddOns\\JiberishIcons\\Media\\Class\\fabled.tga" and left == 3 / 8 and right == 4 / 8
 		and top == 0 and bottom == 1 / 8, "here icon: the druid's cell, fourth of the top row")
 	game.class = "DEATHKNIGHT"
-	_, left, right, top, bottom = Sketch.JiberishTexture(Sketch.HereIcon())
+	_, left, right, top, bottom = Sketch.JiberishTexture(Sketch.Delver())
 	check(left == 1 / 8 and right == 2 / 8 and top == 2 / 8 and bottom == 3 / 8, "here icon: the death knight's cell")
 	game.class = "TINKER"
-	check(Sketch.HereIcon() == Sketch.HERE_ICONS[1], "here icon: a class the sheets don't have: the dot")
+	check(Sketch.Delver() == Sketch.DELVERS[1], "here icon: a class the sheets don't have: the dot")
 	local sizes = true
-	for _, icon in ipairs(Sketch.HERE_ICONS) do
+	for _, icon in ipairs(Sketch.DELVERS) do
 		if icon.jiberish then
 			sizes = sizes and icon.size == ((icon.jiberish == "fabledregalia" or icon.jiberish == "fabledclass") and 2048 or 1024)
 		end
@@ -689,7 +689,7 @@ do
 		end })
 	end
 	local canvas = { guess = recorder(), ringDot = recorder(), hero = recorder(), spanLines = {},
-		hereLines = {}, lines = {}, scripts = {}, place = function(point) return point.x, point.y end }
+		delverLines = {}, lines = {}, scripts = {}, place = function(point) return point.x, point.y end }
 	function canvas.SetScript(_, name, handler) canvas.scripts[name] = handler end
 	function canvas.CreateLine() return recorder() end
 	function canvas.GetWidth() return 276 end
@@ -697,7 +697,7 @@ do
 	canvas.mark = recorder()
 	local function shownLines()
 		local count = 0
-		for _, made in ipairs(canvas.hereLines) do
+		for _, made in ipairs(canvas.delverLines) do
 			if made.calls.Show then count = count + 1 end
 			made.calls.Show = nil
 		end
@@ -712,27 +712,27 @@ do
 	check(guess.SetTexture[1] == file and guess.SetTexCoord[1] == 3 / 8 and guess.SetTexCoord[4] == 1 / 8
 		and guess.SetVertexColor[1] == 1 and guess.SetShown[1] == true and guess.SetPoint[5] == 50,
 		"mark: the class icon, its cell, not tinted, at the guess")
-	addon.settings.hereIcon = 1
+	addon.settings.delver = 1
 	Sketch.Mark(canvas, shape, estimate)
 	check(guess.SetAtlas[1] == "WhiteDotCircle-RaidBlips" and guess.SetVertexColor[3] == 0.6 and guess.SetShown[1] == true
 		and canvas.ringDot.calls.SetShown[1] == false and shownLines() == 0, "mark: the dot, in the guess's color")
-	addon.settings.hereIcon = 2
+	addon.settings.delver = 2
 	Sketch.Mark(canvas, shape, estimate)
 	check(guess.SetShown[1] == false and canvas.ringDot.calls.SetShown[1] == true
 		and canvas.ringDot.calls.SetColorTexture[3] == 0.6 and shownLines() == 16, "mark: a dot and a ring of lines, in the guess's color without a class color")
-	addon.settings.hereIcon = 3
+	addon.settings.delver = 3
 	Sketch.Mark(canvas, shape, estimate)
 	check(guess.SetShown[1] == false and canvas.ringDot.calls.SetShown[1] == false and shownLines() == 20,
 		"mark: the stick figure, a head and four strokes")
 	_G.RAID_CLASS_COLORS = { [game.class] = { r = 1, g = 0.49, b = 0.04 } }
 	Sketch.Mark(canvas, shape, estimate)
-	local figureLine = canvas.hereLines[20].calls
+	local figureLine = canvas.delverLines[20].calls
 	check(figureLine.SetColorTexture[1] == 1 and figureLine.SetColorTexture[2] == 0.49
 		and math.abs(figureLine.SetThickness[1] - 1.2 * 32 / 16.6) < 0.001 and canvas.scripts.OnUpdate == nil
 		and shownLines() == 20, "mark: the stick figure in the class's color, drawn bold")
-	addon.settings.hereIcon = 2
+	addon.settings.delver = 2
 	Sketch.Mark(canvas, shape, estimate)
-	local ringLine = canvas.hereLines[16].calls.SetColorTexture
+	local ringLine = canvas.delverLines[16].calls.SetColorTexture
 	check(canvas.ringDot.calls.SetColorTexture[1] == 1 and canvas.ringDot.calls.SetColorTexture[2] == 0.49
 		and ringLine[1] == 1 and ringLine[3] == 0.04 and shownLines() == 16, "mark: the class color dot and its ring")
 	_G.RAID_CLASS_COLORS = nil
@@ -792,7 +792,7 @@ do
 	end
 	local heroAt = canvas.hero.calls
 	local bentRight = corner(1)
-	addon.settings.hereIcon, addon.settings.hereIconSize = hero, 30
+	addon.settings.delver, addon.settings.delverSize = hero, 30
 	Sketch.Mark(canvas, bentRight, { low = 80, yards = 90, high = 100 })
 	check(canvas.scripts.OnUpdate ~= nil and heroAt.SetPoint[4] == 0 and heroAt.SetPoint[5] == 90 and heroAt.SetShown[1] == true
 		and heroAt.SetSize[1] == 50 and heroAt.SetSize[2] == 37 and guess.SetShown[1] == false,
@@ -865,16 +865,16 @@ do
 	frames(1, 0.05)
 	check(canvas.run.state == "idle", "hero: the drink done, it stands")
 	-- the running stick figure: the same run, drawn in lines
-	addon.settings.hereIcon, addon.settings.hereIconSize = runningFigure, nil
+	addon.settings.delver, addon.settings.delverSize = runningFigure, nil
 	Sketch.Mark(canvas, bentLeft, { low = 100, yards = 160, high = 170 })
 	check(heroAt.SetShown[1] == false and shownLines() == 16 + 9, "running stick figure: a head, a body, two arms and two legs")
-	local headBefore = canvas.hereLines[1].calls.SetStartPoint[3]
+	local headBefore = canvas.delverLines[1].calls.SetStartPoint[3]
 	speed = 7
 	clock = clock + 0.25
 	Sketch.Mark(canvas, bentLeft, { low = 100, yards = 161.75, high = 170 })
 	frames(3, 0.05)
 	check(canvas.run.state == "run" and canvas.run.frame == 2 and canvas.run.facing == -1
-		and canvas.hereLines[1].calls.SetStartPoint[3] < headBefore, "running stick figure: it runs to the left, in its run's frames")
+		and canvas.delverLines[1].calls.SetStartPoint[3] < headBefore, "running stick figure: it runs to the left, in its run's frames")
 	Figures.ReadPlayer("PLAYER_REGEN_DISABLED")
 	frames(1, 0.05)
 	shownLines()
@@ -884,43 +884,43 @@ do
 	Figures.ReadPlayer("PLAYER_REGEN_ENABLED")
 	speed = 0
 	-- another icon, or no guess: the run ends, nothing is called each frame any more
-	addon.settings.hereIcon = 3
+	addon.settings.delver = 3
 	Sketch.Mark(canvas, bentLeft, { low = 100, yards = 161.75, high = 170 })
 	check(canvas.scripts.OnUpdate == nil and canvas.run == nil and shownLines() == 20, "stick figure: it stands, nothing runs")
-	addon.settings.hereIcon = hero
+	addon.settings.delver = hero
 	Sketch.Mark(canvas, bentLeft, { low = 100, yards = 161.75, high = 170 })
 	check(canvas.scripts.OnUpdate ~= nil, "hero: picked again, it runs again")
 	Sketch.Mark(canvas, bentLeft, nil)
 	check(canvas.scripts.OnUpdate == nil and heroAt.SetShown[1] == false, "hero: no guess, hidden and nothing runs")
 	-- the hero's picture missing: the running stick figure in its place
 	Sketch.heroMissing = true
-	check(Sketch.HereIcon() == Sketch.HERE_ICONS[runningFigure], "hero: its picture missing, the running stick figure")
+	check(Sketch.Delver() == Sketch.DELVERS[runningFigure], "hero: its picture missing, the running stick figure")
 	Sketch.heroMissing = false
-	check(Sketch.HereIcon().hero == true, "hero: its picture there, the hero")
+	check(Sketch.Delver().hero == true, "hero: its picture there, the hero")
 	shownLines()
 
 	-- the icon sizes of Options: 24 for the boss icon and 32 for the you are here icon by default
 	local function near(value, wanted) return math.abs(value - wanted) < 0.001 end
 	local function heights(size)
-		addon.settings.hereIconSize = size
+		addon.settings.delverSize = size
 		size = size or 32
 		local fine = true
-		addon.settings.hereIcon = 1
+		addon.settings.delver = 1
 		Sketch.Mark(canvas, shape, estimate)
 		fine = fine and guess.SetSize[1] == size and guess.SetSize[2] == size
-		addon.settings.hereIcon = fabled
+		addon.settings.delver = fabled
 		Sketch.Mark(canvas, shape, estimate)
 		fine = fine and guess.SetSize[1] == size
-		addon.settings.hereIcon = 2
+		addon.settings.delver = 2
 		Sketch.Mark(canvas, shape, estimate)
-		local ringTop, ringThickness = -math.huge, canvas.hereLines[1].calls.SetThickness[1]
-		for i = 1, 16 do ringTop = math.max(ringTop, canvas.hereLines[i].calls.SetStartPoint[4]) end
+		local ringTop, ringThickness = -math.huge, canvas.delverLines[1].calls.SetThickness[1]
+		for i = 1, 16 do ringTop = math.max(ringTop, canvas.delverLines[i].calls.SetStartPoint[4]) end
 		fine = fine and near(ringTop + ringThickness / 2, 50 + size / 2) and near(canvas.ringDot.calls.SetSize[1], size * 0.36)
-		addon.settings.hereIcon = 3
+		addon.settings.delver = 3
 		Sketch.Mark(canvas, shape, estimate)
-		local top, bottom, thickness = -math.huge, math.huge, canvas.hereLines[1].calls.SetThickness[1]
+		local top, bottom, thickness = -math.huge, math.huge, canvas.delverLines[1].calls.SetThickness[1]
 		for i = 1, 20 do
-			local from, to = canvas.hereLines[i].calls.SetStartPoint[4], canvas.hereLines[i].calls.SetEndPoint[4]
+			local from, to = canvas.delverLines[i].calls.SetStartPoint[4], canvas.delverLines[i].calls.SetEndPoint[4]
 			top, bottom = math.max(top, from, to), math.min(bottom, from, to)
 		end
 		fine = fine and near(top + thickness / 2 - 50, size) and bottom <= 50.001 and bottom > 50 - size / 20
@@ -929,7 +929,7 @@ do
 	end
 	check(heights(nil), "size: each Delver icon 32 pixels tall by default")
 	check(heights(12) and heights(48), "size: each Delver icon as tall as Delver size")
-	addon.settings.hereIconSize = nil
+	addon.settings.delverSize = nil
 	Sketch.Draw(canvas, shape, "boss", estimate)
 	check(canvas.mark.calls.SetSize[1] == 24 and canvas.mark.calls.SetSize[2] == 24, "size: the boss icon 24 pixels by default")
 	addon.settings.bossIconSize = 40
@@ -940,25 +940,25 @@ do
 	addon.settings.bossIconSize = nil
 	Sketch.Mark(canvas, shape, nil)
 	local hidden = true
-	for _, made in ipairs(canvas.hereLines) do hidden = hidden and made.calls.Hide ~= nil end
+	for _, made in ipairs(canvas.delverLines) do hidden = hidden and made.calls.Hide ~= nil end
 	check(guess.SetShown[1] == false and canvas.ringDot.calls.SetShown[1] == false and hidden and shownLines() == 0, "mark: no guess, nothing drawn")
 
 	-- the options page: the slider's label, and a "Get the addon" button for each optional addon missing
 	assert(loadfile("Code/SettingsPage.lua"))("DungeonsDirections", addon)
 	local SettingsPage = addon.SettingsPage
 	_G.CreateAtlasMarkup = function(atlas) return "<" .. atlas .. ">" end
-	check(SettingsPage.HereIconLabel(1) == "<WhiteDotCircle-RaidBlips> Dot" and SettingsPage.HereIconLabel(3) == "Stick figure",
+	check(SettingsPage.DelverLabel(1) == "<WhiteDotCircle-RaidBlips> Dot" and SettingsPage.DelverLabel(3) == "Stick figure",
 		"options: the dot's picture and name, the stick figure's name")
-	check(SettingsPage.HereIconLabel(hero) == "|TInterface\\AddOns\\DungeonsDirections\\Code\\Media\\Hero.tga:16:22:0:0:512:128:0:50:0:37|t Hero"
-		and SettingsPage.HereIconLabel(runningFigure) == "Running stick figure", "options: the hero's first frame from its sheet")
+	check(SettingsPage.DelverLabel(hero) == "|TInterface\\AddOns\\DungeonsDirections\\Code\\Media\\Hero.tga:16:22:0:0:512:128:0:50:0:37|t Hero"
+		and SettingsPage.DelverLabel(runningFigure) == "Running stick figure", "options: the hero's first frame from its sheet")
 	Sketch.heroMissing = true
-	check(SettingsPage.HereIconLabel(hero) == "Hero", "options: the hero's picture missing, its name alone")
+	check(SettingsPage.DelverLabel(hero) == "Hero", "options: the hero's picture missing, its name alone")
 	Sketch.heroMissing = false
-	check(SettingsPage.HereIconLabel(fabled)
+	check(SettingsPage.DelverLabel(fabled)
 		== "|TInterface\\AddOns\\JiberishIcons\\Media\\Class\\fabled.tga:16:16:0:0:1024:1024:384:512:0:128|t Fabled",
-		"options: the class icon's cell in pixels (" .. SettingsPage.HereIconLabel(fabled) .. ")")
+		"options: the class icon's cell in pixels (" .. SettingsPage.DelverLabel(fabled) .. ")")
 	addon.settings.jiberish = false
-	check(SettingsPage.HereIconLabel(fabled) == "<WhiteDotCircle-RaidBlips> Fabled", "options: box off, the dot it falls back to")
+	check(SettingsPage.DelverLabel(fabled) == "<WhiteDotCircle-RaidBlips> Fabled", "options: box off, the dot it falls back to")
 
 	-- Text size: in points, the game's own size (the turns' font) by default, 70 to 150 % of it
 	assert(loadfile("Code/Panel.lua"))("DungeonsDirections", addon)
@@ -1008,9 +1008,9 @@ do
 	}
 	_G.SettingsPanel = {}
 	_G.hooksecurefunc = function(_, name, hook) if name == "SetCurrentLayout" then page.onLayout = hook end end
-	local function hereRow()
+	local function delverRow()
 		for _, row in ipairs(page.rows) do
-			if row.setting == page.settings.hereIcon then return row end
+			if row.setting == page.settings.delver then return row end
 		end
 	end
 	local function register()
@@ -1024,23 +1024,23 @@ do
 		"options: Preview first; neither addon installed, a Get the addon button each")
 	table.remove(page.buttons, 1)
 	addon.settings.jiberish, game.loaded.JiberishIcons = false, true
-	check(hereRow().max == 5, "options: Jiberish class icons off, the slider has the addon's 5 icons only")
+	check(delverRow().max == 5, "options: Jiberish class icons off, the slider has the addon's 5 icons only")
 	addon.settings.jiberish = true
 	page.onLayout(nil, {})
-	check(hereRow().max == 5, "options: another page drawn, this slider left alone")
+	check(delverRow().max == 5, "options: another page drawn, this slider left alone")
 	page.onLayout(nil, page.layout)
-	check(hereRow().max == #Sketch.HERE_ICONS, "options: box on, the page drawn again: the slider has the Jiberish styles")
+	check(delverRow().max == #Sketch.DELVERS, "options: box on, the page drawn again: the slider has the Jiberish styles")
 	game.loaded.JiberishIcons = false
 	page.onLayout(nil, page.layout)
-	check(hereRow().max == 5, "options: box on but Jiberish not loaded: the game's icons only")
+	check(delverRow().max == 5, "options: box on but Jiberish not loaded: the game's icons only")
 	addon.settings.jiberish = false
-	check(page.settings.hereIcon.default == 1 and page.settings.hereIcon.label == "Delver"
+	check(page.settings.delver.default == 1 and page.settings.delver.label == "Delver"
 		and page.settings.jiberish.default == false and page.settings.jiberish.label == "Jiberish class icons",
 		"options: the dot and no Jiberish by default")
 	local previewed = 0
 	addon.Panel.Preview = function() previewed = previewed + 1 end
-	for _, key in ipairs({ "estimate", "caveman", "routeColor", "startColor", "guessColor", "bossIcon", "hereIcon", "jiberish",
-		"bossIconSize", "hereIconSize", "textSize" }) do
+	for _, key in ipairs({ "estimate", "caveman", "routeColor", "startColor", "guessColor", "bossIcon", "delver", "jiberish",
+		"bossIconSize", "delverSize", "textSize" }) do
 		page.settings[key].callback()
 	end
 	check(previewed == 11, "options: each change shows the preview")
@@ -1048,16 +1048,16 @@ do
 		and page.sliders[page.settings.textSize].low == 9 and page.sliders[page.settings.textSize].high == 20
 		and page.sliders[page.settings.textSize].step == 1, "options: Text size, the game's 13 points by default, 9 to 20 by 1")
 	check(page.settings.bossIconSize.default == 24 and page.settings.bossIconSize.label == "Boss icon size"
-		and page.settings.hereIconSize.default == 32 and page.settings.hereIconSize.label == "Delver size",
+		and page.settings.delverSize.default == 32 and page.settings.delverSize.label == "Delver size",
 		"options: the icon sizes, 24 and 32 by default")
 	local order = {}
 	for position, row in ipairs(page.rows) do
 		if row.setting then order[row.setting] = position end
 	end
 	check(order[page.settings.bossIconSize] == order[page.settings.bossIcon] + 1
-		and order[page.settings.hereIconSize] == order[page.settings.hereIcon] + 1
-		and page.sliders[page.settings.bossIconSize].low == 12 and page.sliders[page.settings.hereIconSize].high == 48
-		and page.sliders[page.settings.hereIconSize].step == 2,
+		and order[page.settings.delverSize] == order[page.settings.delver] + 1
+		and page.sliders[page.settings.bossIconSize].low == 12 and page.sliders[page.settings.delverSize].high == 48
+		and page.sliders[page.settings.delverSize].step == 2,
 		"options: each size slider right under its icon slider, 12 to 48 by 2")
 	check(page.settings.bossIcon.default == 1 and Sketch.BOSS_ICONS[1].name == "Boss" and #Sketch.BOSS_ICONS == 4,
 		"options: Boss, Dungeon, Skull and Cross, Boss by default")

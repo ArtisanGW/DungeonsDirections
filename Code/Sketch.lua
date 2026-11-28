@@ -8,7 +8,7 @@ local _, addon = ...
 -- a square in its kind's colour; the colours of the way, the start and the guess are picked in
 -- Options too. With "Guess where you are" on (Progress.lua) the walked part fades and the drawing
 -- zooms in on the rest of the way, keeping KEEP_BEHIND_YARDS behind the guess in sight in case the
--- guess is wrong. The guess's mark is the Delver icon picked in Options (HERE_ICONS): a
+-- guess is wrong. The guess's mark is the Delver icon picked in Options (DELVERS): a
 -- dot, a dot in your class's colour with a ring, a stick figure, or your class's icon from the
 -- Jiberish Icons addon. Two more move (Figures.lua has their frames): the running stick figure and
 -- the hero run along the way as you walk, swing a sword while you fight and drink while you drink.
@@ -35,9 +35,9 @@ Sketch.BOSS_ICONS = {
 	{ name = "Cross", file = "Interface\\TargetingFrame\\UI-RaidTargetingIcon_7" },
 }
 -- Options' icon sizes in pixels, the boss icon (bossIconSize) and the Delver icon
--- (hereIconSize): the height of the icon on the drawing, the figures from their feet to the top of
+-- (delverSize): the height of the icon on the drawing, the figures from their feet to the top of
 -- their head.
-Sketch.ICON_SIZE = { lowest = 12, highest = 48, step = 2, defaults = { bossIconSize = 24, hereIconSize = 32 } }
+Sketch.ICON_SIZE = { lowest = 12, highest = 48, step = 2, defaults = { bossIconSize = 24, delverSize = 32 } }
 -- The Delver icons Options offers, the first by default:
 --   atlas     the game's dot, in the guess's colour
 --   ring      a small dot with a circle around it, drawn in your class's colour
@@ -47,7 +47,7 @@ Sketch.ICON_SIZE = { lowest = 12, highest = 48, step = 2, defaults = { bossIconS
 --   moves     it runs along the way and does what you do: the running stick figure and the hero
 --   jiberish  your class's icon from a sheet of the Jiberish Icons addon (size: the sheet's pixels),
 --             only with "Jiberish class icons" on and that addon loaded: the dot otherwise
-Sketch.HERE_ICONS = {
+Sketch.DELVERS = {
 	{ name = "Dot", atlas = "WhiteDotCircle-RaidBlips" }, -- a dot in a ring, as party members on the map
 	{ name = "Class color dot", ring = true },
 	{ name = "Stick figure", figure = true },
@@ -80,7 +80,7 @@ function Sketch.Color(key)
 	return { color.r, color.g, color.b }
 end
 
--- An icon size picked in Options: "bossIconSize" or "hereIconSize".
+-- An icon size picked in Options: "bossIconSize" or "delverSize".
 function Sketch.IconSize(key)
 	return addon.settings[key] or Sketch.ICON_SIZE.defaults[key]
 end
@@ -112,16 +112,16 @@ function Sketch.JiberishTexture(icon)
 		cell[2] / JIBERISH_COLUMNS, (cell[2] + 1) / JIBERISH_COLUMNS
 end
 
--- The Delver icon picked in Options (its number in HERE_ICONS). The hero whose picture is
+-- The Delver icon picked in Options (its number in DELVERS). The hero whose picture is
 -- missing is the running stick figure; a Jiberish icon that can't be drawn is the dot.
-function Sketch.HereIcon()
-	local icon = Sketch.HERE_ICONS[addon.settings.hereIcon or 1] or Sketch.HERE_ICONS[1]
+function Sketch.Delver()
+	local icon = Sketch.DELVERS[addon.settings.delver or 1] or Sketch.DELVERS[1]
 	if icon.hero and Sketch.heroMissing then
-		for _, other in ipairs(Sketch.HERE_ICONS) do
+		for _, other in ipairs(Sketch.DELVERS) do
 			if other.figure and other.moves then return other end
 		end
 	end
-	if icon.jiberish and not (Sketch.JiberishOn() and Sketch.JiberishTexture(icon)) then return Sketch.HERE_ICONS[1] end
+	if icon.jiberish and not (Sketch.JiberishOn() and Sketch.JiberishTexture(icon)) then return Sketch.DELVERS[1] end
 	return icon
 end
 local WALKED_ALPHA = 0.3     -- the part of the way behind the guess
@@ -151,7 +151,7 @@ function Sketch.Create(parent, width)
 	canvas.mark = canvas:CreateTexture(nil, "OVERLAY")
 	canvas.spanLines = {}
 	canvas.guess = canvas:CreateTexture(nil, "OVERLAY")
-	canvas.hereLines = {}
+	canvas.delverLines = {}
 	-- the hero: its pixels kept sharp at any size; SetTexture tells when the picture is missing (a
 	-- picture new since the game started draws as a green square until the game is started again)
 	canvas.hero = canvas:CreateTexture(nil, "OVERLAY")
@@ -344,7 +344,7 @@ function Sketch.Draw(canvas, shape, kind, estimate)
 end
 
 -- Draws the stick figure in a frame (Figures.lua), size pixels tall, its feet on guessX, guessY,
--- facing right (1) or mirrored (-1), in lines from canvas.hereLines; returns how many are in use.
+-- facing right (1) or mirrored (-1), in lines from canvas.delverLines; returns how many are in use.
 local function drawStickFigure(canvas, frame, guessX, guessY, size, color, facing)
 	local Figures = addon.Figures
 	-- a unit of the figure in pixels: across, it is mirrored when the figure faces left
@@ -353,12 +353,12 @@ local function drawStickFigure(canvas, frame, guessX, guessY, size, color, facin
 	local originY = guessY + Figures.STICK_FEET * unit
 	local farShade = Figures.STICK_FAR_SHADE
 	local farColor = { color[1] * farShade, color[2] * farShade, color[3] * farShade }
-	local used = ring(canvas, canvas.hereLines, 0, guessX + frame.headX * across, originY + frame.headY * unit,
+	local used = ring(canvas, canvas.delverLines, 0, guessX + frame.headX * across, originY + frame.headY * unit,
 		Figures.STICK_HEAD_RADIUS * unit, color, Figures.STICK_THICKNESS * unit)
 	for _, stroke in ipairs(frame.strokes) do
 		used = used + 1
 		local thickness = stroke.item and Figures.STICK_ITEM_THICKNESS or Figures.STICK_THICKNESS
-		local drawn = line(canvas, used, stroke.far and farColor or color, canvas.hereLines, thickness * unit, "OVERLAY")
+		local drawn = line(canvas, used, stroke.far and farColor or color, canvas.delverLines, thickness * unit, "OVERLAY")
 		drawn:SetStartPoint("BOTTOMLEFT", canvas, guessX + stroke[1] * across, originY + stroke[2] * unit)
 		drawn:SetEndPoint("BOTTOMLEFT", canvas, guessX + stroke[3] * across, originY + stroke[4] * unit)
 	end
@@ -382,10 +382,10 @@ end
 -- "Delver size": a picture in canvas.guess, the ring's dot in canvas.ringDot, the ring and the
 -- stick figures in lines, the hero in canvas.hero. The figures that move (icon.moves) are drawn in
 -- the frame and facing the way of canvas.run (below).
-local function drawHere(canvas, icon, guessX, guessY, guessColor)
+local function drawDelver(canvas, icon, guessX, guessY, guessColor)
 	local Figures = addon.Figures
 	local used = 0
-	local size = Sketch.IconSize("hereIconSize")
+	local size = Sketch.IconSize("delverSize")
 	local run = icon ~= nil and icon.moves and canvas.run or nil
 	local picture = icon ~= nil and (icon.atlas or icon.jiberish) ~= nil
 	if picture then
@@ -408,7 +408,7 @@ local function drawHere(canvas, icon, guessX, guessY, guessColor)
 		canvas.ringDot:SetSize(size * RING_DOT_SHARE, size * RING_DOT_SHARE)
 		canvas.ringDot:ClearAllPoints()
 		canvas.ringDot:SetPoint("CENTER", canvas, "BOTTOMLEFT", guessX, guessY)
-		used = ring(canvas, canvas.hereLines, used, guessX, guessY, (size - thickness) / 2, dotColor, thickness)
+		used = ring(canvas, canvas.delverLines, used, guessX, guessY, (size - thickness) / 2, dotColor, thickness)
 	elseif icon and icon.figure then
 		local frame = run and Figures.STICK[run.state][run.frame] or Figures.STICK_STANDING
 		used = drawStickFigure(canvas, frame, guessX, guessY, size, Sketch.ClassColor() or guessColor,
@@ -419,7 +419,7 @@ local function drawHere(canvas, icon, guessX, guessY, guessColor)
 	canvas.guess:SetShown(picture)
 	canvas.ringDot:SetShown(icon ~= nil and icon.ring == true)
 	canvas.hero:SetShown(icon ~= nil and icon.hero == true)
-	for i = used + 1, #canvas.hereLines do canvas.hereLines[i]:Hide() end
+	for i = used + 1, #canvas.delverLines do canvas.delverLines[i]:Hide() end
 end
 
 -- The figures that move: the running stick figure and the hero. They don't jump from one guess to
@@ -480,7 +480,7 @@ end
 local function drawRunner(canvas)
 	local run = canvas.run
 	local runnerX, runnerY = placeAt(canvas, run.shape, run.yards)
-	drawHere(canvas, run.icon, runnerX, runnerY, run.color)
+	drawDelver(canvas, run.icon, runnerX, runnerY, run.color)
 end
 
 -- The canvas's OnUpdate while a figure that moves is drawn. In a fight or drinking it goes to the
@@ -552,7 +552,7 @@ end
 function Sketch.Mark(canvas, shape, estimate)
 	local used = 0
 	local shown = estimate ~= nil and canvas.place ~= nil
-	local icon = shown and Sketch.HereIcon() or nil
+	local icon = shown and Sketch.Delver() or nil
 	if not (icon and icon.moves) then endRun(canvas) end
 	if shown then
 		local guessColor = Sketch.Color("guessColor")
@@ -571,10 +571,10 @@ function Sketch.Mark(canvas, shape, estimate)
 			runTo(canvas, shape, estimate.yards, icon, guessColor)
 		else
 			local guessX, guessY = placeAt(canvas, shape, estimate.yards)
-			drawHere(canvas, icon, guessX, guessY, guessColor)
+			drawDelver(canvas, icon, guessX, guessY, guessColor)
 		end
 	else
-		drawHere(canvas)
+		drawDelver(canvas)
 	end
 	for i = used + 1, #canvas.spanLines do canvas.spanLines[i]:Hide() end
 end

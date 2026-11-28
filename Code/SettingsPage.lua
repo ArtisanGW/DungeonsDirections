@@ -38,8 +38,8 @@ end
 
 -- The Delver slider's value: the icon's picture, when it has one, and its name. A
 -- Jiberish icon that can't be drawn shows the dot it falls back to.
-function SettingsPage.HereIconLabel(value)
-	local icons = addon.Sketch.HERE_ICONS
+function SettingsPage.DelverLabel(value)
+	local icons = addon.Sketch.DELVERS
 	local icon = icons[math.floor(value + 0.5)] or icons[1]
 	local dot = CreateAtlasMarkup(icons[1].atlas, 16, 16)
 	if icon.atlas then return dot .. " " .. icon.name end
@@ -65,9 +65,9 @@ function SettingsPage.Open()
 end
 
 -- The Delver slider's stops: the Jiberish styles only with Jiberish class icons on
--- (and the addon loaded), else the game's own icons (the first ones in HERE_ICONS).
-function SettingsPage.HereIconCount()
-	local icons = addon.Sketch.HERE_ICONS
+-- (and the addon loaded), else the game's own icons (the first ones in DELVERS).
+function SettingsPage.DelverCount()
+	local icons = addon.Sketch.DELVERS
 	if addon.Sketch.JiberishOn() then return #icons end
 	local count = 0
 	for _, icon in ipairs(icons) do
@@ -154,35 +154,35 @@ function SettingsPage.Register()
 	end
 	sizeSlider("bossIconSize", "Boss icon size", "How large the boss icon is on the drawing, in pixels.")
 
-	local hereIcon = Settings.RegisterAddOnSetting(category, "DungeonsDirections_hereIcon", "hereIcon", addon.settings,
+	local delver = Settings.RegisterAddOnSetting(category, "DungeonsDirections_delver", "delver", addon.settings,
 		Settings.VarType.Number, "Delver", 1)
-	hereIcon:SetValueChangedCallback(showPreview)
-	local hereRow, hereRowCount
-	local function hereSlider()
-		hereRowCount = SettingsPage.HereIconCount()
-		local hereOptions = Settings.CreateSliderOptions(1, hereRowCount, 1)
-		hereOptions:SetLabelFormatter(MinimalSliderWithSteppersMixin.Label.Right, SettingsPage.HereIconLabel)
-		hereRow = Settings.CreateSliderInitializer(hereIcon, hereOptions,
+	delver:SetValueChangedCallback(showPreview)
+	local delverRow, delverRowCount
+	local function delverSlider()
+		delverRowCount = SettingsPage.DelverCount()
+		local delverOptions = Settings.CreateSliderOptions(1, delverRowCount, 1)
+		delverOptions:SetLabelFormatter(MinimalSliderWithSteppersMixin.Label.Right, SettingsPage.DelverLabel)
+		delverRow = Settings.CreateSliderInitializer(delver, delverOptions,
 			"The mark where you probably are on the drawing, with Guess where you are on.\n\n"
 			.. "Running stick figure and Hero run along the way as you walk, swing a sword while you fight "
 			.. "and drink while you drink or eat.\n\n"
 			.. "With Jiberish class icons on, also your class icons from the JiberishUI Icons addon.")
-		return hereRow
+		return delverRow
 	end
-	layout:AddInitializer(hereSlider())
+	layout:AddInitializer(delverSlider())
 	-- The game draws a page's rows when it opens and can't take rows away while it's on screen
 	-- (taint, and its sort errors): the slider gets its Jiberish stops, or loses them, when the page
 	-- is drawn next, just before the game draws it.
 	if SettingsPanel and hooksecurefunc then
 		hooksecurefunc(SettingsPanel, "SetCurrentLayout", function(_, shownLayout)
-			if shownLayout ~= layout or SettingsPage.HereIconCount() == hereRowCount then return end
+			if shownLayout ~= layout or SettingsPage.DelverCount() == delverRowCount then return end
 			local initializers = layout:GetInitializers()
 			for position, row in ipairs(initializers) do
-				if row == hereRow then initializers[position] = hereSlider() break end
+				if row == delverRow then initializers[position] = delverSlider() break end
 			end
 		end)
 	end
-	sizeSlider("hereIconSize", "Delver size",
+	sizeSlider("delverSize", "Delver size",
 		"How tall the Delver is on the drawing, in pixels.")
 	local jiberish = Settings.RegisterAddOnSetting(category, "DungeonsDirections_jiberish", "jiberish", addon.settings,
 		Settings.VarType.Boolean, "Jiberish class icons", false)
