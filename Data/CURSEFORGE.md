@@ -26,7 +26,7 @@ The window shows:
 - The dungeon and the step, such as 3/8
 - The next stop and the room you are in
 - A drawing of the way in pencil, seen from above: up is the way you face at the start of the step. Its colors, the boss icon and the You are here icon (a dot, a dot in your class color, a stick figure in your class's color, a pixel-art adventurer with the head of your race, or your class's icon with the JiberishUI Icons addon) and the size of both icons are yours to pick in Options, with a preview beside them
-- A running stick figure as the You are here icon: it runs along the drawn way as you walk, swings a sword while you fight and drinks while you drink or eat
+- A running stick figure or a pixel-art hero as the You are here icon: it runs along the drawn way as you walk, swings a sword while you fight and drinks while you drink or eat
 - The turns, with yards and the rooms you enter
 - The stop's note from the route
 - Text size in Options: the texts of the window as large as you like
@@ -39,6 +39,8 @@ Inside dungeons the game tells addons neither where you stand nor which way you 
 At a boss, the window shows what to do in its fight in place of the turns: the boss's note from the route, its first point larger. It shows when the fight starts, or with Guess where you are on once you may be within 35 yards, and stays until the boss dies. Caveman boss tips (Options, off by default) cut it to a few short words, in English: "Tank away from lava / Uppercut knocks back".
 
 Guess where you are (Options > AddOns, off by default) counts the yards you walk as if along the route. The drawing then marks where you probably are, and the line you are probably on shows in teal and, while the guess is close, counts down its yards. Walking backwards (Move Backward, or the controller stick pulled back) counts as going back. In a fight the game hides your speed, so the guess grows wider instead. Turning around and jumps down make the guess wider, and the game tells addons nothing about the way you face inside dungeons; a boss kill or a named room sets it right again. Dungeons with many named rooms, such as Scholomance or the Sunken Temple, keep it closest. The walked part of the drawing and of the list of turns fades and the drawing zooms in on the rest of the way, and the guess stays where it was over a /reload. When it is off, set it yourself: Turn back and Next turn (buttons, or key bindings for the controller) move it to the previous or next line of the way, a click on the drawing puts it there, and a boss fight at the stop puts it at the stop.
+
+Credits: the routes are from Forever Dungeon Routes by Checkov23 (MIT), and the hero is from Animated Pixel Adventurer by rvros (https://rvros.itch.io/animated-pixel-hero).
 
 [![Support me on Ko-fi](https://images.weserv.nl/?url=storage.ko-fi.com/cdn/kofi5.png&h=36)](https://ko-fi.com/artisangw)
 
