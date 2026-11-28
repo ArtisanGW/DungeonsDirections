@@ -1257,6 +1257,8 @@ do
 		page.settings[key].callback()
 	end
 	check(previewed == 16, "options: each change shows the preview")
+	check(page.settings.estimate.default == true and page.settings.estimate.label == "Guess where you are",
+		"options: Guess where you are on by default")
 	local compactSetting, turnsSetting = page.settings.compact, page.settings.compactTurns
 	local turnsBox = page.checkboxes[turnsSetting]
 	compactSetting.GetValue = function() return true end

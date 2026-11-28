@@ -113,7 +113,7 @@ function SettingsPage.Register()
 			"The window beside this page, at a boss, drawn as these options say. Each change shows there.", true))
 	end
 	local setting = Settings.RegisterAddOnSetting(category, "DungeonsDirections_estimate", "estimate",
-		addon.settings, Settings.VarType.Boolean, "Guess where you are", false)
+		addon.settings, Settings.VarType.Boolean, "Guess where you are", true)
 	setting:SetValueChangedCallback(showPreview)
 	Settings.CreateCheckbox(category, setting,
 		"Marks on the drawing where you probably are on the step, and counts down the yards on the line "

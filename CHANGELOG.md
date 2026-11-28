@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.1
+
+- Guess where you are is on by default.
+
 ## 1.0.0
 
 - A small window with the way to the next stop of a dungeon route: left or right, yards and the rooms on the way, at the start and after each boss. It opens by itself when you enter a dungeon.
