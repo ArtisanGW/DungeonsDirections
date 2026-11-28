@@ -58,7 +58,7 @@ local LIST_CLOSED, LIST_OPEN = "common-dropdown-icon-next", "common-dropdown-ico
 local TEXT_SMALLEST, TEXT_LARGEST = 0.7, 1.5 -- Options' Text size, as shares of the game's own size
 -- The boss tips, in pixels at the game's own Text size: the first one larger than the rest.
 Panel.TIP_SIZE, Panel.FIRST_TIP_SIZE = 18, 20
-Panel.NOTE_SIZE = 10 -- the note of Brann and his signature, at the game's own Text size
+Panel.NOTE_SIZE = 11 -- the note of Brann and his signature, at the game's own Text size
 -- The fonts Options offers for the boss tips, the first by default; Brann's note is in the first.
 Panel.TIPS_FONTS = {
 	{ name = "Morpheus", file = "Fonts\\MORPHEUS.TTF" },
@@ -608,7 +608,8 @@ function Panel.Refresh()
 	frame.FieldNote:SetText(fieldNote or "")
 	-- the divider between the turns and the note; none with the note off
 	frame.NoteDivider:SetShown(signed)
-	frame.NoteDivider:SetPoint("TOPLEFT", lastText, "BOTTOMLEFT", 0, -TEXT_GAP)
+	-- the same room above the divider as under the drawing: two turn lines more than between texts
+	frame.NoteDivider:SetPoint("TOPLEFT", lastText, "BOTTOMLEFT", 0, -Panel.DrawingGap(turnLineHeight))
 	frame.FieldNote:SetPoint("TOPLEFT", frame.NoteDivider, "BOTTOMLEFT", 0, -TEXT_GAP)
 	frame.Signature:SetShown(signed)
 	frame.Signature:SetPoint("TOPLEFT", fieldNote and frame.FieldNote or frame.NoteDivider, "BOTTOMLEFT", 0,
@@ -639,7 +640,7 @@ function Panel.Refresh()
 		+ (tips and (8 + frame.Tip:GetStringHeight()) or 0)
 		+ (linesShown and (8 + frame.Lines:GetStringHeight()) or 0)
 		+ (note and (8 + frame.Note:GetStringHeight()) or 0)
-		+ (signed and (TEXT_GAP + frame.NoteDivider:GetHeight()) or 0)
+		+ (signed and (Panel.DrawingGap(turnLineHeight) + frame.NoteDivider:GetHeight()) or 0)
 		+ (fieldNote and (TEXT_GAP + frame.FieldNote:GetStringHeight()) or 0)
 		+ (signed and ((fieldNote and SIGNATURE_GAP or TEXT_GAP) + frame.Signature:GetStringHeight() + NOTE_GAP) or 0)
 		+ PADDING
