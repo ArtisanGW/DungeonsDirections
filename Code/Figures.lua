@@ -1,8 +1,8 @@
 local addonName, addon = ...
 
--- The figures of the "You are here icon" (Sketch.lua draws them): the stick figure and the pixel-art
--- adventurer, standing, drawn here in numbers and letters, and the two that move: the running stick
--- figure, drawn here too, and the hero, a sheet of sprites.
+-- The figures of the "You are here icon" (Sketch.lua draws them): the stick figure, standing, drawn
+-- here in numbers, and the two that move: the running stick figure, drawn here too, and the hero, a
+-- sheet of sprites.
 --
 -- What a moving figure does (Figures.State), the first that is true:
 --   fight  you are in a fight (the game says so): it swings its sword
@@ -169,62 +169,6 @@ Figures.STICK = {
 	},
 }
 Figures.STICK.drink[4] = Figures.STICK.drink[2]
-
-----------------------------------------------------------------------------------------------------
--- The adventurer
-----------------------------------------------------------------------------------------------------
-
--- Pixel art: a letter a pixel, the top row first, "." nothing. C is your class's colour and c a
--- darker shade of it; the other inks are in INKS. Its head is not drawn here: the face of your race
--- (Sketch.RaceHeadAtlas), round, ADVENTURER_HEAD_PIXELS wide, over the top ADVENTURER_HEAD_OVERLAP
--- rows of its body, which is ADVENTURER_BODY_ROWS rows tall.
-Figures.ADVENTURER_BODY_ROWS, Figures.ADVENTURER_HEAD_PIXELS, Figures.ADVENTURER_HEAD_OVERLAP = 10, 10, 2
-Figures.CLASS_SHADE = 0.65
-Figures.INKS = {
-	o = { 0.13, 0.10, 0.08 }, -- the outline
-	P = { 0.55, 0.36, 0.18 }, -- the pack
-	B = { 0.30, 0.19, 0.10 }, -- the belt
-	G = { 0.95, 0.78, 0.25 }, -- gold: the buckle and the sword's hilt
-	L = { 0.32, 0.30, 0.36 }, -- the trousers
-	T = { 0.42, 0.26, 0.13 }, -- the boots
-	s = { 0.80, 0.84, 0.88 }, -- the sword's steel
-	h = { 0.85, 0.66, 0.48 }, -- the hands
-}
-
--- A figure from rows of pixels: { runs, middle }. runs are the rows as rectangles, each row's
--- stretches of one ink { column, row, length, ink }, columns from the left and rows from the bottom,
--- both from 0. middle: the pixels from the left edge to the middle of the figure.
-local function pixelFigure(rows, middle)
-	local runs = {}
-	for rowIndex, row in ipairs(rows) do
-		local column = 1
-		while column <= #row do
-			local ink = row:sub(column, column)
-			local last = column
-			while row:sub(last + 1, last + 1) == ink do last = last + 1 end
-			if ink ~= "." then
-				runs[#runs + 1] = { column = column - 1, row = #rows - rowIndex, length = last - column + 1, ink = ink }
-			end
-			column = last + 1
-		end
-	end
-	return { runs = runs, middle = middle }
-end
-
--- The adventurer standing still, seen from the front, a pack on its back and its sword in hand: the
--- "Adventurer" icon.
-Figures.ADVENTURER_STANDING = pixelFigure({
-	"...ooooooo.o.",
-	".ooCCCCCCCoso",
-	"oPocCCCCCcoso",
-	"oPocCCCCCcoso",
-	"oPocCCCCCcGGG",
-	"oPohBBGBBhhGo",
-	"..oCCCcCCCo..",
-	"...oLLoLLo...",
-	"...oTToTTo...",
-	"..oTTToTTTo..",
-}, 6.5)
 
 ----------------------------------------------------------------------------------------------------
 -- The hero

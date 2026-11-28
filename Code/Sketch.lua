@@ -9,10 +9,9 @@ local _, addon = ...
 -- Options too. With "Guess where you are" on (Progress.lua) the walked part fades and the drawing
 -- zooms in on the rest of the way, keeping KEEP_BEHIND_YARDS behind the guess in sight in case the
 -- guess is wrong. The guess's mark is the "You are here icon" picked in Options (HERE_ICONS): a
--- dot, a dot in your class's colour with a ring, a stick figure, a pixel-art adventurer with the
--- head of your race, or your class's icon from the Jiberish Icons addon. Two of them move
--- (Figures.lua has their frames): the running stick figure and the hero run along the way as you
--- walk, swing a sword while you fight and drink while you drink.
+-- dot, a dot in your class's colour with a ring, a stick figure, or your class's icon from the
+-- Jiberish Icons addon. Two more move (Figures.lua has their frames): the running stick figure and
+-- the hero run along the way as you walk, swing a sword while you fight and drink while you drink.
 
 local Sketch = {}
 addon.Sketch = Sketch
@@ -43,10 +42,9 @@ Sketch.ICON_SIZE = { lowest = 12, highest = 48, step = 2, defaults = { bossIconS
 --   atlas     the game's dot, in the guess's colour
 --   ring      a small dot with a circle around it, drawn in your class's colour
 --   figure    a stick figure, drawn in your class's colour
---   hero      the hero, a sprite (Code/Media/Hero.tga); the adventurer when the picture is missing
+--   hero      the hero, a sprite (Code/Media/Hero.tga); the running stick figure when the picture
+--             is missing
 --   moves     it runs along the way and does what you do: the running stick figure and the hero
---   adventurer  a pixel-art adventurer in your class's colour, its head the face of your race and sex
---             from the game's character creation (RaceHeadAtlas); the dot when the game has no such face
 --   jiberish  your class's icon from a sheet of the Jiberish Icons addon (size: the sheet's pixels),
 --             only with "Jiberish class icons" on and that addon loaded: the dot otherwise
 Sketch.HERE_ICONS = {
@@ -54,7 +52,6 @@ Sketch.HERE_ICONS = {
 	{ name = "Class color dot", ring = true },
 	{ name = "Stick figure", figure = true },
 	{ name = "Running stick figure", figure = true, moves = true },
-	{ name = "Adventurer", adventurer = true },
 	{ name = "Hero", hero = true, moves = true },
 	{ name = "Fabled", jiberish = "fabled", size = 1024 },
 	{ name = "Fabled Pixels", jiberish = "fabledpixels", size = 1024 },
@@ -63,7 +60,6 @@ Sketch.HERE_ICONS = {
 	{ name = "Fabled Regalia", jiberish = "fabledregalia", size = 2048 },
 	{ name = "Fabled Class", jiberish = "fabledclass", size = 2048 },
 }
-local FEMALE_SEX = 3 -- UnitSex: 2 male, 3 female
 -- Jiberish Icons, an addon of its own: named only to check it is loaded and for its class sheets.
 -- A sheet is JIBERISH_COLUMNS cells wide and high; each class's cell { column, row } from the left
 -- and the top, measured on the pictures.
@@ -116,28 +112,15 @@ function Sketch.JiberishTexture(icon)
 		cell[2] / JIBERISH_COLUMNS, (cell[2] + 1) / JIBERISH_COLUMNS
 end
 
--- The face of your race and sex, as character creation shows it: the atlas "raceicon128-tauren-male"
--- (GetRaceAtlas knows the races whose atlas has another name: scourge is undead). Nil when the game
--- has no such atlas.
-function Sketch.RaceHeadAtlas()
-	local _, raceFileName = UnitRace("player")
-	if not raceFileName then return nil end
-	local sexName = UnitSex("player") == FEMALE_SEX and "female" or "male"
-	local atlas = GetRaceAtlas(raceFileName:lower(), sexName, true)
-	return C_Texture.GetAtlasInfo(atlas) and atlas or nil
-end
-
 -- The "you are here" icon picked in Options (its number in HERE_ICONS). The hero whose picture is
--- missing is the adventurer; a Jiberish icon that can't be drawn is the dot, and so is the adventurer
--- without a face for its head.
+-- missing is the running stick figure; a Jiberish icon that can't be drawn is the dot.
 function Sketch.HereIcon()
 	local icon = Sketch.HERE_ICONS[addon.settings.hereIcon or 1] or Sketch.HERE_ICONS[1]
 	if icon.hero and Sketch.heroMissing then
 		for _, other in ipairs(Sketch.HERE_ICONS) do
-			if other.adventurer then icon = other end
+			if other.figure and other.moves then return other end
 		end
 	end
-	if icon.adventurer and not Sketch.RaceHeadAtlas() then return Sketch.HERE_ICONS[1] end
 	if icon.jiberish and not (Sketch.JiberishOn() and Sketch.JiberishTexture(icon)) then return Sketch.HERE_ICONS[1] end
 	return icon
 end
@@ -169,12 +152,6 @@ function Sketch.Create(parent, width)
 	canvas.spanLines = {}
 	canvas.guess = canvas:CreateTexture(nil, "OVERLAY")
 	canvas.hereLines = {}
-	canvas.herePixels = {}
-	canvas.head = canvas:CreateTexture(nil, "OVERLAY", nil, 1)
-	local headRound = canvas:CreateMaskTexture()
-	headRound:SetTexture(ROUND_MASK, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
-	headRound:SetAllPoints(canvas.head)
-	canvas.head:AddMaskTexture(headRound)
 	-- the hero: its pixels kept sharp at any size; SetTexture tells when the picture is missing (a
 	-- picture new since the game started draws as a green square until the game is started again)
 	canvas.hero = canvas:CreateTexture(nil, "OVERLAY")
@@ -388,37 +365,6 @@ local function drawStickFigure(canvas, frame, guessX, guessY, size, color, facin
 	return used
 end
 
--- Draws the adventurer (Figures.ADVENTURER_STANDING), size pixels tall, standing on guessX, guessY: its
--- body as rectangles from canvas.herePixels (kept and used again; returns how many are in use), its
--- head, the face of your race, in canvas.head.
-local function drawAdventurer(canvas, guessX, guessY, size, bodyColor)
-	local Figures = addon.Figures
-	local figure = Figures.ADVENTURER_STANDING
-	local bodyRows, headPixels = Figures.ADVENTURER_BODY_ROWS, Figures.ADVENTURER_HEAD_PIXELS
-	local headBottom = bodyRows - Figures.ADVENTURER_HEAD_OVERLAP
-	local pixel = size / (headBottom + headPixels)
-	local left = guessX - figure.middle * pixel
-	for used, run in ipairs(figure.runs) do
-		local rectangle = canvas.herePixels[used]
-		if not rectangle then
-			rectangle = canvas:CreateTexture(nil, "OVERLAY")
-			canvas.herePixels[used] = rectangle
-		end
-		local color = Figures.INKS[run.ink] or bodyColor
-		local shade = run.ink == "c" and Figures.CLASS_SHADE or 1
-		rectangle:SetColorTexture(color[1] * shade, color[2] * shade, color[3] * shade, 1)
-		rectangle:SetSize(run.length * pixel, pixel)
-		rectangle:ClearAllPoints()
-		rectangle:SetPoint("BOTTOMLEFT", canvas, "BOTTOMLEFT", left + run.column * pixel, guessY + run.row * pixel)
-		rectangle:Show()
-	end
-	canvas.head:SetAtlas(Sketch.RaceHeadAtlas())
-	canvas.head:SetSize(headPixels * pixel, headPixels * pixel)
-	canvas.head:ClearAllPoints()
-	canvas.head:SetPoint("BOTTOM", canvas, "BOTTOMLEFT", guessX, guessY + headBottom * pixel)
-	return #figure.runs
-end
-
 -- Draws the hero in a frame (a cell of its sheet, Figures.HERO), size pixels tall from its feet to the
 -- top of its head, standing on guessX, guessY, facing right (1) or mirrored (-1), in canvas.hero.
 local function drawHero(canvas, frame, guessX, guessY, size, facing)
@@ -434,11 +380,10 @@ end
 
 -- Draws the "you are here" icon at guessX, guessY on the canvas (icon nil: none), as tall as Options'
 -- "You are here size": a picture in canvas.guess, the ring's dot in canvas.ringDot, the ring and the
--- stick figures in lines, the adventurer in rectangles and canvas.head, the hero in canvas.hero. The
--- figures that move (icon.moves) are drawn in the frame and facing the way of canvas.run (below).
+-- stick figures in lines, the hero in canvas.hero. The figures that move (icon.moves) are drawn in the frame and facing the way of canvas.run (below).
 local function drawHere(canvas, icon, guessX, guessY, guessColor)
 	local Figures = addon.Figures
-	local used, usedPixels = 0, 0
+	local used = 0
 	local size = Sketch.IconSize("hereIconSize")
 	local run = icon ~= nil and icon.moves and canvas.run or nil
 	local picture = icon ~= nil and (icon.atlas or icon.jiberish) ~= nil
@@ -467,17 +412,13 @@ local function drawHere(canvas, icon, guessX, guessY, guessColor)
 		local frame = run and Figures.STICK[run.state][run.frame] or Figures.STICK_STANDING
 		used = drawStickFigure(canvas, frame, guessX, guessY, size, Sketch.ClassColor() or guessColor,
 			run and run.facing or 1)
-	elseif icon and icon.adventurer then
-		usedPixels = drawAdventurer(canvas, guessX, guessY, size, Sketch.ClassColor() or guessColor)
 	elseif icon and icon.hero then
 		drawHero(canvas, Figures.HERO[run.state][run.frame], guessX, guessY, size, run.facing)
 	end
 	canvas.guess:SetShown(picture)
 	canvas.ringDot:SetShown(icon ~= nil and icon.ring == true)
-	canvas.head:SetShown(icon ~= nil and icon.adventurer == true)
 	canvas.hero:SetShown(icon ~= nil and icon.hero == true)
 	for i = used + 1, #canvas.hereLines do canvas.hereLines[i]:Hide() end
-	for i = usedPixels + 1, #canvas.herePixels do canvas.herePixels[i]:Hide() end
 end
 
 -- The figures that move: the running stick figure and the hero. They don't jump from one guess to

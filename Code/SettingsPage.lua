@@ -36,9 +36,8 @@ function SettingsPage.ShowLink(optionalAddon)
 	})
 end
 
--- The "You are here icon" slider's value: the icon's picture, when it has one (the adventurer: the
--- face of your race), and its name. An icon that can't be drawn shows the picture of what it falls
--- back to: the hero the adventurer, the others the dot.
+-- The "You are here icon" slider's value: the icon's picture, when it has one, and its name. A
+-- Jiberish icon that can't be drawn shows the dot it falls back to.
 function SettingsPage.HereIconLabel(value)
 	local icons = addon.Sketch.HERE_ICONS
 	local icon = icons[math.floor(value + 0.5)] or icons[1]
@@ -49,10 +48,6 @@ function SettingsPage.HereIconLabel(value)
 		local sheet = addon.Figures.HERO
 		return ("|T%s:16:22:0:0:%d:%d:0:%d:0:%d|t %s"):format(sheet.file, sheet.sheetWidth, sheet.sheetHeight,
 			sheet.cellWidth, sheet.cellHeight, icon.name)
-	end
-	if icon.adventurer or icon.hero then
-		local headAtlas = addon.Sketch.RaceHeadAtlas()
-		return (headAtlas and CreateAtlasMarkup(headAtlas, 16, 16) or dot) .. " " .. icon.name
 	end
 	if not icon.jiberish then return icon.name end
 	local file, left, right, top, bottom
