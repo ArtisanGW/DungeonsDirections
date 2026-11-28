@@ -52,6 +52,7 @@ local STEP_BOX_LEFT, STEP_BOX_WIDTH, STEP_BOX_HEIGHT = 66, 110, 22
 -- The clock in the portrait: the game's own (the Time Manager's globe, its time in large white
 -- letters a little left of its middle), and how often it is read.
 local GLOBE, CLOCK_TEXT_X, CLOCK_SECONDS = "Interface\\TimeManager\\GlobeIcon", -2, 1
+local COMPACT_CLOCK_WIDTH = 64 -- room for "1:23:45" on the compact title line
 -- The dungeon list: its page's size, its rows, the room for a row's levels, the My level box, and
 -- the game's own arrows (the dropdown menus').
 local LIST_WIDTH, LIST_HEIGHT, ROW_HEIGHT, LEVELS_WIDTH, MY_LEVEL_SIZE = 230, 380, 18, 40, 24
@@ -210,6 +211,7 @@ local function makePage(shell, width, bottomBand)
 	background:SetTexCoord(unpack(BLUE_BACKGROUND_PART))
 	background:SetPoint("TOPLEFT", BACKGROUND_LEFT, -HEADER)
 	background:SetPoint("BOTTOMRIGHT", -BACKGROUND_RIGHT, bottomBand)
+	shell.Background = background
 	local page = CreateFrame("Frame", nil, shell)
 	page:SetPoint("TOPLEFT", BACKGROUND_LEFT + SURROUND, -HEADER - SURROUND)
 	page:SetWidth(width)
@@ -220,10 +222,15 @@ local function makePage(shell, width, bottomBand)
 	return page
 end
 
--- A shell as tall as its page of pageHeight takes.
-local function sizeShell(shell, page, pageHeight)
+-- A shell as tall as its page of pageHeight takes; in compact mode, just the page.
+local function sizeShell(shell, page, pageHeight, compact)
 	page:SetHeight(pageHeight)
-	shell:SetHeight(HEADER + SURROUND + pageHeight + SURROUND + shell.bottomBand)
+	if compact then
+		shell:SetSize(page:GetWidth(), pageHeight)
+	else
+		shell:SetSize(BACKGROUND_LEFT + SURROUND + page:GetWidth() + SURROUND + BACKGROUND_RIGHT,
+			HEADER + SURROUND + pageHeight + SURROUND + shell.bottomBand)
+	end
 end
 
 -- A small button of the strip: an icon, a tooltip of one or two lines.
@@ -339,12 +346,15 @@ end
 -- Reads the clock: the time of day as the game's own clock shows it (its 24 hours and local time
 -- settings), or the time in this run (Guide.RunTimeText).
 local function readClock()
+	local shown
 	if clockShowsRun() then
 		local started, finished = addon.Guide.RunTimes()
-		frame.Clock.Time:SetText(addon.Guide.RunTimeText(started, finished, time()))
+		shown = addon.Guide.RunTimeText(started, finished, time())
 	else
-		frame.Clock.Time:SetText(GameTime_GetTime(false))
+		shown = GameTime_GetTime(false)
 	end
+	frame.Clock.Time:SetText(shown)
+	frame.CompactClock.Time:SetText(shown) -- the clock of compact mode, on the page title line
 end
 
 -- The clock's tooltip: what it shows, the best run of the dungeon (saved runs), and what a right
@@ -392,11 +402,23 @@ local function build()
 	frame.Clock:SetScript("OnDragStop", stopMoving)
 	frame.Clock:SetScript("OnEnter", showClockTooltip)
 	frame.Clock:SetScript("OnLeave", function() GameTooltip:Hide() end)
-	frame.Clock.sinceRead = 0
-	frame.Clock:SetScript("OnUpdate", function(self, elapsed)
-		self.sinceRead = self.sinceRead + elapsed
-		if self.sinceRead < CLOCK_SECONDS then return end
-		self.sinceRead = 0
+	-- the same clock on the page title line in compact mode, where the portrait is hidden
+	frame.CompactClock = CreateFrame("Button", nil, frame.Page)
+	frame.CompactClock:SetSize(COMPACT_CLOCK_WIDTH, OPTIONS_SIZE)
+	frame.CompactClock:Hide()
+	frame.CompactClock.Time = frame.CompactClock:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+	frame.CompactClock.Time:SetPoint("RIGHT")
+	frame.CompactClock:RegisterForClicks("RightButtonUp")
+	frame.CompactClock.secondPressLabel = "Switch"
+	frame.CompactClock:SetScript("OnClick", Panel.SwitchClock)
+	frame.CompactClock:SetScript("OnEnter", showClockTooltip)
+	frame.CompactClock:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	-- read on the window, not the portrait: compact mode hides the portrait
+	local sinceRead = 0
+	frame:SetScript("OnUpdate", function(_, elapsed)
+		sinceRead = sinceRead + elapsed
+		if sinceRead < CLOCK_SECONDS then return end
+		sinceRead = 0
 		readClock()
 	end)
 	frame:HookScript("OnHide", function()
@@ -407,6 +429,7 @@ local function build()
 	frame.titleInk = titleInk
 	-- the strip: the step count in a box, as the game's collections count theirs
 	local stepBox = CreateFrame("Frame", nil, frame, "InsetFrameTemplate")
+	frame.StepBox = stepBox
 	stepBox:SetSize(STEP_BOX_WIDTH, STEP_BOX_HEIGHT)
 	stepBox:SetPoint("LEFT", frame, "TOPLEFT", STEP_BOX_LEFT, STRIP_Y)
 	local stepLabel = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
@@ -487,6 +510,19 @@ local function build()
 	frame.Map = button("Map", 64, function() addon.Guide.OpenMap() end)
 	frame.Map:SetPoint("LEFT", frame, "BOTTOM", BUTTON_GAP / 2, BAND_MIDDLE)
 
+	-- the window parts compact mode hides (applyCompact)
+	frame.shellParts = {}
+	local function hiddenWhenCompact(...)
+		for i = 1, select("#", ...) do
+			local part = select(i, ...)
+			if part then frame.shellParts[#frame.shellParts + 1] = part end -- a part the template may lack
+		end
+	end
+	hiddenWhenCompact(frame.NineSlice, frame.Bg, frame.TitleContainer, frame.PortraitContainer, frame.CloseButton,
+		frame.TopTileStreaks, frame.Background, frame.StepBox, frame.StepLabel, frame.Count, frame.ListToggle,
+		frame.PreviousBoss, frame.NextBoss, frame.Here, frame.Map)
+	frame.compact = false
+
 	-- the drawing is an area the D-pad stays out of: a click there sets the guess under the mouse
 	focus = addon.ControllerFocus.New(frame, { areas = { frame.Sketch } })
 end
@@ -514,9 +550,41 @@ local function previewEstimate(step)
 	return { yards = yards, low = math.max(0, yards - 4), high = math.min(step.shape.length, yards + 4), tight = true }
 end
 
+-- Compact mode (Options): the page alone on its parchment, a slim title line (the stop, the clock,
+-- the gear) over the drawing and the turns; the rest of the window hidden. Off: as built.
+function Panel.IsCompact()
+	return addon.settings.compact == true
+end
+
+local function applyCompact(compact)
+	if frame.compact == compact then return end
+	frame.compact = compact
+	for _, part in ipairs(frame.shellParts) do part:SetShown(not compact) end
+	if compact then frame.List:Hide() end
+	frame.CompactClock:SetShown(compact)
+	frame.Page:ClearAllPoints()
+	frame.Options:ClearAllPoints()
+	frame.Stop:ClearAllPoints()
+	frame.Stop:SetPoint("TOPLEFT", PADDING, -PADDING)
+	frame.Sketch:ClearAllPoints()
+	if compact then
+		frame.Page:SetPoint("TOPLEFT")
+		frame.Options:SetPoint("TOPRIGHT", frame.Page, "TOPRIGHT", -PADDING, -PADDING)
+		frame.CompactClock:SetPoint("RIGHT", frame.Options, "LEFT", -6, 0)
+		frame.Stop:SetPoint("RIGHT", frame.CompactClock, "LEFT", -6, 0)
+		frame.Sketch:SetPoint("TOPLEFT", frame.Divider, "BOTTOMLEFT", 0, -8)
+	else
+		frame.Page:SetPoint("TOPLEFT", BACKGROUND_LEFT + SURROUND, -HEADER - SURROUND)
+		frame.Options:SetPoint("RIGHT", frame.ListToggle, "LEFT", -6, 0)
+		frame.Stop:SetPoint("RIGHT", frame.Page, "RIGHT", -PADDING, 0)
+		frame.Sketch:SetPoint("TOPLEFT", frame.Room, "BOTTOMLEFT", 0, -8)
+	end
+end
+
 -- The page's texts for step: its stop, its turns (or tips in their place: a boss fight) and the note
 -- of Brann; estimate colours the turns walked and the one you are on. Returns the page height they take.
 local function fillPage(step, tips, estimate)
+	local compact = Panel.IsCompact()
 	local stopText = step.stop
 	if KIND_LABELS[step.kind] then stopText = stopText .. " (" .. KIND_LABELS[step.kind] .. ")" end
 	if step.done then stopText = stopText .. " - done" end
@@ -526,14 +594,15 @@ local function fillPage(step, tips, estimate)
 	local color = (step.done and WALKED_INK) or addon.Sketch.KIND_COLORS[step.kind] or frame.titleInk
 	frame.Stop:SetTextColor(color[1], color[2], color[3])
 	frame.Room:SetText(step.room and ("You are in " .. step.room) or "")
-	local above = step.shape and frame.Sketch or frame.Room
+	frame.Room:SetShown(not compact)
+	local above = step.shape and frame.Sketch or (compact and frame.Divider) or frame.Room
 	sizeTexts(tips ~= nil)
 	-- a boss with no tips: the page stays blank under the drawing
 	local hasTips = tips ~= nil and #tips > 0
 	frame.Tip:SetShown(hasTips)
 	-- under the drawing, the room of two turn lines more than between two texts
 	local turnLineHeight = frame.turnsSized.size * Panel.TextScale() + LINE_SPACING
-	local gapAbove = step.shape and Panel.DrawingGap(turnLineHeight) or TEXT_GAP
+	local gapAbove = step.shape and not compact and Panel.DrawingGap(turnLineHeight) or TEXT_GAP
 	frame.Tip:SetPoint("TOPLEFT", above, "BOTTOMLEFT", 0, -gapAbove)
 	frame.Tip:SetText(tips and tips[1] or "")
 	frame.Lines:SetPoint("TOPLEFT", tips and frame.Tip or above, "BOTTOMLEFT", 0, tips and -TEXT_GAP or -gapAbove)
@@ -562,12 +631,16 @@ local function fillPage(step, tips, estimate)
 		for index = 2, #tips do numbered[#numbered + 1] = tips[index] end
 	end
 	frame.Lines:SetText(table.concat(numbered, "\n"))
-	local note = not tips and step.note -- the tips are the note
+	-- compact mode: no route note and no note of Brann; the turns only with its Turns box on (boss
+	-- tips still show at the boss: they are the fight)
+	local note = not tips and not compact and step.note -- the tips are the note
 	frame.Note:SetText(note or "")
 	-- Brann's note under the turns or the boss tips, then his signature
-	local fieldNote = addon.FieldNotes.For(step, step.key, addon.settings)
-	local signed = addon.settings.fieldNote ~= false and (fieldNote ~= nil or tips ~= nil)
-	local linesShown = not tips or #tips > 1
+	local fieldNote = not compact and addon.FieldNotes.For(step, step.key, addon.settings) or nil
+	local signed = not compact and addon.settings.fieldNote ~= false and (fieldNote ~= nil or tips ~= nil)
+	local linesShown
+	if tips then linesShown = #tips > 1 else linesShown = not compact or addon.settings.compactTurns ~= false end
+	frame.Lines:SetShown(linesShown)
 	frame.FieldNote:SetShown(fieldNote ~= nil)
 	frame.FieldNote:SetText(fieldNote or "")
 	-- the note at the bottom of the page, built up from it: the signature, the note, then the divider
@@ -585,7 +658,7 @@ local function fillPage(step, tips, estimate)
 	frame.NoteDivider:SetPoint("BOTTOMLEFT", fieldNote and frame.FieldNote or frame.Signature, "TOPLEFT", 0, TEXT_GAP)
 	-- the page as tall as what it holds
 	local pageHeight = PADDING + frame.Stop:GetStringHeight()
-		+ 3 + frame.Divider:GetHeight() + 4 + frame.Room:GetStringHeight()
+		+ 3 + frame.Divider:GetHeight() + (compact and 0 or (4 + frame.Room:GetStringHeight()))
 		+ (step.shape and (8 + frame.Sketch:GetHeight() + ((hasTips or linesShown) and gapAbove - TEXT_GAP or 0)) or 0)
 		+ (hasTips and (8 + frame.Tip:GetStringHeight()) or 0)
 		+ (linesShown and (8 + frame.Lines:GetStringHeight()) or 0)
@@ -637,6 +710,8 @@ function Panel.Refresh()
 		frame:Hide()
 		return
 	end
+	local compact = Panel.IsCompact()
+	applyCompact(compact)
 	readClock()
 	-- Prev. boss / Next boss: a boss fight of the route read ahead, its walk and its fight tips in
 	-- place of the step you are on
@@ -647,7 +722,7 @@ function Panel.Refresh()
 	if bossRead then step = addon.Guide.DescribeStep(bossRead.step) or step end
 	-- the title bar: the dungeon; the strip: the step count
 	frame:SetTitle(step.dungeon)
-	frame.StepLabel:SetShown(not step.preview)
+	frame.StepLabel:SetShown(not step.preview and not compact)
 	frame.Count:SetText(step.preview and "Preview" or (step.step .. "/" .. step.steps))
 	-- the drawing of the way, between the room and the lines; the lines move up when there is none
 	frame.Sketch:SetShown(step.shape ~= nil)
@@ -665,14 +740,15 @@ function Panel.Refresh()
 	-- at the boss: what to do in the fight in place of the turns, its first point larger (the boss
 	-- name is the page title already)
 	local tips = tipsFor(step, bossRead, estimate)
-	local stamp = not step.preview and dungeonPageHeight(step)
+	local stamp = not step.preview and not compact and dungeonPageHeight(step)
 	local pageHeight = fillPage(step, tips, estimate)
 	-- the preview shows the buttons, but they don't act on its sample step
 	local acting = not step.preview
-	frame.Map:SetShown(addon.Guide.RouteMap().ToggleWindow ~= nil) -- the map is Forever Dungeon Routes'
+	-- the bottom band: none in compact mode (the key bindings still page the bosses)
+	frame.Map:SetShown(not compact and addon.Guide.RouteMap().ToggleWindow ~= nil) -- the map is Forever Dungeon Routes'
 	frame.Map:SetEnabled(acting)
 	-- Here: in the middle, or left of Map when Map shows
-	frame.Here:SetShown(acting and not addon.Guide.Reading())
+	frame.Here:SetShown(not compact and acting and not addon.Guide.Reading())
 	frame.Here:ClearAllPoints()
 	if frame.Map:IsShown() then
 		frame.Here:SetPoint("RIGHT", frame, "BOTTOM", -BUTTON_GAP / 2, BAND_MIDDLE)
@@ -681,14 +757,14 @@ function Panel.Refresh()
 	end
 	frame.Options:SetShown(acting)
 	-- the dungeon list: not with the preview
-	frame.ListToggle:SetShown(acting)
+	frame.ListToggle:SetShown(acting and not compact)
 	if not acting then frame.List:Hide() end
 	frame.ListToggle:SetNormalAtlas(frame.List:IsShown() and LIST_OPEN or LIST_CLOSED)
 	if frame.List:IsShown() then fillList(addon.Guide.CurrentKey()) end
 	frame.Sketch:EnableMouse(estimate ~= nil and acting)
 	-- the boss buttons: only on a route with a boss still to come
-	frame.PreviousBoss:SetShown(#bosses > 0)
-	frame.NextBoss:SetShown(#bosses > 0)
+	frame.PreviousBoss:SetShown(not compact and #bosses > 0)
+	frame.NextBoss:SetShown(not compact and #bosses > 0)
 	frame.PreviousBoss:SetEnabled(reading.boss > 0)
 	frame.NextBoss:SetEnabled(reading.boss < #bosses)
 
@@ -697,7 +773,7 @@ function Panel.Refresh()
 		pageHeights[stamp] = math.max(pageHeights[stamp], pageHeight)
 		pageHeight = pageHeights[stamp]
 	end
-	sizeShell(frame, frame.Page, pageHeight)
+	sizeShell(frame, frame.Page, pageHeight, compact)
 end
 
 -- The boss read after a press of Prev. boss (direction -1) or Next boss (1), from the one read now
@@ -737,6 +813,7 @@ function Panel.SwitchClock()
 	addon.settings.clockRun = not addon.settings.clockRun
 	readClock()
 	if GameTooltip:IsOwned(frame.Clock) then showClockTooltip(frame.Clock) end
+	if GameTooltip:IsOwned(frame.CompactClock) then showClockTooltip(frame.CompactClock) end
 end
 
 -- The strip's arrow: the dungeon list opens or closes.

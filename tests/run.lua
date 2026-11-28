@@ -1199,7 +1199,13 @@ do
 			page.settings[key].label, page.settings[key].default = label, default
 			return page.settings[key]
 		end,
-		CreateCheckbox = function() end, CreateColorSwatch = function() end,
+		CreateCheckbox = function(_, setting)
+			local checkbox = { setting = setting }
+			function checkbox:SetParentInitializer(parent, shown) self.parent, self.shown = parent, shown end
+			page.checkboxes[setting] = checkbox
+			return checkbox
+		end,
+		CreateColorSwatch = function() end,
 		CreateSlider = function(_, setting, options)
 			page.rows[#page.rows + 1] = { slider = true, setting = setting }
 			page.sliders[setting] = options
@@ -1218,7 +1224,7 @@ do
 		end
 	end
 	local function register()
-		page = { buttons = {}, settings = {}, rows = {}, sliders = {} }
+		page = { buttons = {}, settings = {}, rows = {}, sliders = {}, checkboxes = {} }
 		SettingsPage.Register()
 		return page
 	end
@@ -1247,10 +1253,16 @@ do
 	local previewed = 0
 	addon.Panel.Preview = function() previewed = previewed + 1 end
 	for _, key in ipairs({ "estimate", "caveman", "routeColor", "startColor", "guessColor", "bossIcon", "delver", "jiberish",
-		"bossIconSize", "delverSize", "textSize", "tipsFont", "fieldNote", "fieldNoteChoice" }) do
+		"bossIconSize", "delverSize", "textSize", "tipsFont", "fieldNote", "fieldNoteChoice", "compact", "compactTurns" }) do
 		page.settings[key].callback()
 	end
-	check(previewed == 14, "options: each change shows the preview")
+	check(previewed == 16, "options: each change shows the preview")
+	local compactSetting, turnsSetting = page.settings.compact, page.settings.compactTurns
+	local turnsBox = page.checkboxes[turnsSetting]
+	compactSetting.GetValue = function() return true end
+	check(compactSetting.label == "Compact" and compactSetting.default == false and turnsSetting.label == "Turns"
+		and turnsSetting.default == true and turnsBox.parent == page.checkboxes[compactSetting] and turnsBox.shown(),
+		"options: Compact off by default; Turns on, under Compact")
 	check(page.settings.textSize.default == 13 and page.settings.textSize.label == "Text size"
 		and page.sliders[page.settings.textSize].low == 9 and page.sliders[page.settings.textSize].high == 20
 		and page.sliders[page.settings.textSize].step == 1, "options: Text size, the game's 13 points by default, 9 to 20 by 1")

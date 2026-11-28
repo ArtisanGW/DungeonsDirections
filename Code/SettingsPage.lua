@@ -129,6 +129,20 @@ function SettingsPage.Register()
 		.. "Tank away from lava\nUppercut knocks back\n\n"
 		.. "With it on, each tip is a line of a list.\n\n"
 		.. "English only. Off, or in another language, the window shows the boss note from the route.")
+	-- compact mode, and under it whether it shows the turns
+	local compact = Settings.RegisterAddOnSetting(category, "DungeonsDirections_compact", "compact",
+		addon.settings, Settings.VarType.Boolean, "Compact", false)
+	compact:SetValueChangedCallback(showPreview)
+	local compactInitializer = Settings.CreateCheckbox(category, compact,
+		"A small window: the drawing and the turns, with the stop, the clock and Options on one line.")
+	local compactTurns = Settings.RegisterAddOnSetting(category, "DungeonsDirections_compactTurns", "compactTurns",
+		addon.settings, Settings.VarType.Boolean, "Turns", true)
+	compactTurns:SetValueChangedCallback(showPreview)
+	local turnsInitializer = Settings.CreateCheckbox(category, compactTurns,
+		"In compact mode: the turns under the drawing.")
+	if turnsInitializer and turnsInitializer.SetParentInitializer and compactInitializer then
+		turnsInitializer:SetParentInitializer(compactInitializer, function() return compact:GetValue() end)
+	end
 	-- the font of the boss tips and the note of Brann
 	local tipsFonts = addon.Panel.TIPS_FONTS
 	local tipsFont = Settings.RegisterAddOnSetting(category, "DungeonsDirections_tipsFont", "tipsFont", addon.settings,
