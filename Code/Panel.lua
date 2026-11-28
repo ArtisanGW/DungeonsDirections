@@ -67,7 +67,7 @@ Panel.TIPS_FONTS = {
 	{ name = "Skurri", file = "Fonts\\SKURRI.TTF" },
 }
 -- Brann's note: the gap before it (after the turns), between it and the signature, and after it
-local NOTE_GAP, SIGNATURE_GAP = 16, 4
+local NOTE_GAP, SIGNATURE_GAP = 16, 9
 local NOTE_INK = { 0.33, 0.33, 0.35 } -- the note and the signature: the graphite grey of an HB pencil
 local PREVIEW_GAP = 8 -- between the preview and the options window
 local PREVIEW_GUESS_YARDS = 6 -- the preview's guess: this far before the boss, with a tight span
