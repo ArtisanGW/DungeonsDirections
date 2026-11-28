@@ -16,6 +16,7 @@ addon.Panel = Panel
 
 local WIDTH, PADDING, BUTTON_HEIGHT, BUTTON_GAP, ARROW_SIZE, OPTIONS_SIZE = 300, 14, 20, 4, 28, 18
 local COUNT_GAP = 6 -- between the dungeon name and the step count
+local TEXT_SMALLEST, TEXT_LARGEST = 0.7, 1.5 -- Options' Text size, as shares of the game's own size
 local PREVIEW_GAP = 8 -- between the preview and the options window
 local PREVIEW_GUESS_YARDS = 6 -- the preview's guess: this far before the boss, with a tight span
 local CLICK_MOVE_PIXELS = 4 -- a press that moves farther is a drag of the window, not a click
@@ -51,8 +52,37 @@ local function savePosition()
 	position.point, position.relativePoint, position.x, position.y = point, relativePoint, x, y
 end
 
+-- Options' Text size, in points: the size of the turns' text (QuestFont). The game's own size by
+-- default, from TEXT_SMALLEST to TEXT_LARGEST times it: { default, lowest, highest }.
+function Panel.TextSizes()
+	local _, size = QuestFont:GetFont()
+	local gameSize = math.floor(size + 0.5)
+	return { default = gameSize, lowest = math.floor(gameSize * TEXT_SMALLEST + 0.5),
+		highest = math.floor(gameSize * TEXT_LARGEST + 0.5) }
+end
+
+-- How many times larger than the game's own sizes the window's texts are drawn: 1 until Text size
+-- is moved.
+function Panel.TextScale()
+	local sizes = Panel.TextSizes()
+	return (addon.settings.textSize or sizes.default) / sizes.default
+end
+
+-- Draws the window's texts (frame.texts, from text()) at Options' Text size: each keeps its game
+-- font, at its own size times Panel.TextScale(), so a title stays larger than a note.
+local function sizeTexts()
+	local scale = Panel.TextScale()
+	if frame.textScale == scale then return end
+	frame.textScale = scale
+	for _, sized in ipairs(frame.texts) do
+		sized.line:SetFont(sized.file, sized.size * scale, sized.flags)
+	end
+end
+
 local function text(font, anchor, gap, color)
 	local line = frame:CreateFontString(nil, "OVERLAY", font)
+	local file, size, flags = line:GetFont()
+	frame.texts[#frame.texts + 1] = { line = line, file = file, size = size, flags = flags }
 	line:SetTextColor(color[1], color[2], color[3])
 	line:SetShadowOffset(0, 0)
 	line:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -gap)
@@ -90,6 +120,8 @@ local function build()
 	parchment:SetAllPoints()
 	local border = CreateFrame("Frame", nil, frame, "QuestLogBorderFrameTemplate")
 	frame:SetWidth(WIDTH)
+	frame.texts = {} -- the texts Options' Text size sizes
+	frame.textScale = 1
 	frame:SetFrameStrata("MEDIUM")
 	frame:SetClampedToScreen(true)
 	frame:SetMovable(true)
@@ -213,6 +245,7 @@ function Panel.Refresh()
 		frame:Hide()
 		return
 	end
+	sizeTexts()
 	frame.Title:SetText(step.dungeon)
 	frame.Count:SetText(step.preview and "Preview" or (step.step .. "/" .. step.steps))
 	-- The name keeps its own width, so the count follows it; a long name is cut to leave the count room.

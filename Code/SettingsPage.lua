@@ -112,6 +112,17 @@ function SettingsPage.Register()
 		.. "Tank away from lava\nUppercut knocks back\n\n"
 		.. "English only. Off, or in another language, the window shows the boss's note from the route.")
 
+	-- the window's texts, in points: the game's own size until the slider is moved
+	local textSizes = addon.Panel.TextSizes()
+	local textSize = Settings.RegisterAddOnSetting(category, "DungeonDirections_textSize", "textSize", addon.settings,
+		Settings.VarType.Number, "Text size", textSizes.default)
+	textSize:SetValueChangedCallback(showPreview)
+	local textOptions = Settings.CreateSliderOptions(textSizes.lowest, textSizes.highest, 1)
+	textOptions:SetLabelFormatter(MinimalSliderWithSteppersMixin.Label.Right)
+	Settings.CreateSlider(category, textSize, textOptions,
+		"How large the texts of the window are, in points: the size of the turns. "
+		.. "The title, the stop and the notes grow and shrink with it.")
+
 	-- the drawing: its colours (the game's swatches keep them as "AARRGGBB") and its icons
 	local function swatch(key, label, tooltip)
 		local colorSetting = Settings.RegisterAddOnSetting(category, "DungeonDirections_" .. key, key, addon.settings,

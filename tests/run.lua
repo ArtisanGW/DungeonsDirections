@@ -1027,6 +1027,18 @@ do
 	addon.settings.jiberish = false
 	check(SettingsPage.HereIconLabel(fabled) == "<WhiteDotCircle-RaidBlips> Fabled", "options: box off, the dot it falls back to")
 
+	-- Text size: in points, the game's own size (the turns' font) by default, 70 to 150 % of it
+	assert(loadfile("Code/Panel.lua"))("DungeonDirections", addon)
+	local Panel = addon.Panel
+	_G.QuestFont = { GetFont = function() return "Fonts\\FRIZQT__.TTF", 13.0000001, "" end }
+	local textSizes = Panel.TextSizes()
+	check(textSizes.default == 13 and textSizes.lowest == 9 and textSizes.highest == 20,
+		"text size: 13 points as the game draws the turns, from 9 to 20")
+	check(Panel.TextScale() == 1, "text size: nothing changes until the slider is moved")
+	addon.settings.textSize = 20
+	check(Panel.TextScale() == 20 / 13, "text size: the texts drawn larger by the slider's share")
+	addon.settings.textSize = nil
+
 	local page
 	local function settingStub() return { SetValueChangedCallback = function(self, callback) self.callback = callback end } end
 	_G.MinimalSliderWithSteppersMixin = { Label = { Right = 1 } }
@@ -1093,12 +1105,15 @@ do
 		and page.settings.jiberish.default == false and page.settings.jiberish.label == "Jiberish class icons",
 		"options: the dot and no Jiberish by default")
 	local previewed = 0
-	addon.Panel = { Preview = function() previewed = previewed + 1 end }
+	addon.Panel.Preview = function() previewed = previewed + 1 end
 	for _, key in ipairs({ "estimate", "caveman", "routeColor", "startColor", "guessColor", "bossIcon", "hereIcon", "jiberish",
-		"bossIconSize", "hereIconSize" }) do
+		"bossIconSize", "hereIconSize", "textSize" }) do
 		page.settings[key].callback()
 	end
-	check(previewed == 10, "options: each change shows the preview")
+	check(previewed == 11, "options: each change shows the preview")
+	check(page.settings.textSize.default == 13 and page.settings.textSize.label == "Text size"
+		and page.sliders[page.settings.textSize].low == 9 and page.sliders[page.settings.textSize].high == 20
+		and page.sliders[page.settings.textSize].step == 1, "options: Text size, the game's 13 points by default, 9 to 20 by 1")
 	check(page.settings.bossIconSize.default == 24 and page.settings.bossIconSize.label == "Boss icon size"
 		and page.settings.hereIconSize.default == 32 and page.settings.hereIconSize.label == "You are here size",
 		"options: the icon sizes, 24 and 32 by default")

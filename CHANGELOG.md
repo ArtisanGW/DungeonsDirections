@@ -9,6 +9,8 @@
 - Options: the colors of the way, the start and where you are, and the boss icon: boss (default), dungeon, skull or cross.
 - Options, You are here icon: the mark where you probably are is a dot (as before), a dot in your class color or a stick figure in your class's color.
 - Options, You are here icon: Adventurer, a small pixel-art adventurer in your class color, with the head of your race.
+- Options, You are here icon: Running stick figure runs along the drawn way as you walk, facing the way it goes. It swings a sword while you fight, drinks while you drink or eat, and stands and breathes when you stop. Stick figure and Adventurer stand still.
+- Options, Text size: how large the texts of the window are, in points. The size the game uses by default; the title, the stop and the notes grow and shrink with it.
 - Options, Boss icon size and You are here size: how large each icon is on the drawing, 12 to 48 pixels. The boss icon is 24 pixels and the You are here icon 32 by default.
 - Options, Jiberish class icons (off by default): with the JiberishUI Icons addon, the You are here icon can be your class's icon in six of its Fabled styles; the slider offers them only with the box on.
 - Options, Preview: the window beside the options, at a boss with its fight tips, drawn as the options say; each change shows there at once.
