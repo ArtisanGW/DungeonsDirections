@@ -1,13 +1,14 @@
 local _, addon = ...
 
--- Starts the addon: saved settings, the chat command, the key bindings, and a fresh panel whenever
--- the route map reports a kill, another dungeon or another route.
+-- Starts the addon: saved settings, the chat command, the key bindings, the AddOns menu entry, the
+-- route map's icons, and a fresh panel whenever the route map reports a kill, another dungeon or
+-- another route.
 
 local function report(message)
 	print("|cffffd100Route Directions:|r " .. message)
 end
 
-local function open()
+function addon.Toggle()
 	if not addon.Guide.RouteMap() then
 		report("needs Forever Dungeon Routes, for the routes.")
 	elseif not addon.Panel.Toggle() then
@@ -15,7 +16,8 @@ local function open()
 	end
 end
 
-function RouteDirections_Toggle() open() end
+-- key binding, and the entry in the game's AddOns menu (AddonCompartmentFunc)
+function RouteDirections_Toggle() addon.Toggle() end
 function RouteDirections_Next() addon.Panel.Move(1) end
 function RouteDirections_Previous() addon.Panel.Move(-1) end
 
@@ -26,7 +28,7 @@ BINDING_NAME_ROUTEDIRECTIONS_PREVIOUS = "Previous stop"
 
 SLASH_ROUTEDIRECTIONS1 = "/rdir"
 SLASH_ROUTEDIRECTIONS2 = "/routedirections"
-SlashCmdList.ROUTEDIRECTIONS = open
+SlashCmdList.ROUTEDIRECTIONS = function() addon.Toggle() end
 
 local function listen(routeMap)
 	local function followKills()
@@ -41,6 +43,7 @@ local function listen(routeMap)
 	end)
 	routeMap:On("ROOM_CHANGED", addon.Panel.Refresh)
 	routeMap:On("SHOWN_CHANGED", addon.Panel.Refresh)
+	addon.RouteMapButtons.Attach(routeMap)
 end
 
 local events = CreateFrame("Frame")

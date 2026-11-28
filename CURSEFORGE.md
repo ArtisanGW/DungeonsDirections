@@ -13,7 +13,7 @@ GNU General Public License version 3 (GPLv3)
 
 # Description
 
-Inside a dungeon, type /rdir: a small window tells you the way to the next stop of the route, as you would tell a friend:
+Inside a dungeon, the route map of Forever Dungeon Routes opens, and with it a small window that tells you the way to the next stop of the route, as you would tell a friend:
 - Ahead, 40 yd
 - Right, 25 yd, into the Mast Room
 - Down to Maximum Security
@@ -33,6 +33,8 @@ Inside dungeons the game tells addons neither where you stand nor which way you 
 
 [![Support me on Ko-fi](https://images.weserv.nl/?url=storage.ko-fi.com/cdn/kofi5.png&h=36)](https://ko-fi.com/artisangw)
 
-Commands and bindings:
-- /rdir opens and closes the window
+Ways to open it:
+- With the route map, by itself
+- The map icon in the route map's window and small map
+- /rdir, or the AddOns menu
 - Key bindings, under AddOns: Show directions, Next stop, Previous stop
