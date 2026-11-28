@@ -3,6 +3,13 @@ local _, addon = ...
 -- Starts the addon: saved settings, the chat command, the key bindings, the AddOns menu entry, the
 -- route map's icons, and a fresh panel whenever the route map reports a kill, another dungeon or
 -- another route.
+--
+-- Files, one job each (in the .toc's load order):
+--   Directions.lua                     a route turned into directions: "Right, 25 yd"
+--   Guide.lua                          which stop of the route comes next, and what to read for it
+--   Panel.lua                          the small window with the step to walk
+--   RouteMapButtons.lua                the map icon in the route map's windows
+--   ForeverDungeonRoutesCompanion.lua  saved settings, the chat command, key bindings, events
 
 local function report(message)
 	print("|cffffd100Forever Dungeon Routes Companion:|r " .. message)
