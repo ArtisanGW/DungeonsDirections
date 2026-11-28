@@ -129,6 +129,42 @@ do
 	check(lines[2] == "Head north, 40 yd", "then the compass way (" .. tostring(lines[2]) .. ")")
 end
 
+do
+	-- the step follows the kills, Previous and Next look around until the next kill
+	assert(loadfile("Guide.lua"))("RouteDirections", addon)
+	local Guide = addon.Guide
+	local done = {}
+	local testRoute = route({ { kind = "main", floor = FLOOR, t0 = 0, pts = { 0.5, 0.9, 0.5, 0.5, 0.5, 0.3, 0.5, 0.1 } } },
+		{ { kind = "boss", floor = FLOOR, x = 0.5, y = 0.5, name = "First", note = "Pull back" },
+		  { kind = "optional", floor = FLOOR, x = 0.5, y = 0.3, name = "Middle" },
+		  { kind = "boss", floor = FLOOR, x = 0.5, y = 0.1, name = "Last" } })
+	_G.ForeverDungeonRoutes = {
+		currentKey = "test", Floors = floors, MAP_W = 1002, MAP_H = 668,
+		GetActiveRoute = function() return testRoute end,
+		IsStopDone = function(_, _, _, index) return done[index] == true end,
+		GetKeyName = function() return "Test Dungeon" end,
+		GetStopName = function(_, stop) return stop.name end,
+		GetFloorName = function(_, floor) return "Floor " .. floor end,
+		LocText = function(entry, field) return entry[field] end,
+	}
+	local step = Guide.Describe()
+	check(step.step == 1 and step.stop == "First" and step.lines[1] == "Ahead, 40 yd", "before any kill: the first stop")
+	check(step.note == "Pull back" and step.dungeon == "Test Dungeon" and step.steps == 3, "note, dungeon and count")
+	done[1] = true
+	step = Guide.Describe()
+	check(step.step == 2 and step.lines[1] == "Ahead (north), 20 yd", "after the first kill: on from the boss")
+	Guide.Move(1)
+	check(Guide.Step() == 3, "Next looks one ahead")
+	Guide.Move(5)
+	check(Guide.Step() == 3, "Next stops at the last stop")
+	done[3] = true
+	Guide.FollowKills()
+	check(Guide.Step() == 3, "after the last kill: the last stop")
+	_G.ForeverDungeonRoutes.currentKey = nil
+	check(Guide.Describe() == nil, "no dungeon: nothing to show")
+	_G.ForeverDungeonRoutes = nil
+end
+
 -- Every route of an installed Forever Dungeon Routes: directions for each step without an error.
 local folder = os.getenv("FDR_FOLDER")
 	or "/var/mnt/data/Jeux - Installations/World of Warcraft/_forever_/Interface/AddOns/ForeverDungeonRoutes"
