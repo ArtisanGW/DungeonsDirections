@@ -192,6 +192,51 @@ do
 	_G.ForeverDungeonRoutes = nil
 end
 
+-- The sketch of a step: seen from above, up is the way you face at the step's start.
+local function shapeFor(testRoute, fromStop, toStop)
+	local trail = Directions.BuildTrail(testRoute, floors, 1002, 668)
+	local matches = Directions.MatchStops(trail, testRoute, floors, 1002, 668)
+	return Directions.LegShape(trail, fromStop and matches[fromStop], matches[toStop])
+end
+local function near(point, x, y) return math.abs(point.x - x) < 1 and math.abs(point.y - y) < 1 end
+
+do
+	-- start in the south facing north: 400 yards ahead, then 300 to the right
+	local testRoute = route({ { kind = "main", floor = BIG, t0 = 0, pts = { 0.1, 0.9, 0.1, 0.5, 0.4, 0.5 } } },
+		{ { kind = "boss", floor = BIG, x = 0.4, y = 0.5, name = "Boss" } })
+	local shape = shapeFor(testRoute, nil, 1)
+	local run = shape.runs[1]
+	check(#shape.runs == 1 and #run == 3, "sketch: one run, three corners")
+	check(near(run[1], 0, 0) and near(run[2], 0, 400) and near(run[3], 300, 400),
+		"sketch: ahead then right, from the start")
+	check(near(shape.stop, 300, 400) and shape.inYards, "sketch: the stop at the end, in yards")
+
+	-- the route heading east first: still drawn ahead, east turned up
+	testRoute = route({ { kind = "main", floor = BIG, t0 = 0, pts = { 0.1, 0.5, 0.5, 0.5, 0.5, 0.2 } } },
+		{ { kind = "boss", floor = BIG, x = 0.5, y = 0.2, name = "Boss" } })
+	run = shapeFor(testRoute, nil, 1).runs[1]
+	check(near(run[2], 0, 400) and near(run[3], -300, 400), "sketch: east turned up, then north is left")
+end
+
+do
+	-- after a stop: up is the way you came in, even when the next step starts going back
+	local testRoute = route({ { kind = "main", floor = BIG, t0 = 0, pts = { 0.1, 0.9, 0.1, 0.5, 0.4, 0.5 } } },
+		{ { kind = "boss", floor = BIG, x = 0.1, y = 0.5, name = "First" },
+			{ kind = "boss", floor = BIG, x = 0.4, y = 0.5, name = "Second" } })
+	local run = shapeFor(testRoute, 1, 2).runs[1]
+	check(near(run[1], 0, 0) and near(run[#run], 300, 0), "sketch after a stop: came in going north, east is right")
+end
+
+do
+	-- a step over two floors: one run each
+	local testRoute = route({ { kind = "main", floor = FLOOR, t0 = 0, pts = { 0.5, 0.9, 0.5, 0.5 } },
+		{ kind = "main", floor = 2, t0 = 1, pts = { 0.5, 0.5, 0.5, 0.1 } } },
+		{ { kind = "boss", floor = 2, x = 0.5, y = 0.1, name = "Boss" } })
+	local shape = shapeFor(testRoute, nil, 1)
+	check(#shape.runs == 2 and near(shape.runs[2][#shape.runs[2]], 0, 80), "sketch: a run per floor, 80 yd ahead")
+	check(Directions.LegShape({}, nil, nil) == nil, "sketch: nothing with no line")
+end
+
 -- Every route of an installed Forever Dungeon Routes: directions for each step without an error.
 local folder = os.getenv("FDR_FOLDER")
 	or "/var/mnt/data/Jeux - Installations/World of Warcraft/_forever_/Interface/AddOns/ForeverDungeonRoutes"
@@ -215,6 +260,12 @@ if floorsChunk then
 						local previous = matches[stopIndex - 1]
 						Directions.Leg(trail, previous, matches[stopIndex],
 							{ links = testRoute.links, floorName = tostring })
+						local shape = Directions.LegShape(trail, previous, matches[stopIndex])
+						for _, run in ipairs(shape.runs) do
+							for _, point in ipairs(run) do
+								assert(point.x == point.x and point.y == point.y, "sketch point is not a number")
+							end
+						end
 						legs = legs + 1
 					elseif testRoute.stops[stopIndex].kind == "boss" then
 						unmatched = unmatched + 1

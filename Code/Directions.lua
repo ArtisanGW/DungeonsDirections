@@ -422,3 +422,66 @@ function Directions.Leg(trail, fromMatch, toMatch, context)
 	if #texts == 0 then texts[1] = "Close by" end
 	return texts
 end
+
+-- One step of the route as a drawing seen from above, turned so that up is the way you face at its
+-- start: after a stop the way you came in, at the route start (or when that is unknown) the way the
+-- route goes. Inside dungeons the game gives no position, so the drawing doesn't follow you: it is
+-- the shape of the way, from the start of the step. Returns nil when there is no line, else
+-- { runs = { { { x = right, y = ahead }, ... }, ... }, stop = { x, y }, inYards }: one run per
+-- piece of the route (a floor, stairs), in yards (map pixels where the floor has no world position)
+-- from the start.
+function Directions.LegShape(trail, fromMatch, toMatch)
+	if not toMatch or #trail == 0 then return nil end
+	local startIndex, endIndex = fromMatch and fromMatch.index or 1, toMatch.index
+	local direction = endIndex >= startIndex and 1 or -1
+	local start = trail[startIndex]
+
+	local pieces, piece = {}, nil
+	for i = startIndex, endIndex, direction do
+		local point = trail[i]
+		if not piece or point.piece ~= piece.piece then
+			piece = { piece = point.piece, points = {} }
+			pieces[#pieces + 1] = piece
+		end
+		piece.points[#piece.points + 1] = point
+	end
+	if toMatch.side then
+		pieces[#pieces + 1] = { points = toMatch.side }
+	elseif toMatch.offRoute then
+		pieces[#pieces + 1] = { points = { trail[endIndex], { east = toMatch.east, north = toMatch.north } } }
+	end
+
+	local headingEast, headingNorth
+	if fromMatch and direction == 1 and not (fromMatch.side or fromMatch.offRoute) then
+		headingEast, headingNorth = arrivalHeading(trail, startIndex)
+	end
+	if not headingEast then
+		local firstPoints = pieces[1].points
+		local ahead = firstPoints[#firstPoints]
+		for _, point in ipairs(firstPoints) do
+			if distance(start, point) >= LOOK_BACK_YARDS then
+				ahead = point
+				break
+			end
+		end
+		headingEast, headingNorth = ahead.east - start.east, ahead.north - start.north
+	end
+	local length = math.sqrt(headingEast * headingEast + headingNorth * headingNorth)
+	if length == 0 then
+		headingEast, headingNorth, length = 0, 1, 1 -- no way to face: north up
+	end
+	headingEast, headingNorth = headingEast / length, headingNorth / length
+
+	-- ahead along the heading, right across it
+	local function turned(point)
+		local east, north = point.east - start.east, point.north - start.north
+		return { x = east * headingNorth - north * headingEast, y = east * headingEast + north * headingNorth }
+	end
+	local runs = {}
+	for _, each in ipairs(pieces) do
+		local run = {}
+		for _, corner in ipairs(simplify(each.points, SIMPLIFY_YARDS)) do run[#run + 1] = turned(corner) end
+		runs[#runs + 1] = run
+	end
+	return { runs = runs, stop = turned({ east = toMatch.east, north = toMatch.north }), inYards = start.inYards }
+end
