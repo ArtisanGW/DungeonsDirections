@@ -204,13 +204,15 @@ end
 -- Nil with no run, and while the window reads a dungeon picked in its list.
 function Guide.RunTimes()
 	local routeMap = Guide.RouteMap()
-	if pickedKey or not routeMap then return nil end
+	if not routeMap then return nil end
 	if not routeMap.currentKey then
+		-- outside, the window reads the dungeon you left as one picked in its list
 		if not routeMap.GetLeftRun then return nil end
-		local _, started, finished = routeMap:GetLeftRun()
+		local leftKey, started, finished = routeMap:GetLeftRun()
+		if pickedKey and pickedKey ~= leftKey then return nil end
 		return started, finished
 	end
-	if not routeMap.GetRunTimes then return nil end
+	if pickedKey or not routeMap.GetRunTimes then return nil end
 	local started, finished = routeMap:GetRunTimes(routeMap.currentKey)
 	return started, finished
 end

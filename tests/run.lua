@@ -231,6 +231,11 @@ do
 	routeMap0.currentKey = nil
 	routeMap0.GetLeftRun = function() return "test", 900, nil end
 	check(Guide.RunTimes() == 900, "run time: outside, the run left a short while ago (dead, running back)")
+	Guide.Pick("test")
+	check(Guide.RunTimes() == 900, "run time: outside, the window reading the dungeon left keeps its run")
+	Guide.Pick("other")
+	check(Guide.RunTimes() == nil, "run time: outside, another dungeon read: no run")
+	Guide.Pick(nil)
 	routeMap0.GetLeftRun = nil
 
 	-- the dungeon list: the dungeons with a route by level, a tick for your level; a pick is read
@@ -1142,8 +1147,6 @@ do
 	check(Panel.NOTE_SIZE == 11, "note: 11 px at the default text size")
 	check(Panel.DrawingGap(16) == 8 + 2 * 16 and Panel.DrawingGap(24) - Panel.DrawingGap(16) == 16,
 		"drawing: two turn lines of room more before the turns, following the text size")
-	check(Panel.ShowsFieldNote(false, false) and not Panel.ShowsFieldNote(true, false) and Panel.ShowsFieldNote(true, true),
-		"note: on the turns, not on boss tips, but always in the options preview")
 	local previewStep = { step = addon.Guide.PREVIEW_STEP, lines = {} }
 	check(addon.FieldNotes.For(previewStep, addon.Guide.PREVIEW_KEY, {}) == addon.FieldNotes.LORE.ragefire[2]
 		and addon.FieldNotes.For(previewStep, addon.Guide.PREVIEW_KEY, { fieldNote = false }) == nil,

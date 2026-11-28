@@ -134,11 +134,6 @@ function Panel.DrawingGap(turnLineHeight)
 	return TEXT_GAP + DRAWING_GAP_LINES * turnLineHeight
 end
 
--- Whether a page has Brann's note: the turns have it, boss tips don't, the options preview always.
-function Panel.ShowsFieldNote(tipsShown, isPreview)
-	return isPreview or not tipsShown
-end
-
 -- The font picked in Options for the boss tips and the note of Brann (its number in TIPS_FONTS).
 function Panel.TipsFont()
 	return Panel.TIPS_FONTS[addon.settings.tipsFont or 1] or Panel.TIPS_FONTS[1]
@@ -564,11 +559,9 @@ function Panel.Refresh()
 	local tips = addon.BossTips.For(step, estimate)
 	if tips then tips = addon.BossTips.Bulleted(tips) end
 	if bossRead then
-		tips = { bossRead.name }
+		-- the boss name is the page title already
 		local points = addon.BossTips.Of(bossRead.encounters, bossRead.note)
-		for _, point in ipairs(points and addon.BossTips.Bulleted(points) or { NO_TIPS }) do
-			tips[#tips + 1] = point
-		end
+		tips = points and addon.BossTips.Bulleted(points) or { NO_TIPS }
 	end
 	sizeTexts(tips ~= nil)
 	frame.Tip:SetShown(tips ~= nil)
@@ -605,10 +598,8 @@ function Panel.Refresh()
 	frame.Lines:SetText(table.concat(numbered, "\n"))
 	local note = not tips and step.note -- the tips are the note
 	frame.Note:SetText(note or "")
-	-- Brann's note under the turns, then his signature; on a boss page the signature alone. The
-	-- options preview shows the note under its boss tips, so its options show at once.
-	local fieldNote = Panel.ShowsFieldNote(tips ~= nil, step.preview == true)
-		and addon.FieldNotes.For(step, step.key, addon.settings) or nil
+	-- Brann's note under the turns or the boss tips, then his signature
+	local fieldNote = addon.FieldNotes.For(step, step.key, addon.settings)
 	local signed = addon.settings.fieldNote ~= false and (fieldNote ~= nil or tips ~= nil)
 	local linesShown = not tips or #tips > 1
 	local lastText = (note and frame.Note) or (linesShown and frame.Lines) or frame.Tip
