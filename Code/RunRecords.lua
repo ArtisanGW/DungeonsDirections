@@ -25,7 +25,8 @@ function RunRecords.Seal(record)
 	local parts = { SALT, tostring(record.dungeon), tostring(record.character), tostring(record.started),
 		tostring(record.finished), tostring(record.group), tostring(record.build) }
 	for _, kill in ipairs(type(record.kills) == "table" and record.kills or {}) do
-		parts[#parts + 1] = tostring(type(kill) == "table" and kill.stop) .. "@" .. tostring(type(kill) == "table" and kill.at)
+		local isKill = type(kill) == "table"
+		parts[#parts + 1] = tostring(isKill and kill.stop) .. "@" .. tostring(isKill and kill.at)
 	end
 	local text = table.concat(parts, "|")
 	return ("%08x%08x"):format(hash(text, 31), hash(text, 131))
