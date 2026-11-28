@@ -5,9 +5,9 @@ local _, addon = ...
 -- walk. Drawn as a pencil sketch on the panel's parchment: the way's corners cut round (SMOOTH_PASSES)
 -- and drawn in two strokes, the second wavering a little beside the first, as a hand draws. The start
 -- is a ring, the stop the boss icon picked in Options (a skull by default) or a square in its kind's
--- colour; the colours of the way, the start and the guess are picked in Options too. With "Guess where you are" on (Progress.lua) the
--- walked part fades and the drawing zooms in on the rest of the way, keeping KEEP_BEHIND_YARDS behind
--- the guess in sight in case the guess is wrong. The guess's mark is the "You are here icon" picked
+-- colour; the colours of the way, the start and the guess are picked in Options too. With "Guess
+-- where you are" on (Progress.lua) the walked part fades and the drawing zooms in on the rest of the
+-- way, keeping KEEP_BEHIND_YARDS behind the guess in sight in case the guess is wrong. The guess's mark is the "You are here icon" picked
 -- in Options (HERE_ICONS): a dot, a dot in your class's colour with a ring, a stick figure, a
 -- pixel-art adventurer with the head of your race, or your class's icon from the Jiberish Icons
 -- addon. Two of them move (Figures.lua has their frames): the running stick figure and the hero run
