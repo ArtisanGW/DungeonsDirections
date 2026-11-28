@@ -25,7 +25,7 @@ When a boss dies, the window moves on to the next stop by itself, starting from 
 The window shows:
 - The dungeon and the step, such as 3/8
 - The next stop and the room you are in
-- A drawing of the way, seen from above: up is the way you face at the start of the step
+- A drawing of the way in pencil, seen from above: up is the way you face at the start of the step. Its colors and the boss icon are yours to pick in Options
 - The turns, with yards and the rooms you enter
 - The stop's note from the route
 - Previous, Next and Map buttons

@@ -479,6 +479,23 @@ do
 	check(short > 100, "short lines for " .. short .. " boss fights")
 end
 
+-- The drawing's pencil: straight strokes with round corners, ends and yards kept.
+do
+	local zigzag = {}
+	for i = 0, 20 do zigzag[#zigzag + 1] = { x = i * 2, y = (i % 2) * 0.5, yards = i * 2 } end
+	zigzag[#zigzag + 1] = { x = 40, y = 30, yards = 70 }
+	local smooth = addon.Sketch.Smooth(zigzag)
+	local ends = smooth[1].x == 0 and smooth[1].y == 0 and smooth[#smooth].x == 40 and smooth[#smooth].y == 30
+	local rising, flat = true, true
+	for i = 2, #smooth do
+		rising = rising and smooth[i].yards >= smooth[i - 1].yards
+		if smooth[i].x < 20 then flat = flat and smooth[i].y == 0 end
+	end
+	check(ends and rising, "pencil: both ends kept, yards still rise")
+	check(flat, "pencil: a small zigzag drawn straight")
+	check(#smooth > 4, "pencil: the corner drawn round")
+end
+
 -- The routes built in, without Forever Dungeon Routes: the same calls Guide.lua makes on it.
 do
 	local game = { instanceID = nil, zoneText = "", now = 1000, handlers = nil }

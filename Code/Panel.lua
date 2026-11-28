@@ -200,7 +200,7 @@ function Panel.Refresh()
 		local lineEnd = starts and (starts[index + 1] or step.shape.length)
 		if index == current then
 			-- the line you are probably on, in the guess's colour; the yards left on it once the guess is close
-			local guessColor = addon.Sketch.GUESS_COLOR
+			local guessColor = addon.Sketch.Color("guessColor")
 			local left = estimate.tight and (", %d yd left"):format(math.max(5, math.floor(yardsLeft / 5 + 0.5) * 5)) or ""
 			numbered[index] = ("|cff%02x%02x%02x%s%s|r"):format(guessColor[1] * 255, guessColor[2] * 255,
 				guessColor[3] * 255, numbered[index], left)

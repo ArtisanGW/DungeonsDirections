@@ -2,8 +2,10 @@ local _, addon = ...
 
 -- The drawing of the step in the panel: the way to the stop seen from above, up the way you face at
 -- the step's start (Directions.LegShape). It is a map, not a line on the floor: it stays put while you
--- walk. Drawn in ink on the panel's parchment: the way in brown, the start an ochre ring, the stop a
--- skull (a boss) or a square in its kind's colour. With "Guess where you are" on (Progress.lua) the
+-- walk. Drawn as a pencil sketch on the panel's parchment: the way's corners cut round (SMOOTH_PASSES)
+-- and drawn in two strokes, the second wavering a little beside the first, as a hand draws. The start
+-- is a ring, the stop the boss icon picked in Options (a skull by default) or a square in its kind's
+-- colour; the colours of the way, the start and the guess are picked in Options too. With "Guess where you are" on (Progress.lua) the
 -- walked part fades and the drawing zooms in on the rest of the way, keeping KEEP_BEHIND_YARDS behind
 -- the guess in sight in case the guess is wrong.
 
@@ -12,20 +14,47 @@ addon.Sketch = Sketch
 
 local HEIGHT = 140
 local MARGIN = 12      -- room for the marks at the edges
-local THICKNESS = 2.5
+local THICKNESS = 2
 local START_RADIUS = 5
--- inks on parchment
-local ROUTE_INK = { 0.25, 0.15, 0.05 }
-local START_INK = { 0.55, 0.35, 0.05 }
-local TEAL_INK = { 0, 0.38, 0.36 } -- the guess, and where you probably are
-Sketch.GUESS_COLOR = TEAL_INK
+-- the pencil: a second, thinner stroke beside the first, PENCIL_WAVER pixels off at most
+local PENCIL_ALPHA, PENCIL_SECOND_ALPHA, PENCIL_SECOND_THICKNESS, PENCIL_WAVER = 0.85, 0.35, 1.2, 0.8
+local SMOOTH_TOLERANCE = 1.5 -- yards: wiggles smaller than this become straight strokes
+local SMOOTH_PASSES = 3      -- then each pass cuts every corner (Chaikin): 3 passes draw it round
+-- Options' colours, as the settings page's swatches keep them ("AARRGGBB"): the way (graphite), the
+-- start (ochre) and where you probably are (teal, also the line you are on in the list)
+Sketch.COLOR_DEFAULTS = { routeColor = "FF3D3833", startColor = "FF8C590D", guessColor = "FF00615C" }
+-- the boss icons Options offers, the first by default: a file or an atlas
+Sketch.BOSS_ICONS = {
+	{ name = "Skull", file = "Interface\\TargetingFrame\\UI-RaidTargetingIcon_8" },
+	{ name = "Cross", file = "Interface\\TargetingFrame\\UI-RaidTargetingIcon_7" },
+	{ name = "Star", file = "Interface\\TargetingFrame\\UI-RaidTargetingIcon_1" },
+	{ name = "Circle", file = "Interface\\TargetingFrame\\UI-RaidTargetingIcon_2" },
+	{ name = "Diamond", file = "Interface\\TargetingFrame\\UI-RaidTargetingIcon_3" },
+	{ name = "Triangle", file = "Interface\\TargetingFrame\\UI-RaidTargetingIcon_4" },
+	{ name = "Moon", file = "Interface\\TargetingFrame\\UI-RaidTargetingIcon_5" },
+	{ name = "Square", file = "Interface\\TargetingFrame\\UI-RaidTargetingIcon_6" },
+	{ name = "Elite", atlas = "VignetteKillElite" },
+	{ name = "Kill", atlas = "VignetteKill" },
+	{ name = "Boss", atlas = "worldquest-icon-boss" },
+	{ name = "Dungeon", atlas = "questlog-questtypeicon-dungeon" },
+}
 -- the stop's kind, here and on the panel's stop name; other stops in the parchment's title ink
 Sketch.KIND_COLORS = { optional = { 0.10, 0.30, 0.60 }, rare = { 0.35, 0.35, 0.35 } }
+
+-- An Options colour as { r, g, b }.
+function Sketch.Color(key)
+	local color = CreateColorFromHexString(addon.settings[key] or Sketch.COLOR_DEFAULTS[key])
+	return { color.r, color.g, color.b }
+end
+
+-- The boss icon picked in Options (its number in BOSS_ICONS).
+function Sketch.BossIcon()
+	return Sketch.BOSS_ICONS[addon.settings.bossIcon or 1] or Sketch.BOSS_ICONS[1]
+end
 local WALKED_ALPHA = 0.3     -- the part of the way behind the guess
 local KEEP_BEHIND_YARDS = 40 -- the way behind the guess still in the drawing
 local MIN_FIT_YARDS = 30     -- the drawing never zooms in closer than this many yards across
 local MARK_SIZE = 14
-local SKULL = "Interface\\TargetingFrame\\UI-RaidTargetingIcon_8"
 local SPAN_THICKNESS = 5 -- where you probably are (Progress.lua): the route drawn thicker there
 local SPAN_ALPHA = 0.35
 local GUESS_SIZE = 14
@@ -44,7 +73,6 @@ function Sketch.Create(parent, width)
 	canvas.guess = canvas:CreateTexture(nil, "OVERLAY")
 	canvas.guess:SetAtlas(GUESS_ATLAS)
 	canvas.guess:SetSize(GUESS_SIZE, GUESS_SIZE)
-	canvas.guess:SetVertexColor(TEAL_INK[1], TEAL_INK[2], TEAL_INK[3])
 	return canvas
 end
 
@@ -62,6 +90,48 @@ local function line(canvas, used, color, pool, thickness, layer, alpha)
 	made:SetColorTexture(color[1], color[2], color[3], alpha or 1)
 	made:Show()
 	return made
+end
+
+-- The points to keep from first to last: the one farthest from the straight line between them, when
+-- farther than SMOOTH_TOLERANCE, and so on each side (Douglas-Peucker).
+local function straighten(points, first, last, kept)
+	local fromX, fromY = points[first].x, points[first].y
+	local stepX, stepY = points[last].x - fromX, points[last].y - fromY
+	local length = math.sqrt(stepX * stepX + stepY * stepY)
+	local farthest, farthestGap = nil, SMOOTH_TOLERANCE
+	for i = first + 1, last - 1 do
+		local gapX, gapY = points[i].x - fromX, points[i].y - fromY
+		local gap = length > 0 and math.abs(gapX * stepY - gapY * stepX) / length or math.sqrt(gapX * gapX + gapY * gapY)
+		if gap > farthestGap then farthest, farthestGap = i, gap end
+	end
+	if farthest then
+		straighten(points, first, farthest, kept)
+		straighten(points, farthest, last, kept)
+	else
+		kept[#kept + 1] = points[last]
+	end
+end
+
+-- The way as a hand draws it: wiggles smaller than SMOOTH_TOLERANCE straightened, then each corner
+-- cut SMOOTH_PASSES times (a quarter and three quarters along each piece); both ends stay. Each point
+-- keeps its yards along the step.
+function Sketch.Smooth(points)
+	if #points < 3 then return points end
+	local kept = { points[1] }
+	straighten(points, 1, #points, kept)
+	local function mix(from, to, share)
+		return { x = from.x + (to.x - from.x) * share, y = from.y + (to.y - from.y) * share,
+			yards = from.yards + (to.yards - from.yards) * share }
+	end
+	for _ = 1, SMOOTH_PASSES do
+		local cut = { kept[1] }
+		for i = 1, #kept - 1 do
+			if i > 1 then cut[#cut + 1] = mix(kept[i], kept[i + 1], 0.25) end
+			cut[#cut + 1] = i < #kept - 1 and mix(kept[i], kept[i + 1], 0.75) or kept[#kept]
+		end
+		kept = cut
+	end
+	return kept
 end
 
 -- A point "yards" along the segment from-to (both with yards).
@@ -122,17 +192,29 @@ function Sketch.Draw(canvas, shape, kind, estimate)
 	canvas.place = place
 	canvas.offsetX, canvas.offsetY, canvas.scale, canvas.from = offsetX, offsetY, scale, from
 
+	local routeColor = Sketch.Color("routeColor")
 	local walkedTo = estimate and estimate.low or 0
 	local used = 0
+	-- the second stroke wavers beside the first by the yards along, so it stays put between drawings
+	local function waver(point) return PENCIL_WAVER * math.sin(point.yards * 0.9) end
 	local function draw(first, last, alpha)
-		used = used + 1
-		local drawn = line(canvas, used, ROUTE_INK, nil, nil, nil, alpha)
 		local firstX, firstY = place(first)
 		local lastX, lastY = place(last)
+		used = used + 1
+		local drawn = line(canvas, used, routeColor, nil, THICKNESS, nil, alpha * PENCIL_ALPHA)
 		drawn:SetStartPoint("BOTTOMLEFT", canvas, firstX, firstY)
 		drawn:SetEndPoint("BOTTOMLEFT", canvas, lastX, lastY)
+		local length = math.sqrt((lastX - firstX) ^ 2 + (lastY - firstY) ^ 2)
+		if length > 0 then
+			local acrossX, acrossY = -(lastY - firstY) / length, (lastX - firstX) / length
+			used = used + 1
+			local second = line(canvas, used, routeColor, nil, PENCIL_SECOND_THICKNESS, nil, alpha * PENCIL_SECOND_ALPHA)
+			second:SetStartPoint("BOTTOMLEFT", canvas, firstX + acrossX * waver(first), firstY + acrossY * waver(first))
+			second:SetEndPoint("BOTTOMLEFT", canvas, lastX + acrossX * waver(last), lastY + acrossY * waver(last))
+		end
 	end
-	for _, run in ipairs(shape.runs) do
+	for _, rawRun in ipairs(shape.runs) do
+		local run = Sketch.Smooth(rawRun)
 		for i = 2, #run do
 			local before, point = run[i - 1], run[i]
 			-- the part out of sight is left out, the walked part faded
@@ -147,16 +229,17 @@ function Sketch.Draw(canvas, shape, kind, estimate)
 	end
 	if from == 0 then
 		local startX, startY = place({ x = 0, y = 0 })
-		used = ring(canvas, canvas.lines, used, startX, startY, START_RADIUS, START_INK, THICKNESS)
+		used = ring(canvas, canvas.lines, used, startX, startY, START_RADIUS, Sketch.Color("startColor"), THICKNESS)
 	end
 	for i = used + 1, #canvas.lines do canvas.lines[i]:Hide() end
 
 	local mark = canvas.mark
 	if kind == "boss" then
-		mark:SetTexture(SKULL)
+		local icon = Sketch.BossIcon()
+		if icon.atlas then mark:SetAtlas(icon.atlas) else mark:SetTexture(icon.file) end
 		mark:SetVertexColor(1, 1, 1)
 	else
-		local color = Sketch.KIND_COLORS[kind] or ROUTE_INK
+		local color = Sketch.KIND_COLORS[kind] or routeColor
 		mark:SetColorTexture(color[1], color[2], color[3], 1)
 	end
 	mark:SetSize(kind == "boss" and MARK_SIZE or MARK_SIZE / 2, kind == "boss" and MARK_SIZE or MARK_SIZE / 2)
@@ -170,17 +253,19 @@ function Sketch.Mark(canvas, shape, estimate)
 	local used = 0
 	local shown = estimate ~= nil and canvas.place ~= nil
 	if shown then
-		local path = shape.path
+		local guessColor = Sketch.Color("guessColor")
+		local path = Sketch.Smooth(shape.path)
 		for i = 2, #path do
 			local before, point = path[i - 1], path[i]
 			local first, last = math.max(before.yards, estimate.low), math.min(point.yards, estimate.high)
 			if point.yards > before.yards and first < last then
 				used = used + 1
-				local drawn = line(canvas, used, TEAL_INK, canvas.spanLines, SPAN_THICKNESS, "ARTWORK", SPAN_ALPHA)
+				local drawn = line(canvas, used, guessColor, canvas.spanLines, SPAN_THICKNESS, "ARTWORK", SPAN_ALPHA)
 				drawn:SetStartPoint("BOTTOMLEFT", canvas, canvas.place(along(before, point, first)))
 				drawn:SetEndPoint("BOTTOMLEFT", canvas, canvas.place(along(before, point, last)))
 			end
 		end
+		canvas.guess:SetVertexColor(guessColor[1], guessColor[2], guessColor[3])
 		canvas.guess:ClearAllPoints()
 		local alongX, alongY = addon.Directions.PointAt(shape, estimate.yards)
 		local guessX, guessY = canvas.place({ x = alongX, y = alongY })
