@@ -6,7 +6,7 @@ local _, addon = ...
 --                  the title, the close button on the corner;
 --   the strip      under it: the step count in a small box ("Step 1/4"), and at the right the gear
 --                  that opens the options, then the arrow that opens the dungeon list;
---   the page       the game's collections background (a dark tile with ornate corners) with a page
+--   the page       a blue background (the game's Communities list column) with a page
 --                  of quest parchment laid on it (in the player's quest text contrast, with the quest
 --                  log's inks): the stop, the room you are in, a drawing of the way (Sketch.lua), a
 --                  divider under it, the numbered lines of the way there (at a boss: what to do in its fight,
@@ -20,7 +20,7 @@ local _, addon = ...
 -- drawing too); the place is kept.
 -- The dungeon list: a second window on the right side, hidden until the strip's arrow opens it:
 -- "Dungeons" in its title bar, the My level box (kept in the settings) in its strip, and on
--- parchment filling the rest (no collections background there) every dungeon that has a route
+-- parchment filling the rest (no blue background there) every dungeon that has a route
 -- with its levels, by level; with My
 -- level on, only those of your level. A dungeon picked there is read from its first stop
 -- (Guide.Pick), whether you are in a dungeon or not.
@@ -33,15 +33,16 @@ local Panel = {}
 addon.Panel = Panel
 
 local WIDTH, PADDING, BUTTON_HEIGHT, BUTTON_GAP, ARROW_SIZE, OPTIONS_SIZE = 300, 14, 20, 4, 28, 18
--- The shell around a page, in pixels: the title bar and strip above the collections background
+-- The shell around a page, in pixels: the title bar and strip above the blue background
 -- (as the game's own windows have them), the band under it, and the background's edges from the
 -- shell's. SURROUND: how far the background shows around the page.
 local HEADER, BOTTOM_BAND, BACKGROUND_LEFT, BACKGROUND_RIGHT = 60, 36, 4, 6
--- So the background's ornate corners end before the page's own border starts, with a little of the
--- dark tile between them: the corner art (collections-background-corner) reaches 31 px in from the
--- tile's corner, the tile starts 4 px inside the background, the page's border hangs up to 7 px
--- outside the page, and 5 px of tile show between the two.
-local SURROUND = 31 + 4 + 7 + 5
+-- How far the blue background shows around the page: the gap the player picked in game.
+local SURROUND = 47
+-- The background: the blue of the game's Communities list column (CommunitiesList.xml, its Bg), the
+-- part of the picture it shows, as left, right, top and bottom shares.
+local BLUE_BACKGROUND = "Interface\\Common\\bluemenu-main"
+local BLUE_BACKGROUND_PART = { 0.00390625, 0.82421875, 0.18554688, 0.58984375 }
 local DRAWING_DIVIDER_SHARE = 0.7 -- the divider under the drawing, as a share of the one under the stop
 local STRIP_Y = -41 -- the middle of the strip, from the shell's top
 local STEP_BOX_LEFT, STEP_BOX_WIDTH, STEP_BOX_HEIGHT = 66, 110, 22
@@ -155,7 +156,7 @@ local function arrow(page, onClick)
 	return made
 end
 
--- In a shell (one of the game's windows: title bar, strip), the game's collections background from
+-- In a shell (one of the game's windows: title bar, strip), the blue background from
 -- under the strip down to "bottomBand" pixels above the bottom, and on it a page of the quest log
 -- "width" wide: its parchment (in the player's quest text contrast) and border. The background
 -- shows SURROUND pixels around the page. The shell is as wide as that takes; its height follows the
@@ -163,8 +164,9 @@ end
 local function makePage(shell, width, bottomBand)
 	shell.bottomBand = bottomBand
 	shell:SetWidth(BACKGROUND_LEFT + SURROUND + width + SURROUND + BACKGROUND_RIGHT)
-	local background = CreateFrame("Frame", nil, shell, "CollectionsBackgroundTemplate")
-	background:ClearAllPoints()
+	local background = shell:CreateTexture(nil, "BACKGROUND", nil, -5)
+	background:SetTexture(BLUE_BACKGROUND)
+	background:SetTexCoord(unpack(BLUE_BACKGROUND_PART))
 	background:SetPoint("TOPLEFT", BACKGROUND_LEFT, -HEADER)
 	background:SetPoint("BOTTOMRIGHT", -BACKGROUND_RIGHT, bottomBand)
 	local page = CreateFrame("Frame", nil, shell)
@@ -231,7 +233,7 @@ local function buildList()
 	list:EnableMouse(true)
 	list.TitleContainer.TitleText:SetText("Dungeons")
 	-- its page: parchment filling the panel under the strip, in one of the game's insets (no
-	-- collections background here)
+	-- blue background here)
 	list:SetSize(LIST_LEFT + LIST_WIDTH + BACKGROUND_RIGHT, HEADER + LIST_HEIGHT + BACKGROUND_RIGHT)
 	local page = CreateFrame("Frame", nil, list, "InsetFrameTemplate")
 	page:SetPoint("TOPLEFT", LIST_LEFT, -HEADER)
