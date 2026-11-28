@@ -1,7 +1,8 @@
 local _, addon = ...
 
 -- The small window with the step to walk: dungeon and step count, the stop, a drawing of the way
--- (Sketch.lua), the numbered lines of the way there, the stop's note, and Previous / Next / Map. With
+-- (Sketch.lua), the numbered lines of the way there (at a boss: what to do in its fight, BossTips.lua),
+-- the stop's note, and Previous / Next / Map. With
 -- "Guess where you are" on, also Turn back / Next turn, and a click on the drawing sets the guess
 -- there. Drag to move (on the drawing too); the place is kept. Drawn in the route map's window style
 -- (its StyleBox, ThemeText and StyleButton), which also restyles it when the player picks another
@@ -104,6 +105,7 @@ local function build()
 		sketch.pressedX = nil
 		if moved <= CLICK_MOVE_PIXELS * sketch:GetEffectiveScale() then Panel.GuessAtCursor() end
 	end)
+	frame.Tip = text("GameFontNormalLarge", frame.Sketch, 8, "title") -- the boss fight's first point
 	frame.Lines = text("GameFontHighlight", frame.Sketch, 8, "text")
 	frame.Lines:SetSpacing(3)
 	frame.Note = text("GameFontHighlightSmall", frame.Lines, 8, "muted")
@@ -161,7 +163,13 @@ function Panel.Refresh()
 		addon.Sketch.Draw(frame.Sketch, step.shape, theme, step.kind, estimate)
 		addon.Sketch.Mark(frame.Sketch, step.shape, estimate)
 	end
-	frame.Lines:SetPoint("TOPLEFT", step.shape and frame.Sketch or frame.Room, "BOTTOMLEFT", 0, -8)
+	local above = step.shape and frame.Sketch or frame.Room
+	-- at the boss: what to do in the fight in place of the turns, its first point larger
+	local tips = addon.BossTips.For(step, estimate)
+	frame.Tip:SetShown(tips ~= nil)
+	frame.Tip:SetPoint("TOPLEFT", above, "BOTTOMLEFT", 0, -8)
+	frame.Tip:SetText(tips and tips[1] or "")
+	frame.Lines:SetPoint("TOPLEFT", tips and frame.Tip or above, "BOTTOMLEFT", 0, -8)
 	local current, yardsLeft
 	if estimate then current, yardsLeft = currentLine(step, estimate) end
 	-- the lines walked for sure (they end before the guess's low end) are faded, as on the drawing
@@ -182,8 +190,13 @@ function Panel.Refresh()
 				walkedColor[3] * 255, numbered[index])
 		end
 	end
+	if tips then
+		numbered = {}
+		for index = 2, #tips do numbered[#numbered + 1] = "- " .. tips[index] end
+	end
 	frame.Lines:SetText(table.concat(numbered, "\n"))
-	frame.Note:SetText(step.note or "")
+	local note = not tips and step.note -- the tips are the note
+	frame.Note:SetText(note or "")
 	frame.Previous:SetEnabled(step.step > 1)
 	frame.Next:SetEnabled(step.step < step.steps)
 	local guessing = estimate ~= nil
@@ -193,8 +206,9 @@ function Panel.Refresh()
 
 	local height = PADDING + frame.Title:GetStringHeight() + 8 + frame.Stop:GetStringHeight() + 2
 		+ frame.Room:GetStringHeight() + (step.shape and (8 + frame.Sketch:GetHeight()) or 0)
-		+ 8 + frame.Lines:GetStringHeight()
-		+ (step.note and (8 + frame.Note:GetStringHeight()) or 0) + 12 + BUTTON_HEIGHT + PADDING
+		+ (tips and (8 + frame.Tip:GetStringHeight()) or 0)
+		+ ((not tips or #tips > 1) and (8 + frame.Lines:GetStringHeight()) or 0)
+		+ (note and (8 + frame.Note:GetStringHeight()) or 0) + 12 + BUTTON_HEIGHT + PADDING
 		+ (guessing and (BUTTON_HEIGHT + BUTTON_GAP) or 0)
 	frame:SetHeight(height)
 end

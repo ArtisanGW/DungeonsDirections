@@ -1,0 +1,47 @@
+local _, addon = ...
+
+-- What to do in the boss fight, shown in place of the turns when you are at the boss: the stop's note
+-- from the route (its tooltip on the route map), cut into points, the first one larger. It shows from
+-- the start of the boss's fight, or with "Guess where you are" on once you may be within NEAR_YARDS of
+-- the boss, and stays until the step changes (after a wipe too). The game's Adventure Guide can't
+-- give these: Forever turns it off (EncounterJournalDisabled game rule, empty in Ragefire Chasm,
+-- probe 2026-11-28).
+
+local BossTips = {}
+addon.BossTips = BossTips
+
+local NEAR_YARDS = 35
+
+-- The note's points: split at ";", each started with a capital, without the spaces around.
+function BossTips.Points(note)
+	local points = {}
+	for part in (note or ""):gmatch("[^;]+") do
+		part = part:match("^%s*(.-)%s*$")
+		if part ~= "" then points[#points + 1] = part:sub(1, 1):upper() .. part:sub(2) end
+	end
+	return points
+end
+
+-- With the guess (Progress.Estimate) the boss may be this close: its far end within NEAR_YARDS.
+function BossTips.IsNear(stepLength, estimate)
+	return estimate ~= nil and stepLength - estimate.high <= NEAR_YARDS
+end
+
+local shownFor -- the step ("dungeon:step") the tips show for, once near or fighting
+
+-- The boss of this step ("dungeon:step") started its fight.
+function BossTips.FightStarted(stepKey)
+	shownFor = stepKey
+end
+
+-- The points to show for step (Guide.Describe) instead of its turns, else nil.
+function BossTips.For(step, estimate)
+	if step.kind ~= "boss" or step.done or not step.note then return nil end
+	local stepKey = step.dungeon .. ":" .. step.step
+	if shownFor ~= stepKey and step.shape and BossTips.IsNear(step.shape.length, estimate) then
+		shownFor = stepKey
+	end
+	if shownFor ~= stepKey then return nil end
+	local points = BossTips.Points(step.note)
+	return #points > 0 and points or nil
+end

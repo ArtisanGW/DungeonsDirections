@@ -439,5 +439,26 @@ else
 	print("skip installed routes: none at " .. folder)
 end
 
+do
+	-- what to do in the boss fight, at the boss
+	assert(loadfile("Code/BossTips.lua"))("ForeverDungeonRoutesCompanion", addon)
+	local BossTips = addon.BossTips
+	local points = BossTips.Points("position varies; interrupt Sleep and Healing Touch ;")
+	check(#points == 2 and points[1] == "Position varies" and points[2] == "Interrupt Sleep and Healing Touch",
+		"a note cut into points at ';', capitals, no spaces")
+	check(#BossTips.Points(nil) == 0, "no note: no points")
+	check(not BossTips.IsNear(200, { high = 164 }) and BossTips.IsNear(200, { high = 165 }) and not BossTips.IsNear(200, nil),
+		"near: the guess's far end within 35 yd of the boss")
+	local step = { kind = "boss", dungeon = "Test", step = 2, note = "Keep away from the edge", shape = { length = 200 } }
+	check(BossTips.For(step, { high = 100 }) == nil, "far from the boss: the turns")
+	check(BossTips.For(step, { high = 170 })[1] == "Keep away from the edge", "near the boss: what to do")
+	check(BossTips.For(step, { high = 100 }) ~= nil, "walked back after: still what to do")
+	check(BossTips.For({ kind = "boss", dungeon = "Test", step = 3, note = "X" }, nil) == nil, "the next step: the turns")
+	BossTips.FightStarted("Test:3")
+	check(BossTips.For({ kind = "boss", dungeon = "Test", step = 3, note = "X" }, nil)[1] == "X",
+		"its fight started: what to do, the guess off too")
+	check(BossTips.For({ kind = "boss", dungeon = "Test", step = 3 }, nil) == nil, "a boss with no note: the turns")
+end
+
 print(("%d passed, %d failed"):format(passes, failures))
 if failures > 0 then os.exit(1) end

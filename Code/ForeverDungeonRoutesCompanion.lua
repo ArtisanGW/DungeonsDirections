@@ -8,6 +8,7 @@ local _, addon = ...
 --   Directions.lua                     a route turned into directions: "Right, 25 yd"
 --   Guide.lua                          which stop of the route comes next, and what to read for it
 --   Progress.lua                       how far along the step you probably are
+--   BossTips.lua                       what to do in the boss fight, at the boss
 --   Sketch.lua                         the drawing of the step, seen from above
 --   Panel.lua                          the small window with the step to walk
 --   RouteMapButtons.lua                the map icon in the route map's windows
@@ -79,14 +80,14 @@ local function listen(routeMap)
 		addon.Progress.RoomChanged(addon.Guide.RoomName())
 		addon.Panel.Refresh()
 	end)
-	-- a boss fight of the step's stop: you are at the stop
+	-- a boss fight of the step's stop: you are at the stop, and the window shows what to do in the fight
 	routeMap:On("ENCOUNTER_STARTED", function(encounterID)
 		local step = addon.Guide.Describe()
-		local estimate = addon.Progress.Estimate()
-		if not (step and step.shape and step.encounters and estimate) then return end
+		if not (step and step.encounters) then return end
 		for _, id in ipairs(step.encounters) do
 			if id == encounterID then
-				addon.Progress.SetYards(step.shape.length, 0)
+				addon.BossTips.FightStarted(step.dungeon .. ":" .. step.step)
+				if step.shape and addon.Progress.Estimate() then addon.Progress.SetYards(step.shape.length, 0) end
 				return addon.Panel.Refresh()
 			end
 		end
