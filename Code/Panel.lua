@@ -11,8 +11,8 @@ local _, addon = ...
 --                  log's inks): the stop, the room you are in, a drawing of the way (Sketch.lua),
 --                  two lines of room, the numbered lines of the way there (at a boss: what to do in
 --                  its fight, BossTips.lua), the stop's note, a short divider and the note of Brann;
---   the bottom band  under the page: Previous / Next stop at its ends, Prev. boss / Next boss between
---                  them, and Map in the middle with Forever Dungeon Routes loaded.
+--   the bottom band  under the page: Prev. boss / Next boss at its ends, each with its arrow, and
+--                  Map in the middle with Forever Dungeon Routes loaded. The stops have key bindings.
 -- Prev. boss / Next boss read the boss fights of the route ahead, in place of the turns: Next boss
 -- shows the first boss not down from the step shown on, then the one after; Prev. boss goes back,
 -- and from the first boss back to the turns.
@@ -32,7 +32,8 @@ local _, addon = ...
 local Panel = {}
 addon.Panel = Panel
 
-local WIDTH, PADDING, BUTTON_HEIGHT, BUTTON_GAP, ARROW_SIZE, OPTIONS_SIZE = 316, 22, 20, 4, 28, 18
+local WIDTH, PADDING, BUTTON_HEIGHT, BUTTON_GAP, ARROW_SIZE, OPTIONS_SIZE = 316, 22, 20, 4, 16, 18
+local BOSS_BUTTON_WIDTH = 112
 -- The shell around a page, in pixels: the title bar and strip above the blue background
 -- (as the game's own windows have them), the band under it, and the background's edges from the
 -- shell's. SURROUND: how far the background shows around the page.
@@ -181,15 +182,23 @@ local function button(label, width, onClick)
 	return made
 end
 
--- Previous / Next stop: the spellbook's page arrows.
-local function arrow(page, onClick)
-	local made = CreateFrame("Button", nil, frame)
-	made:SetSize(ARROW_SIZE, ARROW_SIZE)
-	made:SetNormalTexture("Interface\\Buttons\\UI-SpellbookIcon-" .. page .. "-Up")
-	made:SetPushedTexture("Interface\\Buttons\\UI-SpellbookIcon-" .. page .. "-Down")
-	made:SetDisabledTexture("Interface\\Buttons\\UI-SpellbookIcon-" .. page .. "-Disabled")
-	made:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight", "ADD")
-	made:SetScript("OnClick", onClick)
+-- Prev. boss / Next boss: a button with the spellbook page arrow inside, at the side it goes to
+-- ("PrevPage" on the left, "NextPage" on the right); the arrow greys out with the button.
+local function bossButton(label, page, onClick)
+	local made = button(label, BOSS_BUTTON_WIDTH, onClick)
+	local arrowIcon = made:CreateTexture(nil, "OVERLAY")
+	arrowIcon:SetSize(ARROW_SIZE, ARROW_SIZE)
+	local onLeft = page == "PrevPage"
+	arrowIcon:SetPoint(onLeft and "LEFT" or "RIGHT", made, onLeft and "LEFT" or "RIGHT", onLeft and 4 or -4, 0)
+	local function showArrow(self)
+		arrowIcon:SetTexture("Interface\\Buttons\\UI-SpellbookIcon-" .. page .. (self:IsEnabled() and "-Up" or "-Disabled"))
+	end
+	made:HookScript("OnEnable", showArrow)
+	made:HookScript("OnDisable", showArrow)
+	showArrow(made)
+	-- the label beside the arrow, in the middle of what is left
+	made:GetFontString():ClearAllPoints()
+	made:GetFontString():SetPoint("CENTER", made, "CENTER", onLeft and ARROW_SIZE / 2 or -ARROW_SIZE / 2, 0)
 	return made
 end
 
@@ -471,17 +480,12 @@ local function build()
 	frame.Signature:SetJustifyH("RIGHT")
 	frame.Signature:SetText(addon.FieldNotes.SIGNATURE)
 
-	-- the bottom band: the stops' arrows at its ends, Prev. boss / Next boss between them, Map in
-	-- the middle
+	-- the bottom band: Prev. boss / Next boss at its ends, Map in the middle
 	local bandMiddle = BACKGROUND_RIGHT + (BOTTOM_BAND - BACKGROUND_RIGHT) / 2
-	frame.Previous = arrow("PrevPage", function() Panel.Move(-1) end)
-	frame.Previous:SetPoint("LEFT", frame, "BOTTOMLEFT", 8, bandMiddle)
-	frame.Next = arrow("NextPage", function() Panel.Move(1) end)
-	frame.Next:SetPoint("RIGHT", frame, "BOTTOMRIGHT", -10, bandMiddle)
-	frame.PreviousBoss = button("Prev. boss", 88, function() Panel.PageBoss(-1) end)
-	frame.PreviousBoss:SetPoint("LEFT", frame.Previous, "RIGHT", BUTTON_GAP, 0)
-	frame.NextBoss = button("Next boss", 88, function() Panel.PageBoss(1) end)
-	frame.NextBoss:SetPoint("RIGHT", frame.Next, "LEFT", -BUTTON_GAP, 0)
+	frame.PreviousBoss = bossButton("Prev. boss", "PrevPage", function() Panel.PageBoss(-1) end)
+	frame.PreviousBoss:SetPoint("LEFT", frame, "BOTTOMLEFT", 8, bandMiddle)
+	frame.NextBoss = bossButton("Next boss", "NextPage", function() Panel.PageBoss(1) end)
+	frame.NextBoss:SetPoint("RIGHT", frame, "BOTTOMRIGHT", -10, bandMiddle)
 	frame.Map = button("Map", 64, function() addon.Guide.OpenMap() end)
 	frame.Map:SetPoint("CENTER", frame, "BOTTOM", 0, bandMiddle)
 
@@ -527,7 +531,6 @@ function Panel.Refresh()
 	if reading.dungeon ~= step.dungeon then reading.dungeon, reading.boss = step.dungeon, 0 end
 	reading.boss = math.min(reading.boss, #bosses)
 	local bossRead = bosses[reading.boss]
-	local onStep = step.step -- the step you are on, for the stop arrows
 	if bossRead then step = addon.Guide.DescribeStep(bossRead.step) or step end
 	-- the title bar: the dungeon; the strip: the step count
 	frame:SetTitle(step.dungeon)
@@ -619,8 +622,6 @@ function Panel.Refresh()
 		-(fieldNote and SIGNATURE_GAP or TEXT_GAP))
 	-- the preview shows the buttons, but they don't act on its sample step
 	local acting = not step.preview
-	frame.Previous:SetEnabled(acting and onStep > 1)
-	frame.Next:SetEnabled(acting and onStep < step.steps)
 	frame.Map:SetShown(addon.Guide.RouteMap().ToggleWindow ~= nil) -- the map is Forever Dungeon Routes'
 	frame.Map:SetEnabled(acting)
 	frame.Options:SetShown(acting)

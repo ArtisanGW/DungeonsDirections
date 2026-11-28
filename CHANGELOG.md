@@ -4,7 +4,7 @@
 
 - A small window with the way to the next stop of a dungeon route: left or right, yards and the rooms on the way, at the start and after each boss. It opens by itself when you enter a dungeon.
 - Turns closer together than 50 yards read as one general way, but never across a turn back or a jump, stairs or a drop named in the route notes; those are read where they are.
-- It moves on to the next stop by itself when a boss dies. Previous and Next look at the other stops; /ddir reset goes back to the step after the last boss down.
+- It moves on to the next stop by itself when a boss dies. The Previous stop and Next stop key bindings look at the other stops; /ddir reset goes back to the step after the last boss down.
 - Works on its own: the routes of Forever Dungeon Routes (MIT, by Checkov23) come built in. Install Forever Dungeon Routes too for its maps and your own routes: then its route guides you, and its map and small map get an icon that opens the window.
 - Opens with /ddir, a key binding (Next stop and Previous stop have bindings too) or the AddOns menu.
 - The window is built as the Toy Box of the game: the dungeon in its title bar, the step count (Step 1/4) in a strip under it with the dungeon list arrow and the gear, a page of quest parchment on a blue background, and the buttons in a band under it. The gear opens the options, and the window works with a controller: the D-pad moves between its buttons, A presses, B closes, Select focuses it.
