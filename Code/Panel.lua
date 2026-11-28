@@ -32,7 +32,7 @@ local _, addon = ...
 local Panel = {}
 addon.Panel = Panel
 
-local WIDTH, PADDING, BUTTON_HEIGHT, BUTTON_GAP, ARROW_SIZE, OPTIONS_SIZE = 300, 14, 20, 4, 28, 18
+local WIDTH, PADDING, BUTTON_HEIGHT, BUTTON_GAP, ARROW_SIZE, OPTIONS_SIZE = 316, 22, 20, 4, 28, 18
 -- The shell around a page, in pixels: the title bar and strip above the blue background
 -- (as the game's own windows have them), the band under it, and the background's edges from the
 -- shell's. SURROUND: how far the background shows around the page.
