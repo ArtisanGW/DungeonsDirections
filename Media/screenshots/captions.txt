@@ -1,0 +1,7 @@
+01_with-route-map.png: Left or right to the next stop, next to the route map
+02_first-stop.png: The turns from the entrance, with yards and rooms
+03_after-a-boss.png: After a boss: back to the route, then the turns
+04_with-small-map.png: With the small map, from its map icon
+05_shadowfang-keep.png: Shadowfang Keep: floor to floor, to Fenrus
+06_scholomance.png: Scholomance: the rooms you enter on the way
+07_maraudon.png: Maraudon: the jump down, read where it is
