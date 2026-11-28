@@ -37,6 +37,9 @@ function DungeonsDirections_Next() addon.Panel.Move(1) end
 function DungeonsDirections_Previous() addon.Panel.Move(-1) end
 function DungeonsDirections_TurnNext() addon.Panel.Turn(1) end
 function DungeonsDirections_TurnBack() addon.Panel.Turn(-1) end
+-- The routes the window reads (Forever Dungeon Routes when installed, else the built-in ones), for
+-- dev tools such as the screenshot tour.
+function DungeonsDirections_RouteMap() return addon.Guide.RouteMap() end
 
 BINDING_HEADER_DUNGEONSDIRECTIONS = "Dungeons Directions"
 BINDING_NAME_DUNGEONSDIRECTIONS_TOGGLE = "Show directions"
