@@ -138,6 +138,8 @@ function Panel.Show()
 	if not frame then build() end
 	frame:Show()
 	Panel.Refresh()
+	-- a new window's texts wrap only once the game has laid it out: measure the height again then
+	C_Timer.After(0, Panel.Refresh)
 	return true
 end
 
