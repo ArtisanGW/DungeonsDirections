@@ -76,7 +76,6 @@ local PREVIEW_GAP = 8 -- between the preview and the options window
 local PREVIEW_GUESS_YARDS = 6 -- the preview's guess: this far before the boss, with a tight span
 local CLICK_MOVE_PIXELS = 4 -- a press that moves farther is a drag of the window, not a click
 local KIND_LABELS = { optional = "Optional", rare = "Rare" }
-local NO_TIPS = "The route has no tips for this boss."
 local MUTED_INK = { 0.38, 0.32, 0.24 }
 local WALKED_INK = { 0.45, 0.40, 0.33 }
 local PARCHMENT = "QuestDetailsBackgrounds"
@@ -512,26 +511,9 @@ local function previewEstimate(step)
 	return { yards = yards, low = math.max(0, yards - 4), high = math.min(step.shape.length, yards + 4), tight = true }
 end
 
-function Panel.Refresh()
-	if not frame or not frame:IsShown() then return end
-	local step
-	if previewing then step = addon.Guide.DescribePreview() else step = addon.Guide.Describe() end
-	if not step then
-		frame:Hide()
-		return
-	end
-	readClock()
-	-- Prev. boss / Next boss: a boss fight of the route read ahead, its walk and its fight tips in
-	-- place of the step you are on
-	local bosses = not step.preview and addon.Guide.Bosses() or {}
-	if reading.dungeon ~= step.dungeon then reading.dungeon, reading.boss = step.dungeon, 0 end
-	reading.boss = math.min(reading.boss, #bosses)
-	local bossRead = bosses[reading.boss]
-	if bossRead then step = addon.Guide.DescribeStep(bossRead.step) or step end
-	-- the title bar: the dungeon; the strip: the step count
-	frame:SetTitle(step.dungeon)
-	frame.StepLabel:SetShown(not step.preview)
-	frame.Count:SetText(step.preview and "Preview" or (step.step .. "/" .. step.steps))
+-- The page's texts for step: its stop, its turns (or tips in their place: a boss fight) and the note
+-- of Brann; estimate colours the turns walked and the one you are on. Returns the page height they take.
+local function fillPage(step, tips, estimate)
 	local stopText = step.stop
 	if KIND_LABELS[step.kind] then stopText = stopText .. " (" .. KIND_LABELS[step.kind] .. ")" end
 	if step.done then stopText = stopText .. " - done" end
@@ -541,30 +523,11 @@ function Panel.Refresh()
 	local color = (step.done and WALKED_INK) or addon.Sketch.KIND_COLORS[step.kind] or frame.titleInk
 	frame.Stop:SetTextColor(color[1], color[2], color[3])
 	frame.Room:SetText(step.room and ("You are in " .. step.room) or "")
-	-- the drawing of the way, between the room and the lines; the lines move up when there is none
-	frame.Sketch:SetShown(step.shape ~= nil)
-	local estimate
-	-- the guess counts only in the dungeon you are in, not in one picked in the list
-	if step.preview then
-		estimate = previewEstimate(step)
-	elseif step.shape and not addon.Guide.Reading() and not bossRead then
-		estimate = addon.Progress.Estimate()
-	end
-	if step.shape then
-		addon.Sketch.Draw(frame.Sketch, step.shape, step.kind, estimate)
-		addon.Sketch.Mark(frame.Sketch, step.shape, estimate)
-	end
 	local above = step.shape and frame.Sketch or frame.Room
-	-- at the boss: what to do in the fight in place of the turns, its first point larger
-	local tips = addon.BossTips.For(step, estimate)
-	if tips then tips = addon.BossTips.Bulleted(tips) end
-	if bossRead then
-		-- the boss name is the page title already
-		local points = addon.BossTips.Of(bossRead.encounters, bossRead.note)
-		tips = points and addon.BossTips.Bulleted(points) or { NO_TIPS }
-	end
 	sizeTexts(tips ~= nil)
-	frame.Tip:SetShown(tips ~= nil)
+	-- a boss with no tips: the page stays blank under the drawing
+	local hasTips = tips ~= nil and #tips > 0
+	frame.Tip:SetShown(hasTips)
 	-- under the drawing, the room of two turn lines more than between two texts
 	local turnLineHeight = frame.turnsSized.size * Panel.TextScale() + LINE_SPACING
 	local gapAbove = step.shape and Panel.DrawingGap(turnLineHeight) or TEXT_GAP
@@ -602,7 +565,7 @@ function Panel.Refresh()
 	local fieldNote = addon.FieldNotes.For(step, step.key, addon.settings)
 	local signed = addon.settings.fieldNote ~= false and (fieldNote ~= nil or tips ~= nil)
 	local linesShown = not tips or #tips > 1
-	local lastText = (note and frame.Note) or (linesShown and frame.Lines) or frame.Tip
+	local lastText = (note and frame.Note) or (linesShown and frame.Lines) or (hasTips and frame.Tip) or above
 	frame.FieldNote:SetShown(fieldNote ~= nil)
 	frame.FieldNote:SetText(fieldNote or "")
 	-- the divider between the turns and the note; none with the note off
@@ -613,6 +576,90 @@ function Panel.Refresh()
 	frame.Signature:SetShown(signed)
 	frame.Signature:SetPoint("TOPLEFT", fieldNote and frame.FieldNote or frame.NoteDivider, "BOTTOMLEFT", 0,
 		-(fieldNote and SIGNATURE_GAP or TEXT_GAP))
+	-- the page as tall as what it holds
+	local pageHeight = PADDING + frame.Stop:GetStringHeight()
+		+ 3 + frame.Divider:GetHeight() + 4 + frame.Room:GetStringHeight()
+		+ (step.shape and (8 + frame.Sketch:GetHeight() + ((hasTips or linesShown) and gapAbove - TEXT_GAP or 0)) or 0)
+		+ (hasTips and (8 + frame.Tip:GetStringHeight()) or 0)
+		+ (linesShown and (8 + frame.Lines:GetStringHeight()) or 0)
+		+ (note and (8 + frame.Note:GetStringHeight()) or 0)
+		+ (signed and (Panel.DrawingGap(turnLineHeight) + frame.NoteDivider:GetHeight()) or 0)
+		+ (fieldNote and (TEXT_GAP + frame.FieldNote:GetStringHeight()) or 0)
+		+ (signed and ((fieldNote and SIGNATURE_GAP or TEXT_GAP) + frame.Signature:GetStringHeight() + NOTE_GAP) or 0)
+		+ PADDING
+	return pageHeight
+end
+
+-- The tips in place of the turns: a boss read ahead (its fight, blank with none), else at the boss
+-- (BossTips.For), else nil.
+local function tipsFor(step, bossRead, estimate)
+	if bossRead then
+		local points = addon.BossTips.Of(bossRead.encounters, bossRead.note)
+		return points and addon.BossTips.Bulleted(points) or {}
+	end
+	local tips = addon.BossTips.For(step, estimate)
+	return tips and addon.BossTips.Bulleted(tips)
+end
+
+-- The parchment keeps one height for a whole dungeon: that of its longest page (each step's turns
+-- and each boss fight), worked out once for the dungeon and the options that size texts. A page
+-- found taller later (a run back, a long room name) makes it taller from then on.
+local pageHeights = {}
+local function dungeonPageHeight(step)
+	local stamp = table.concat({ step.dungeon, tostring(addon.settings.textSize), tostring(addon.settings.caveman),
+		tostring(addon.settings.tipsFont), tostring(addon.settings.fieldNote), tostring(addon.settings.fieldNoteChoice),
+		tostring(addon.settings.fieldNoteText) }, "|")
+	if pageHeights[stamp] then return stamp end
+	local tallest = 0
+	for index = 1, step.steps do
+		local page = addon.Guide.DescribeStep(index)
+		if page then
+			tallest = math.max(tallest, fillPage(page, nil, nil))
+			if page.kind == "boss" then tallest = math.max(tallest, fillPage(page, tipsFor(page, page, nil), nil)) end
+		end
+	end
+	pageHeights[stamp] = tallest
+	return stamp
+end
+
+function Panel.Refresh()
+	if not frame or not frame:IsShown() then return end
+	local step
+	if previewing then step = addon.Guide.DescribePreview() else step = addon.Guide.Describe() end
+	if not step then
+		frame:Hide()
+		return
+	end
+	readClock()
+	-- Prev. boss / Next boss: a boss fight of the route read ahead, its walk and its fight tips in
+	-- place of the step you are on
+	local bosses = not step.preview and addon.Guide.Bosses() or {}
+	if reading.dungeon ~= step.dungeon then reading.dungeon, reading.boss = step.dungeon, 0 end
+	reading.boss = math.min(reading.boss, #bosses)
+	local bossRead = bosses[reading.boss]
+	if bossRead then step = addon.Guide.DescribeStep(bossRead.step) or step end
+	-- the title bar: the dungeon; the strip: the step count
+	frame:SetTitle(step.dungeon)
+	frame.StepLabel:SetShown(not step.preview)
+	frame.Count:SetText(step.preview and "Preview" or (step.step .. "/" .. step.steps))
+	-- the drawing of the way, between the room and the lines; the lines move up when there is none
+	frame.Sketch:SetShown(step.shape ~= nil)
+	local estimate
+	-- the guess counts only in the dungeon you are in, not in one picked in the list
+	if step.preview then
+		estimate = previewEstimate(step)
+	elseif step.shape and not addon.Guide.Reading() and not bossRead then
+		estimate = addon.Progress.Estimate()
+	end
+	if step.shape then
+		addon.Sketch.Draw(frame.Sketch, step.shape, step.kind, estimate)
+		addon.Sketch.Mark(frame.Sketch, step.shape, estimate)
+	end
+	-- at the boss: what to do in the fight in place of the turns, its first point larger (the boss
+	-- name is the page title already)
+	local tips = tipsFor(step, bossRead, estimate)
+	local stamp = not step.preview and dungeonPageHeight(step)
+	local pageHeight = fillPage(step, tips, estimate)
 	-- the preview shows the buttons, but they don't act on its sample step
 	local acting = not step.preview
 	frame.Map:SetShown(addon.Guide.RouteMap().ToggleWindow ~= nil) -- the map is Forever Dungeon Routes'
@@ -638,17 +685,11 @@ function Panel.Refresh()
 	frame.PreviousBoss:SetEnabled(reading.boss > 0)
 	frame.NextBoss:SetEnabled(reading.boss < #bosses)
 
-	-- the page as tall as what it holds, the window as tall as its page takes
-	local pageHeight = PADDING + frame.Stop:GetStringHeight()
-		+ 3 + frame.Divider:GetHeight() + 4 + frame.Room:GetStringHeight()
-		+ (step.shape and (8 + frame.Sketch:GetHeight() + gapAbove - TEXT_GAP) or 0)
-		+ (tips and (8 + frame.Tip:GetStringHeight()) or 0)
-		+ (linesShown and (8 + frame.Lines:GetStringHeight()) or 0)
-		+ (note and (8 + frame.Note:GetStringHeight()) or 0)
-		+ (signed and (Panel.DrawingGap(turnLineHeight) + frame.NoteDivider:GetHeight()) or 0)
-		+ (fieldNote and (TEXT_GAP + frame.FieldNote:GetStringHeight()) or 0)
-		+ (signed and ((fieldNote and SIGNATURE_GAP or TEXT_GAP) + frame.Signature:GetStringHeight() + NOTE_GAP) or 0)
-		+ PADDING
+	-- the window as tall as its page takes: the tallest page of the dungeon
+	if stamp then
+		pageHeights[stamp] = math.max(pageHeights[stamp], pageHeight)
+		pageHeight = pageHeights[stamp]
+	end
 	sizeShell(frame, frame.Page, pageHeight)
 end
 
