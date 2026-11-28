@@ -42,7 +42,7 @@ Guess where you are (Options > AddOns, off by default) counts the yards you walk
 
 The hero is from Animated Pixel Adventurer by rvros (https://rvros.itch.io/animated-pixel-hero).
 
-[![Support me on Ko-fi](https://images.weserv.nl/?url=storage.ko-fi.com/cdn/kofi5.png&h=36)](https://ko-fi.com/artisangw)
+[![Support me on Ko-fi](https://raw.githubusercontent.com/ArtisanGW/assets/main/kofi-button.png)](https://ko-fi.com/artisangw)
 
 Ways to open it:
 - On entering a dungeon by itself, and with the Forever Dungeon Routes map
