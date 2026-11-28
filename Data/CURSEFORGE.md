@@ -33,7 +33,7 @@ The routes come from Forever Dungeon Routes, which needs to be installed: the ro
 
 Inside dungeons the game tells addons neither where you stand nor which way you face. So the directions follow the route itself: at the start you face along the route, after a boss you face the way you came in.
 
-[![Support me on Ko-fi](https://images.weserv.nl/?url=storage.ko-fi.com/cdn/kofi5.png&h=36)](https://ko-fi.com/artisangw)
+[![Support me on Ko-fi](https://raw.githubusercontent.com/ArtisanGW/assets/main/kofi-button.png)](https://ko-fi.com/artisangw)
 
 Ways to open it:
 - With the route map, by itself
