@@ -177,6 +177,7 @@ do
 	local step = Guide.Describe()
 	check(step.step == 1 and step.stop == "First" and step.lines[1] == "Ahead, 40 yd", "before any kill: the first stop")
 	check(step.note == "Pull back" and step.dungeon == "Test Dungeon" and step.steps == 3, "note, dungeon and count")
+	check(step.shape and #step.shape.runs == 1 and math.abs(step.shape.stop.y - 40) < 1, "the step carries its drawing")
 	done[1] = true
 	step = Guide.Describe()
 	check(step.step == 2 and step.lines[1] == "Ahead (north), 20 yd", "after the first kill: on from the boss")

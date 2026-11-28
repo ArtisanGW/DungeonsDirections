@@ -1,9 +1,9 @@
 local _, addon = ...
 
--- The small window with the step to walk: dungeon and step count, the stop, the numbered lines of the
--- way there, the stop's note, and Previous / Next / Map. Drag to move; the place is kept. Drawn in
--- the route map's window style (its StyleBox, ThemeText and StyleButton), which also restyles it when
--- the player picks another style there.
+-- The small window with the step to walk: dungeon and step count, the stop, a drawing of the way
+-- (Sketch.lua), the numbered lines of the way there, the stop's note, and Previous / Next / Map. Drag
+-- to move; the place is kept. Drawn in the route map's window style (its StyleBox, ThemeText and
+-- StyleButton), which also restyles it when the player picks another style there.
 
 local Panel = {}
 addon.Panel = Panel
@@ -82,7 +82,9 @@ local function build()
 
 	frame.Stop = text("GameFontHighlightLarge", frame.Title, 8) -- coloured by the stop's kind
 	frame.Room = text("GameFontHighlightSmall", frame.Stop, 2, "accent")
-	frame.Lines = text("GameFontHighlight", frame.Room, 8, "text")
+	frame.Sketch = addon.Sketch.Create(frame, WIDTH - 2 * PADDING)
+	frame.Sketch:SetPoint("TOPLEFT", frame.Room, "BOTTOMLEFT", 0, -8)
+	frame.Lines = text("GameFontHighlight", frame.Sketch, 8, "text")
 	frame.Lines:SetSpacing(3)
 	frame.Note = text("GameFontHighlightSmall", frame.Lines, 8, "muted")
 
@@ -112,6 +114,10 @@ function Panel.Refresh()
 	local color = (step.done and theme.done) or (theme.kinds and theme.kinds[step.kind]) or theme.text
 	if color then frame.Stop:SetTextColor(color[1], color[2], color[3]) end
 	frame.Room:SetText(step.room and ("You are in " .. step.room) or "")
+	-- the drawing of the way, between the room and the lines; the lines move up when there is none
+	frame.Sketch:SetShown(step.shape ~= nil)
+	if step.shape then addon.Sketch.Draw(frame.Sketch, step.shape, theme, step.kind) end
+	frame.Lines:SetPoint("TOPLEFT", step.shape and frame.Sketch or frame.Room, "BOTTOMLEFT", 0, -8)
 	local numbered = {}
 	for index, line in ipairs(step.lines) do
 		numbered[index] = index .. ". " .. line
@@ -122,7 +128,8 @@ function Panel.Refresh()
 	frame.Next:SetEnabled(step.step < step.steps)
 
 	local height = PADDING + frame.Title:GetStringHeight() + 8 + frame.Stop:GetStringHeight() + 2
-		+ frame.Room:GetStringHeight() + 8 + frame.Lines:GetStringHeight()
+		+ frame.Room:GetStringHeight() + (step.shape and (8 + frame.Sketch:GetHeight()) or 0)
+		+ 8 + frame.Lines:GetStringHeight()
 		+ (step.note and (8 + frame.Note:GetStringHeight()) or 0) + 12 + BUTTON_HEIGHT + PADDING
 	frame:SetHeight(height)
 end

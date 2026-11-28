@@ -87,7 +87,8 @@ local function roomName(key)
 end
 
 -- What the panel shows: nil outside a dungeon with a route, or a table with the dungeon, the step,
--- the stop, the lines to walk there, the stop's note and the room the player is in.
+-- the stop, the lines to walk there, their drawing (shape, nil with no route line), the stop's note
+-- and the room the player is in.
 function Guide.Describe()
 	local key = Guide.CurrentKey()
 	local route = routeOf(key)
@@ -96,13 +97,14 @@ function Guide.Describe()
 	local routeMap = Guide.RouteMap()
 	local stop = route.stops[step]
 	local cached = trailOf(route)
-	local lines
+	local lines, shape
 	if #cached.trail > 0 then
 		lines = addon.Directions.Leg(cached.trail, cached.matches[step - 1], cached.matches[step], {
 			links = route.links,
 			floorName = function(floor) return routeMap:GetFloorName(floor) end,
 			roomAt = routeMap.Room and roomName(key),
 		})
+		shape = addon.Directions.LegShape(cached.trail, cached.matches[step - 1], cached.matches[step])
 	else
 		lines = { "This route has no route line" }
 	end
@@ -115,6 +117,7 @@ function Guide.Describe()
 		kind = stop.kind,
 		done = routeMap:IsStopDone(key, route, step),
 		lines = lines,
+		shape = shape,
 		note = routeMap.LocText(stop, "note"),
 		room = room and routeMap.LocText(room, "name"),
 	}

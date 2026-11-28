@@ -404,8 +404,8 @@ function Directions.Leg(trail, fromMatch, toMatch, context)
 
 	if toMatch.offRoute then
 		local exitPoint = trail[endIndex]
-		lines[#lines + 1] = { word = "Off the route " .. compassWord(toMatch.east - exitPoint.east, toMatch.north - exitPoint.north),
-			yards = toMatch.offRoute, inYards = exitPoint.inYards }
+		local way = compassWord(toMatch.east - exitPoint.east, toMatch.north - exitPoint.north)
+		lines[#lines + 1] = { word = "Off the route " .. way, yards = toMatch.offRoute, inYards = exitPoint.inYards }
 	end
 
 	local texts = {}

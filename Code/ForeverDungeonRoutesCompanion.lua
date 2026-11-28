@@ -1,12 +1,13 @@
 local _, addon = ...
 
 -- Starts the addon: saved settings, the chat command, the key bindings, the AddOns menu entry, the
--- route map's icons, and a fresh panel whenever the route map reports a kill, another dungeon or
--- another route.
+-- route map's icons, the panel opening on entering a dungeon, and a fresh panel whenever the route
+-- map reports a kill, another dungeon or another route.
 --
 -- Files, one job each (in the .toc's load order):
 --   Directions.lua                     a route turned into directions: "Right, 25 yd"
 --   Guide.lua                          which stop of the route comes next, and what to read for it
+--   Sketch.lua                         the drawing of the step, seen from above
 --   Panel.lua                          the small window with the step to walk
 --   RouteMapButtons.lua                the map icon in the route map's windows
 --   ForeverDungeonRoutesCompanion.lua  saved settings, the chat command, key bindings, events
@@ -35,7 +36,19 @@ BINDING_NAME_FOREVERDUNGEONROUTESCOMPANION_PREVIOUS = "Previous stop"
 
 SLASH_FOREVERDUNGEONROUTESCOMPANION1 = "/fdrc"
 SLASH_FOREVERDUNGEONROUTESCOMPANION2 = "/foreverdungeonroutescompanion"
-SlashCmdList.FOREVERDUNGEONROUTESCOMPANION = function() addon.Toggle() end
+-- /fdrc reset: back to the step after the last boss down, drawn from its start (after Previous or
+-- Next, or when the step looks wrong)
+SlashCmdList.FOREVERDUNGEONROUTESCOMPANION = function(message)
+	if strtrim(message or ""):lower() ~= "reset" then return addon.Toggle() end
+	addon.Guide.FollowKills()
+	if not addon.Guide.RouteMap() then
+		report("needs Forever Dungeon Routes, for the routes.")
+	elseif addon.Panel.Show() then
+		report("back to the step after the last boss down.")
+	else
+		report("no dungeon route here. Enter a dungeon, or open a dungeon's route map.")
+	end
+end
 
 local function listen(routeMap)
 	local function followKills()
@@ -43,7 +56,14 @@ local function listen(routeMap)
 		addon.Panel.Refresh()
 	end
 	routeMap:On("PROGRESS_CHANGED", followKills)
-	routeMap:On("DUNGEON_CHANGED", followKills)
+	-- entering a dungeon (or logging in inside one) opens the panel; a wing found later doesn't again
+	local inside = routeMap.currentKey ~= nil
+	if inside then addon.Panel.Show() end
+	routeMap:On("DUNGEON_CHANGED", function()
+		followKills()
+		if routeMap.currentKey and not inside then addon.Panel.Show() end
+		inside = routeMap.currentKey ~= nil
+	end)
 	routeMap:On("ROUTE_CHANGED", function()
 		addon.Guide.ForgetRoutes()
 		followKills()
