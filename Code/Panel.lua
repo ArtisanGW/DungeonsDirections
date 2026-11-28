@@ -2,7 +2,8 @@ local _, addon = ...
 
 -- The small window with the step to walk: dungeon and step count, the stop, a drawing of the way
 -- (Sketch.lua), the numbered lines of the way there (at a boss: what to do in its fight, BossTips.lua),
--- the stop's note, and Previous / Next / Map. With
+-- the stop's note, and Previous / Next / Map, and Next boss (what to do in the next boss fight on the way, read
+-- ahead in place of the turns). With
 -- "Guess where you are" on, also Turn back / Next turn, and a click on the drawing sets the guess
 -- there. Drag to move (on the drawing too); the place is kept. Drawn as a page of the game's quest
 -- log: its parchment (in the player's quest text contrast), border, close button and ink colours.
@@ -27,6 +28,7 @@ local PARCHMENT = "QuestDetailsBackgrounds"
 
 local frame, focus
 local previewing, shownBeforePreview, settingsHooked
+local readingFor -- the step ("dungeon:step") Next boss shows the next boss fight for, in place of the turns
 
 local function placeSaved()
 	local position = addon.settings.position
@@ -209,6 +211,8 @@ local function build()
 	frame.TurnBack:SetPoint("BOTTOMLEFT", PADDING, PADDING + ARROW_SIZE)
 	frame.NextTurn = button("Next turn", 80, function() Panel.Turn(1) end)
 	frame.NextTurn:SetPoint("BOTTOMRIGHT", -PADDING, PADDING + ARROW_SIZE)
+	frame.NextBoss = button("Next boss", 80, function() Panel.ReadNextBoss() end)
+	frame.NextBoss:SetPoint("BOTTOM", 0, PADDING + ARROW_SIZE)
 
 	-- the drawing is an area the D-pad stays out of: a click there sets the guess under the mouse
 	focus = addon.ControllerFocus.New(frame, { areas = { frame.Sketch } })
@@ -271,6 +275,15 @@ function Panel.Refresh()
 	local above = step.shape and frame.Sketch or frame.Room
 	-- at the boss: what to do in the fight in place of the turns, its first point larger
 	local tips = addon.BossTips.For(step, estimate)
+	-- Next boss: what to do in the next boss fight on the way, read ahead (not over the tips shown)
+	local stepKey = step.dungeon .. ":" .. step.step
+	local nextBoss = not step.preview and not tips and addon.Guide.NextBoss()
+	local nextTips = nextBoss and addon.BossTips.Of(nextBoss.encounters, nextBoss.note)
+	if not nextTips or readingFor ~= stepKey then readingFor = nil end
+	if readingFor then
+		tips = { nextBoss.name }
+		for _, point in ipairs(nextTips) do tips[#tips + 1] = point end
+	end
 	frame.Tip:SetShown(tips ~= nil)
 	frame.Tip:SetPoint("TOPLEFT", above, "BOTTOMLEFT", 0, -8)
 	frame.Tip:SetText(tips and tips[1] or "")
@@ -315,13 +328,16 @@ function Panel.Refresh()
 	frame.TurnBack:SetEnabled(acting)
 	frame.NextTurn:SetEnabled(acting)
 	frame.Sketch:EnableMouse(guessing and acting)
+	frame.NextBoss:SetShown(nextTips ~= nil)
+	frame.NextBoss:SetText(readingFor and "Turns" or "Next boss")
+	local buttonRow = guessing or nextTips ~= nil
 
 	local height = PADDING + frame.Title:GetStringHeight() + 8 + frame.Stop:GetStringHeight()
 		+ 3 + frame.Divider:GetHeight() + 4 + frame.Room:GetStringHeight() + (step.shape and (8 + frame.Sketch:GetHeight()) or 0)
 		+ (tips and (8 + frame.Tip:GetStringHeight()) or 0)
 		+ ((not tips or #tips > 1) and (8 + frame.Lines:GetStringHeight()) or 0)
 		+ (note and (8 + frame.Note:GetStringHeight()) or 0) + 8 + ARROW_SIZE + PADDING - 4
-		+ (guessing and (BUTTON_HEIGHT + BUTTON_GAP) or 0)
+		+ (buttonRow and (BUTTON_HEIGHT + BUTTON_GAP) or 0)
 	frame:SetHeight(height)
 end
 
@@ -332,6 +348,15 @@ function Panel.Turn(direction)
 		and addon.Directions.LineStarts(step.lineYards, step.shape.length)
 	if not starts then return end
 	addon.Progress.Nudge(starts, direction)
+	Panel.Refresh()
+end
+
+-- Next boss: the next boss fight on the way in place of the turns, or the turns again.
+function Panel.ReadNextBoss()
+	local step = addon.Guide.Describe()
+	if not step then return end
+	local stepKey = step.dungeon .. ":" .. step.step
+	readingFor = readingFor ~= stepKey and stepKey or nil
 	Panel.Refresh()
 end
 

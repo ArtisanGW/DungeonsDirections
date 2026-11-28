@@ -166,6 +166,23 @@ function Guide.DescribePreview()
 	return step
 end
 
+-- The next boss of the route from the step shown on (that step too), not yet down, with a note:
+-- { step, name, note, encounters }; nil when there is none.
+function Guide.NextBoss()
+	local key, step = Guide.CurrentKey(), Guide.Step()
+	local route = routeOf(key)
+	if not (route and step) then return nil end
+	local routeMap = Guide.RouteMap()
+	for index = step, #route.stops do
+		local stop = route.stops[index]
+		local note = routeMap.LocText(stop, "note")
+		if stop.kind == "boss" and note and not routeMap:IsStopDone(key, route, index) then
+			return { step = index, name = routeMap:GetStopName(stop), note = note, encounters = stop.encounters }
+		end
+	end
+	return nil
+end
+
 function Guide.OpenMap()
 	local routeMap = Guide.RouteMap()
 	if routeMap and routeMap.ToggleWindow then routeMap:ToggleWindow() end

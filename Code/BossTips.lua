@@ -55,7 +55,13 @@ function BossTips.For(step, estimate)
 		end
 		if shownFor ~= stepKey then return nil end
 	end
-	local short = addon.settings and addon.settings.caveman and BossTips.Short(step.encounters, GetLocale())
-	local points = short or BossTips.Points(step.note)
+	return BossTips.Of(step.encounters, step.note)
+end
+
+-- The points of a boss fight (its encounters and the stop's note): the short lines with Caveman boss
+-- tips on, else the note cut into points; nil when there are none.
+function BossTips.Of(encounters, note)
+	local short = addon.settings and addon.settings.caveman and BossTips.Short(encounters, GetLocale())
+	local points = short or BossTips.Points(note)
 	return #points > 0 and points or nil
 end

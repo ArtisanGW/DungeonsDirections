@@ -178,9 +178,16 @@ do
 	check(step.step == 1 and step.stop == "First" and step.lines[1] == "Ahead, 40 yd", "before any kill: the first stop")
 	check(step.note == "Pull back" and step.dungeon == "Test Dungeon" and step.steps == 3, "note, dungeon and count")
 	check(step.shape and #step.shape.runs == 1 and math.abs(step.shape.stop.y - 40) < 1, "the step carries its drawing")
+	local nextBoss = Guide.NextBoss()
+	check(nextBoss and nextBoss.step == 1 and nextBoss.name == "First" and nextBoss.note == "Pull back",
+		"Next boss: the boss of the step shown")
 	done[1] = true
 	step = Guide.Describe()
 	check(step.step == 2 and step.lines[1] == "Ahead (north), 20 yd", "after the first kill: on from the boss")
+	check(Guide.NextBoss() == nil, "Next boss: none when the bosses left have no note")
+	testRoute.stops[3].note = "Spread out"
+	check(Guide.NextBoss().step == 3, "Next boss: a boss further on, past the optional stop")
+	testRoute.stops[3].note = nil
 	Guide.Move(1)
 	check(Guide.Step() == 3, "Next looks one ahead")
 	Guide.Move(5)
@@ -480,6 +487,8 @@ do
 	addon.settings.caveman = false
 	check(BossTips.For(preview, nil)[1] == "X", "the preview follows Caveman boss tips off: the route's note")
 	addon.settings.caveman = true
+	check(BossTips.Of(nil, "Run; hide")[2] == "Hide" and BossTips.Of(nil, " ; ") == nil,
+		"a boss fight read ahead: its points, nil with none")
 	check(BossTips.Short({ 9, 2733 }, "enUS")[2] == "Uppercut knocks back", "English: the short lines of the boss fight")
 	check(BossTips.Short({ 2733 }, "deDE") == nil and BossTips.Short({ 1 }, "enUS") == nil,
 		"another language, or a boss with no short lines: the route's note")

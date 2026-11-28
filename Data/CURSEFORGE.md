@@ -35,6 +35,7 @@ The window shows:
 - A pixel-art hero, or a stick figure, running along the drawn way as you walk: it swings a sword while you fight and drinks while you drink or eat
 - The turns, with yards and the rooms you enter
 - The stop note from the route
+- Next boss: what to do in the next boss fight, to read before you get there
 - Previous, Next and Map buttons, and a gear for Options; a controller moves between them with the D-pad
 
 At a boss, the window shows what to do in its fight in place of the turns: the boss note from the route, its first point larger. It shows when the fight starts, or with Guess where you are on once you may be within 35 yards, and stays until the boss dies. Caveman boss tips (Options, off by default) cut it to a few short words, in English: "Tank away from lava / Uppercut knocks back".
