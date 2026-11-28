@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Copies the route data of Forever Dungeon Routes (MIT licence, Copyright (c) 2026 Checkov23) into
-# Code/Routes/, so Dungeon Directions works without it: the dungeons, floors, routes, rooms, and the
+# Code/Routes/, so Dungeons Directions works without it: the dungeons, floors, routes, rooms, and the
 # floors and rooms of the new dungeons (the data of Pictures.lua; its map pictures are not MIT and
 # are never copied). Each file writes into addon.RouteData instead of that addon's own table. Run
 # it after each Forever Dungeon Routes release, then check the diff and run the tests.

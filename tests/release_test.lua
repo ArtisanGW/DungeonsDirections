@@ -1,7 +1,7 @@
 -- The release: what the zip holds and what the game reads. From the repo root:
 -- luajit tests/release_test.lua (run.sh runs it).
 local function readFile(path) local file = assert(io.open(path, "rb")); local text = file:read("*a"); file:close(); return text end
-local toc = readFile("DungeonDirections.toc"):gsub("\r", "")
+local toc = readFile("DungeonsDirections.toc"):gsub("\r", "")
 assert(toc:match("## Version: @project%-version@"), "the version comes from the tag")
 assert(toc:match("## IconTexture: Interface\\Icons\\INV_Misc_Map_01"), "its icon in the AddOns list: the game's map icon")
 for file in toc:gmatch("\n([%w_/]+%.lua)") do readFile(file) end
@@ -15,7 +15,7 @@ assert(heroSheet:byte(13) + heroSheet:byte(14) * 256 == 512 and heroSheet:byte(1
     "the hero's sheet: 512 by 128, sides the game can read")
 assert(readFile("Code/Routes/LICENSE.txt"):find("Copyright (c) 2026 Checkov23", 1, true), "the copied routes keep their MIT licence")
 local packaging = readFile(".pkgmeta")
-assert(packaging:find("package-as: DungeonDirections\n", 1, true), "the zip's folder is the addon's name")
+assert(packaging:find("package-as: DungeonsDirections\n", 1, true), "the zip's folder is the addon's name")
 for _, ignored in ipairs({ "tests", "tools", "Data" }) do
     assert(packaging:find("\n  - " .. ignored .. "\n", 1, true), ignored .. " left out of the zip")
 end

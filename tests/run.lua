@@ -1,4 +1,4 @@
--- Dungeon Directions outside the game. From the repo root: tests/run_both.sh (or luajit tests/run.lua)
+-- Dungeons Directions outside the game. From the repo root: tests/run_both.sh (or luajit tests/run.lua)
 -- The run over all routes reads the routes built in (Code/Routes/).
 local failures, passes = 0, 0
 local function check(condition, message)
@@ -12,7 +12,7 @@ local function check(condition, message)
 end
 
 local addon = {}
-assert(loadfile("Code/Directions.lua"))("DungeonDirections", addon)
+assert(loadfile("Code/Directions.lua"))("DungeonsDirections", addon)
 local Directions = addon.Directions
 
 -- A floor 100 x 100 yards: u runs east, v runs south.
@@ -158,7 +158,7 @@ end
 
 do
 	-- the step follows the kills, Previous and Next look around until the next kill
-	assert(loadfile("Code/Guide.lua"))("DungeonDirections", addon)
+	assert(loadfile("Code/Guide.lua"))("DungeonsDirections", addon)
 	local Guide = addon.Guide
 	local done = {}
 	local testRoute = route({ { kind = "main", floor = FLOOR, t0 = 0, pts = { 0.5, 0.9, 0.5, 0.5, 0.5, 0.3, 0.5, 0.1 } } },
@@ -266,8 +266,8 @@ do
 		and spans[2].name == "Cave" and math.abs(spans[2].enter - 450) <= 2 and spans[2].leave == shape.length,
 		"rooms on the way: the hall from 200 yd, the cave from 450 yd")
 	-- the drawing: the whole step, or zoomed in on the rest of the way, 40 yd behind the guess kept
-	assert(loadfile("Code/Figures.lua"))("DungeonDirections", addon)
-	assert(loadfile("Code/Sketch.lua"))("DungeonDirections", addon)
+	assert(loadfile("Code/Figures.lua"))("DungeonsDirections", addon)
+	assert(loadfile("Code/Sketch.lua"))("DungeonsDirections", addon)
 	local minX, maxX, minY, maxY, from = addon.Sketch.Fit(shape)
 	check(from == 0 and math.abs(minX) < 1 and math.abs(minY) < 1 and math.abs(maxX - 300) < 1
 		and math.abs(maxY - 400) < 1, "no guess: the whole step")
@@ -282,7 +282,7 @@ do
 	-- the guess: a span that grows as you walk, set right by a room
 	_G.CreateFrame = function() return { SetScript = function() end, RegisterEvent = function() end } end
 	_G.C_Timer = _G.C_Timer or { NewTicker = function() end }
-	assert(loadfile("Code/Progress.lua"))("DungeonDirections", addon)
+	assert(loadfile("Code/Progress.lua"))("DungeonsDirections", addon)
 	local Progress = addon.Progress
 	Progress.Start("test:1", shape)
 	Progress.Advance(100)
@@ -404,7 +404,7 @@ end
 do
 	local builtIn = { RouteData = {} }
 	for _, file in ipairs({ "Dungeons", "Floors", "DefaultRoutes", "Rooms", "Pictures" }) do
-		assert(loadfile("Code/Routes/" .. file .. ".lua"))("DungeonDirections", builtIn)
+		assert(loadfile("Code/Routes/" .. file .. ".lua"))("DungeonsDirections", builtIn)
 	end
 	local data = builtIn.RouteData
 	local routes, legs, unmatched, errors = 0, 0, 0, 0
@@ -446,7 +446,7 @@ end
 do
 	-- what to do in the boss fight, at the boss
 	_G.GetLocale = function() return "deDE" end
-	assert(loadfile("Code/BossTips.lua"))("DungeonDirections", addon)
+	assert(loadfile("Code/BossTips.lua"))("DungeonsDirections", addon)
 	local BossTips = addon.BossTips
 	local points = BossTips.Points("position varies; interrupt Sleep and Healing Touch ;")
 	check(#points == 2 and points[1] == "Position varies" and points[2] == "Interrupt Sleep and Healing Touch",
@@ -483,7 +483,7 @@ do
 	check(BossTips.Short({ 9, 2733 }, "enUS")[2] == "Uppercut knocks back", "English: the short lines of the boss fight")
 	check(BossTips.Short({ 2733 }, "deDE") == nil and BossTips.Short({ 1 }, "enUS") == nil,
 		"another language, or a boss with no short lines: the route's note")
-	assert(loadfile("Code/BossTipsData.lua"))("DungeonDirections", addon)
+	assert(loadfile("Code/BossTipsData.lua"))("DungeonsDirections", addon)
 	local short = 0
 	for _, lines in pairs(addon.BossTipsData) do
 		short = short + 1
@@ -542,13 +542,13 @@ do
 	_G.CreateFrame = function()
 		return { SetScript = function(_, _, handler) game.handlers = handler end, RegisterEvent = function() end }
 	end
-	_G.DungeonDirectionsRunDB = nil
+	_G.DungeonsDirectionsRunDB = nil
 	local built = {}
-	assert(loadfile("Code/RouteData.lua"))("DungeonDirections", built)
+	assert(loadfile("Code/RouteData.lua"))("DungeonsDirections", built)
 	for _, file in ipairs({ "Dungeons", "Floors", "DefaultRoutes", "Rooms", "Pictures" }) do
-		assert(loadfile("Code/Routes/" .. file .. ".lua"))("DungeonDirections", built)
+		assert(loadfile("Code/Routes/" .. file .. ".lua"))("DungeonsDirections", built)
 	end
-	assert(loadfile("Code/BuiltInRoutes.lua"))("DungeonDirections", built)
+	assert(loadfile("Code/BuiltInRoutes.lua"))("DungeonsDirections", built)
 	local routes = built.BuiltInRoutes
 	local function fire(event, ...) game.handlers(nil, event, ...) end
 	local changes = {}
@@ -1014,7 +1014,7 @@ do
 		and head.SetShown[1] == false and shownPixels() == 0, "mark: no guess, nothing drawn")
 
 	-- the options page: the slider's label, and a "Get the addon" button for each optional addon missing
-	assert(loadfile("Code/SettingsPage.lua"))("DungeonDirections", addon)
+	assert(loadfile("Code/SettingsPage.lua"))("DungeonsDirections", addon)
 	local SettingsPage = addon.SettingsPage
 	_G.CreateAtlasMarkup = function(atlas) return "<" .. atlas .. ">" end
 	check(SettingsPage.HereIconLabel(1) == "<WhiteDotCircle-RaidBlips> Dot" and SettingsPage.HereIconLabel(3) == "Stick figure",
@@ -1023,7 +1023,7 @@ do
 	game.atlases = {}
 	check(SettingsPage.HereIconLabel(adventurer) == "<WhiteDotCircle-RaidBlips> Adventurer", "options: no face, the dot it falls back to")
 	game.atlases = { ["raceicon128-tauren-male"] = true }
-	check(SettingsPage.HereIconLabel(hero) == "|TInterface\\AddOns\\DungeonDirections\\Code\\Media\\Hero.tga:16:22:0:0:512:128:0:50:0:37|t Hero"
+	check(SettingsPage.HereIconLabel(hero) == "|TInterface\\AddOns\\DungeonsDirections\\Code\\Media\\Hero.tga:16:22:0:0:512:128:0:50:0:37|t Hero"
 		and SettingsPage.HereIconLabel(runningFigure) == "Running stick figure", "options: the hero's first frame from its sheet")
 	Sketch.heroMissing = true
 	check(SettingsPage.HereIconLabel(hero) == "<raceicon128-tauren-male> Hero", "options: the hero's picture missing, the adventurer's face")
@@ -1035,7 +1035,7 @@ do
 	check(SettingsPage.HereIconLabel(fabled) == "<WhiteDotCircle-RaidBlips> Fabled", "options: box off, the dot it falls back to")
 
 	-- Text size: in points, the game's own size (the turns' font) by default, 70 to 150 % of it
-	assert(loadfile("Code/Panel.lua"))("DungeonDirections", addon)
+	assert(loadfile("Code/Panel.lua"))("DungeonsDirections", addon)
 	local Panel = addon.Panel
 	_G.QuestFont = { GetFont = function() return "Fonts\\FRIZQT__.TTF", 13.0000001, "" end }
 	local textSizes = Panel.TextSizes()

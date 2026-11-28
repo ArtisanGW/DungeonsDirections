@@ -1,23 +1,23 @@
 local _, addon = ...
 
--- The options page (Options > AddOns > Dungeon Directions): checkboxes, colour swatches, sliders
+-- The options page (Options > AddOns > Dungeons Directions): checkboxes, colour swatches, sliders
 -- and buttons only, so the controller can move through the page. Its Preview button, and any change,
 -- show the window's preview beside the page (Panel.Preview): a boss step, drawn as the options say.
 
 local SettingsPage = {}
 addon.SettingsPage = SettingsPage
 
--- The addons Dungeon Directions works with but doesn't need: named here only to check they are
+-- The addons Dungeons Directions works with but doesn't need: named here only to check they are
 -- installed and to give their CurseForge page, with a "Get the addon" button while they aren't.
 SettingsPage.OPTIONAL_ADDONS = {
 	routes = { name = "ForeverDungeonRoutes", title = "Forever Dungeon Routes",
 		link = "https://www.curseforge.com/wow/addons/forever-dungeon-routes",
 		tooltip = "Forever Dungeon Routes: full dungeon maps, and routes you can edit and share.\n\n"
-			.. "A separate addon; Dungeon Directions works without it." },
+			.. "A separate addon; Dungeons Directions works without it." },
 	jiberish = { name = "JiberishIcons", title = "JiberishUI Icons",
 		link = "https://www.curseforge.com/wow/addons/jiberish-fabled-icons",
 		tooltip = "JiberishUI Icons: class icons in several styles, for the You are here icon.\n\n"
-			.. "A separate addon; Dungeon Directions works without it." },
+			.. "A separate addon; Dungeons Directions works without it." },
 }
 
 function SettingsPage.IsInstalled(optionalAddon)
@@ -83,7 +83,7 @@ end
 
 function SettingsPage.Register()
 	if not (Settings and Settings.RegisterVerticalLayoutCategory and Settings.RegisterAddOnSetting) then return end
-	local category, layout = Settings.RegisterVerticalLayoutCategory("Dungeon Directions")
+	local category, layout = Settings.RegisterVerticalLayoutCategory("Dungeons Directions")
 	SettingsPage.category = category
 	local function showPreview() addon.Panel.Preview() end
 	local function getAddonButton(optionalAddon)
@@ -95,7 +95,7 @@ function SettingsPage.Register()
 		layout:AddInitializer(CreateSettingsButtonInitializer("Preview", "Preview", function() addon.Panel.Preview() end,
 			"The window beside this page, at a boss, drawn as these options say. Each change shows there.", true))
 	end
-	local setting = Settings.RegisterAddOnSetting(category, "DungeonDirections_estimate", "estimate",
+	local setting = Settings.RegisterAddOnSetting(category, "DungeonsDirections_estimate", "estimate",
 		addon.settings, Settings.VarType.Boolean, "Guess where you are", false)
 	setting:SetValueChangedCallback(showPreview)
 	Settings.CreateCheckbox(category, setting,
@@ -104,7 +104,7 @@ function SettingsPage.Register()
 		.. "Inside dungeons the game hides where you stand and which way you face, so the yards you walk "
 		.. "are counted as if you walked the route. A boss kill and a named room set the guess right "
 		.. "again; /ddir reset starts the step again from its start.")
-	local caveman = Settings.RegisterAddOnSetting(category, "DungeonDirections_caveman", "caveman",
+	local caveman = Settings.RegisterAddOnSetting(category, "DungeonsDirections_caveman", "caveman",
 		addon.settings, Settings.VarType.Boolean, "Caveman boss tips", false)
 	caveman:SetValueChangedCallback(showPreview)
 	Settings.CreateCheckbox(category, caveman,
@@ -114,7 +114,7 @@ function SettingsPage.Register()
 
 	-- the window's texts, in points: the game's own size until the slider is moved
 	local textSizes = addon.Panel.TextSizes()
-	local textSize = Settings.RegisterAddOnSetting(category, "DungeonDirections_textSize", "textSize", addon.settings,
+	local textSize = Settings.RegisterAddOnSetting(category, "DungeonsDirections_textSize", "textSize", addon.settings,
 		Settings.VarType.Number, "Text size", textSizes.default)
 	textSize:SetValueChangedCallback(showPreview)
 	local textOptions = Settings.CreateSliderOptions(textSizes.lowest, textSizes.highest, 1)
@@ -125,7 +125,7 @@ function SettingsPage.Register()
 
 	-- the drawing: its colours (the game's swatches keep them as "AARRGGBB") and its icons
 	local function swatch(key, label, tooltip)
-		local colorSetting = Settings.RegisterAddOnSetting(category, "DungeonDirections_" .. key, key, addon.settings,
+		local colorSetting = Settings.RegisterAddOnSetting(category, "DungeonsDirections_" .. key, key, addon.settings,
 			Settings.VarType.String, label, addon.Sketch.COLOR_DEFAULTS[key])
 		colorSetting:SetValueChangedCallback(showPreview)
 		Settings.CreateColorSwatch(category, colorSetting, tooltip)
@@ -137,7 +137,7 @@ function SettingsPage.Register()
 			"Where you probably are, with Guess where you are on: the mark on the drawing and the line you are on.")
 	end
 	local icons = addon.Sketch.BOSS_ICONS
-	local bossIcon = Settings.RegisterAddOnSetting(category, "DungeonDirections_bossIcon", "bossIcon", addon.settings,
+	local bossIcon = Settings.RegisterAddOnSetting(category, "DungeonsDirections_bossIcon", "bossIcon", addon.settings,
 		Settings.VarType.Number, "Boss icon", 1)
 	bossIcon:SetValueChangedCallback(showPreview)
 	local iconOptions = Settings.CreateSliderOptions(1, #icons, 1)
@@ -150,7 +150,7 @@ function SettingsPage.Register()
 	-- an icon's size in pixels, right under its icon slider
 	local function sizeSlider(key, label, tooltip)
 		local sizes = addon.Sketch.ICON_SIZE
-		local sizeSetting = Settings.RegisterAddOnSetting(category, "DungeonDirections_" .. key, key, addon.settings,
+		local sizeSetting = Settings.RegisterAddOnSetting(category, "DungeonsDirections_" .. key, key, addon.settings,
 			Settings.VarType.Number, label, sizes.defaults[key])
 		sizeSetting:SetValueChangedCallback(showPreview)
 		local sizeOptions = Settings.CreateSliderOptions(sizes.lowest, sizes.highest, sizes.step)
@@ -159,7 +159,7 @@ function SettingsPage.Register()
 	end
 	sizeSlider("bossIconSize", "Boss icon size", "How large the boss icon is on the drawing, in pixels.")
 
-	local hereIcon = Settings.RegisterAddOnSetting(category, "DungeonDirections_hereIcon", "hereIcon", addon.settings,
+	local hereIcon = Settings.RegisterAddOnSetting(category, "DungeonsDirections_hereIcon", "hereIcon", addon.settings,
 		Settings.VarType.Number, "You are here icon", 1)
 	hereIcon:SetValueChangedCallback(showPreview)
 	local hereRow, hereRowCount
@@ -189,7 +189,7 @@ function SettingsPage.Register()
 	end
 	sizeSlider("hereIconSize", "You are here size",
 		"How tall the You are here icon is on the drawing, in pixels.")
-	local jiberish = Settings.RegisterAddOnSetting(category, "DungeonDirections_jiberish", "jiberish", addon.settings,
+	local jiberish = Settings.RegisterAddOnSetting(category, "DungeonsDirections_jiberish", "jiberish", addon.settings,
 		Settings.VarType.Boolean, "Jiberish class icons", false)
 	jiberish:SetValueChangedCallback(showPreview)
 	Settings.CreateCheckbox(category, jiberish,

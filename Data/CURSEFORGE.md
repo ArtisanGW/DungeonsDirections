@@ -32,7 +32,7 @@ The window shows:
 - Text size in Options: the texts of the window as large as you like
 - Previous, Next and Map buttons, and a gear for Options; a controller moves between them with the D-pad
 
-**None of this would exist without [Forever Dungeon Routes](https://www.curseforge.com/wow/addons/forever-dungeon-routes) by Checkov23.** Its hand-made routes, rooms and boss notes for every dungeon are what Dungeon Directions reads, and they come built in (MIT licence), so it works on its own. But go install it: its full dungeon maps, routes you can edit and share, and bosses that tick themselves off are amazing, and with it installed you are guided along the route you picked there, built-in or your own, and the Map button opens its map.
+**None of this would exist without [Forever Dungeon Routes](https://www.curseforge.com/wow/addons/forever-dungeon-routes) by Checkov23.** Its hand-made routes, rooms and boss notes for every dungeon are what Dungeons Directions reads, and they come built in (MIT licence), so it works on its own. But go install it: its full dungeon maps, routes you can edit and share, and bosses that tick themselves off are amazing, and with it installed you are guided along the route you picked there, built-in or your own, and the Map button opens its map.
 
 Inside dungeons the game tells addons neither where you stand nor which way you face. So the directions and the drawing follow the route itself: at the start you face along the route, after a boss you face the way you came in. No line can be drawn on the floor, and the drawing doesn't move with you. If the step looks wrong, /ddir reset goes back to the step after the last boss down.
 

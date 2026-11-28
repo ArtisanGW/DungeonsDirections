@@ -19,10 +19,10 @@ local _, addon = ...
 --   RouteMapButtons.lua                the map icon in the route map's windows
 --   Popup.lua                          a popup with a link to copy, for getting the optional addons
 --   SettingsPage.lua                   the options page
---   DungeonDirections.lua  saved settings, the chat command, key bindings, events
+--   DungeonsDirections.lua  saved settings, the chat command, key bindings, events
 
 local function report(message)
-	print("|cffffd100Dungeon Directions:|r " .. message)
+	print("|cffffd100Dungeons Directions:|r " .. message)
 end
 
 function addon.Toggle()
@@ -32,24 +32,24 @@ function addon.Toggle()
 end
 
 -- key binding, and the entry in the game's AddOns menu (AddonCompartmentFunc)
-function DungeonDirections_Toggle() addon.Toggle() end
-function DungeonDirections_Next() addon.Panel.Move(1) end
-function DungeonDirections_Previous() addon.Panel.Move(-1) end
-function DungeonDirections_TurnNext() addon.Panel.Turn(1) end
-function DungeonDirections_TurnBack() addon.Panel.Turn(-1) end
+function DungeonsDirections_Toggle() addon.Toggle() end
+function DungeonsDirections_Next() addon.Panel.Move(1) end
+function DungeonsDirections_Previous() addon.Panel.Move(-1) end
+function DungeonsDirections_TurnNext() addon.Panel.Turn(1) end
+function DungeonsDirections_TurnBack() addon.Panel.Turn(-1) end
 
-BINDING_HEADER_DUNGEONDIRECTIONS = "Dungeon Directions"
-BINDING_NAME_DUNGEONDIRECTIONS_TOGGLE = "Show directions"
-BINDING_NAME_DUNGEONDIRECTIONS_NEXT = "Next stop"
-BINDING_NAME_DUNGEONDIRECTIONS_PREVIOUS = "Previous stop"
-BINDING_NAME_DUNGEONDIRECTIONS_TURN_NEXT = "Guess: next turn"
-BINDING_NAME_DUNGEONDIRECTIONS_TURN_BACK = "Guess: turn back"
+BINDING_HEADER_DUNGEONSDIRECTIONS = "Dungeons Directions"
+BINDING_NAME_DUNGEONSDIRECTIONS_TOGGLE = "Show directions"
+BINDING_NAME_DUNGEONSDIRECTIONS_NEXT = "Next stop"
+BINDING_NAME_DUNGEONSDIRECTIONS_PREVIOUS = "Previous stop"
+BINDING_NAME_DUNGEONSDIRECTIONS_TURN_NEXT = "Guess: next turn"
+BINDING_NAME_DUNGEONSDIRECTIONS_TURN_BACK = "Guess: turn back"
 
-SLASH_DUNGEONDIRECTIONS1 = "/ddir"
-SLASH_DUNGEONDIRECTIONS2 = "/dungeondirections"
+SLASH_DUNGEONSDIRECTIONS1 = "/ddir"
+SLASH_DUNGEONSDIRECTIONS2 = "/dungeonsdirections"
 -- /ddir reset: back to the step after the last boss down, drawn from its start (after Previous or
 -- Next, or when the step looks wrong)
-SlashCmdList.DUNGEONDIRECTIONS = function(message)
+SlashCmdList.DUNGEONSDIRECTIONS = function(message)
 	if strtrim(message or ""):lower() ~= "reset" then return addon.Toggle() end
 	addon.Guide.FollowKills()
 	addon.Progress.Reset()
@@ -102,10 +102,10 @@ local events = CreateFrame("Frame")
 events:RegisterEvent("ADDON_LOADED")
 events:RegisterEvent("PLAYER_LOGIN")
 events:SetScript("OnEvent", function(self, event, name)
-	if event == "ADDON_LOADED" and name == "DungeonDirections" then
-		DungeonDirectionsDB = DungeonDirectionsDB or {}
-		DungeonDirectionsDB.position = DungeonDirectionsDB.position or {}
-		addon.settings = DungeonDirectionsDB
+	if event == "ADDON_LOADED" and name == "DungeonsDirections" then
+		DungeonsDirectionsDB = DungeonsDirectionsDB or {}
+		DungeonsDirectionsDB.position = DungeonsDirectionsDB.position or {}
+		addon.settings = DungeonsDirectionsDB
 		addon.SettingsPage.Register()
 	elseif event == "PLAYER_LOGIN" then
 		self:UnregisterAllEvents()

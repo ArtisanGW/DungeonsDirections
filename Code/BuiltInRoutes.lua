@@ -4,7 +4,7 @@ local _, addon = ...
 -- (MIT licence, tools/copy_route_data.sh), read here with the same calls Guide.lua makes on that
 -- addon. The dungeon you are in comes from the game (GetInstanceInfo, and for a dungeon in wings
 -- the room you are in or the boss you fight), the bosses down from the game's boss fight events,
--- kept per character for the run (DungeonDirectionsRunDB). Each dungeon shows its first route.
+-- kept per character for the run (DungeonsDirectionsRunDB). Each dungeon shows its first route.
 
 local BuiltInRoutes = {}
 addon.BuiltInRoutes = BuiltInRoutes
@@ -65,9 +65,9 @@ end
 -- The run: { key, started = time(), left = time() or nil while inside, reset = true once the game
 -- reset the dungeon, killed = { [encounterID] = true } }
 local function run()
-	DungeonDirectionsRunDB = DungeonDirectionsRunDB or {}
-	DungeonDirectionsRunDB.killed = DungeonDirectionsRunDB.killed or {}
-	return DungeonDirectionsRunDB
+	DungeonsDirectionsRunDB = DungeonsDirectionsRunDB or {}
+	DungeonsDirectionsRunDB.killed = DungeonsDirectionsRunDB.killed or {}
+	return DungeonsDirectionsRunDB
 end
 
 function BuiltInRoutes:IsStopDone(key, route, index)
@@ -157,7 +157,7 @@ local function setDungeon(key)
 	local saved = run()
 	if key then
 		if saved.key ~= key or saved.reset or (saved.left and time() - saved.left > RUN_GAP_SECONDS) then
-			DungeonDirectionsRunDB = { key = key, started = time(), killed = {} }
+			DungeonsDirectionsRunDB = { key = key, started = time(), killed = {} }
 		else
 			saved.left = nil
 		end

@@ -114,7 +114,7 @@ local function arrow(page, onClick)
 end
 
 local function build()
-	frame = CreateFrame("Frame", "DungeonDirectionsPanel", UIParent)
+	frame = CreateFrame("Frame", "DungeonsDirectionsPanel", UIParent)
 	local parchment = frame:CreateTexture(nil, "BACKGROUND")
 	parchment:SetAtlas(QuestTextContrast and QuestTextContrast.GetDefaultDetailsBackgroundAtlas() or PARCHMENT)
 	parchment:SetAllPoints()

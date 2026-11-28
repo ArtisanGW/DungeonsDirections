@@ -1,17 +1,17 @@
 <Bindings>
-	<Binding name="DUNGEONDIRECTIONS_TOGGLE" header="DUNGEONDIRECTIONS" category="ADDONS">
-		DungeonDirections_Toggle()
+	<Binding name="DUNGEONSDIRECTIONS_TOGGLE" header="DUNGEONSDIRECTIONS" category="ADDONS">
+		DungeonsDirections_Toggle()
 	</Binding>
-	<Binding name="DUNGEONDIRECTIONS_NEXT" category="ADDONS">
-		DungeonDirections_Next()
+	<Binding name="DUNGEONSDIRECTIONS_NEXT" category="ADDONS">
+		DungeonsDirections_Next()
 	</Binding>
-	<Binding name="DUNGEONDIRECTIONS_PREVIOUS" category="ADDONS">
-		DungeonDirections_Previous()
+	<Binding name="DUNGEONSDIRECTIONS_PREVIOUS" category="ADDONS">
+		DungeonsDirections_Previous()
 	</Binding>
-	<Binding name="DUNGEONDIRECTIONS_TURN_NEXT" category="ADDONS">
-		DungeonDirections_TurnNext()
+	<Binding name="DUNGEONSDIRECTIONS_TURN_NEXT" category="ADDONS">
+		DungeonsDirections_TurnNext()
 	</Binding>
-	<Binding name="DUNGEONDIRECTIONS_TURN_BACK" category="ADDONS">
-		DungeonDirections_TurnBack()
+	<Binding name="DUNGEONSDIRECTIONS_TURN_BACK" category="ADDONS">
+		DungeonsDirections_TurnBack()
 	</Binding>
 </Bindings>

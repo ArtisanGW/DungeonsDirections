@@ -30,7 +30,7 @@ addon.Popup = Popup
 local frame, waitingForCombatEnd, pendingOptions
 
 local function build()
-    frame = CreateFrame("Frame", "DungeonDirectionsPopup", UIParent)
+    frame = CreateFrame("Frame", "DungeonsDirectionsPopup", UIParent)
     frame:SetFrameStrata("DIALOG")
     frame:SetToplevel(true)
     frame:EnableMouse(true)
@@ -52,7 +52,7 @@ local function build()
     -- Plain buttons, and one secure Reload (created now, out of combat).
     frame.buttons = {}
     for index = 1, Popup.BUTTONS do
-        local button = CreateFrame("Button", "DungeonDirectionsPopupButton" .. index, frame, "UIPanelButtonTemplate")
+        local button = CreateFrame("Button", "DungeonsDirectionsPopupButton" .. index, frame, "UIPanelButtonTemplate")
         button:SetSize(Popup.BUTTON_WIDTH, Popup.BUTTON_HEIGHT)
         button:RegisterForClicks("AnyUp")
         button:SetScript("OnClick", function(self)
@@ -62,7 +62,7 @@ local function build()
         end)
         frame.buttons[index] = button
     end
-    frame.reloadButton = CreateFrame("Button", "DungeonDirectionsPopupReload", frame,
+    frame.reloadButton = CreateFrame("Button", "DungeonsDirectionsPopupReload", frame,
         "SecureActionButtonTemplate,UIPanelButtonTemplate")
     frame.reloadButton:SetSize(Popup.BUTTON_WIDTH, Popup.BUTTON_HEIGHT)
     frame.reloadButton:SetAttribute("type", "macro")
