@@ -39,6 +39,8 @@ The window shows:
 - A note from Brann Bronzebeard under them, with a line of lore about the dungeon, signed With love, Brann
 - The stop note from the route
 - Prev. boss and Next boss: what to do in each boss fight of the route, to read before you get there
+- Here: you are at the start of the step shown, or walking to the boss read
+- After a death: the way back from the entrance to the next boss
 - Previous, Next and Map buttons, and a gear for Options; a controller moves between them with the D-pad
 
 At a boss, the window shows what to do in its fight in place of the turns: the boss note from the route, its first point larger. It shows when the fight starts, or with Guess where you are on once you may be within 35 yards, and stays until the boss dies. Caveman boss tips (Options, off by default) cut it to a few short words, in English: "Tank away from lava / Uppercut knocks back".

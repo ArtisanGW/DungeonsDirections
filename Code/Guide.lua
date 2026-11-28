@@ -15,6 +15,8 @@ addon.Guide = Guide
 local MAP_WIDTH, MAP_HEIGHT = 1002, 668 -- the route map's floor maps, in pixels
 
 local shownStep          -- step picked with Previous/Next, nil: follow the kills
+local chosen = false     -- shownStep was set with Here: the guess counts on it as on the step from the kills
+local runBackStep        -- after a death, re-entering: this step reads from the entrance (run back)
 local pickedKey          -- the dungeon picked in the list to read ahead, nil: the one you are in
 local trails = setmetatable({}, { __mode = "k" }) -- [route] = { trail, matches }
 
@@ -82,7 +84,7 @@ end
 function Guide.Pick(key)
 	local routeMap = Guide.RouteMap()
 	pickedKey = key ~= (routeMap and routeMap.currentKey) and key or nil
-	shownStep = nil
+	shownStep, chosen = nil, false
 	if addon.settings then addon.settings.lastDungeon = key end
 end
 
@@ -114,7 +116,7 @@ local function trailOf(route)
 		local width, height = routeMap.MAP_W or MAP_WIDTH, routeMap.MAP_H or MAP_HEIGHT
 		local trail = addon.Directions.BuildTrail(route, routeMap.Floors, width, height)
 		cached = { trail = trail, matches = addon.Directions.MatchStops(trail, route, routeMap.Floors, width, height),
-			legs = {} } -- [step] = { lines, lineYards, shape }, worked out once
+			legs = {}, runBackLegs = {} } -- [step] = { lines, lineYards, shape }, worked out once
 		trails[route] = cached
 	end
 	return cached
@@ -147,10 +149,37 @@ function Guide.Move(offset)
 	if not step then return end
 	shownStep = math.max(1, math.min(#route.stops, step + offset))
 	if shownStep == stepFromKills(key, route) then shownStep = nil end
+	chosen, runBackStep = false, nil
 end
 
 function Guide.FollowKills()
-	shownStep = nil
+	shownStep, chosen = nil, false
+end
+
+-- Here on a boss read ahead: that boss is the one you walk to now, from the stop before it, and the
+-- guess counts on it; the next kill follows the kills again.
+function Guide.Choose(step)
+	local key = Guide.CurrentKey()
+	local route = routeOf(key)
+	if not route then return end
+	shownStep = math.max(1, math.min(#route.stops, step))
+	chosen = shownStep ~= stepFromKills(key, route)
+	if not chosen then shownStep = nil end
+	runBackStep = nil
+end
+
+-- After a death: you come back in at the entrance, so the step you are on reads from there (run
+-- back) until a kill, Here or another step.
+function Guide.StartRunBack()
+	runBackStep = not pickedKey and Guide.Step() or nil
+end
+
+function Guide.EndRunBack()
+	runBackStep = nil
+end
+
+function Guide.RunningBack()
+	return runBackStep ~= nil and not pickedKey and Guide.Step() == runBackStep
 end
 
 -- Forgets the lines worked out for routes that changed (the route editor changes them in place).
@@ -158,9 +187,9 @@ function Guide.ForgetRoutes()
 	for route in pairs(trails) do trails[route] = nil end
 end
 
--- false while Previous or Next shows another step than the kills say
+-- false while Previous or Next shows another step than the kills say (Here keeps it true)
 function Guide.FollowingKills()
-	return shownStep == nil
+	return shownStep == nil or chosen
 end
 
 -- When the run in this dungeon started (time()), as the route map keeps it; a new run, a new time.
@@ -171,10 +200,17 @@ function Guide.RunStarted()
 end
 
 -- The run you are in: when it started and, once its last boss is down, when it finished (time()).
--- Nil outside a dungeon, and while the window reads a dungeon picked in its list.
+-- Outside, the run you left a short while ago (a death: the clock goes on while you run back).
+-- Nil with no run, and while the window reads a dungeon picked in its list.
 function Guide.RunTimes()
 	local routeMap = Guide.RouteMap()
-	if pickedKey or not (routeMap and routeMap.currentKey and routeMap.GetRunTimes) then return nil end
+	if pickedKey or not routeMap then return nil end
+	if not routeMap.currentKey then
+		if not routeMap.GetLeftRun then return nil end
+		local _, started, finished = routeMap:GetLeftRun()
+		return started, finished
+	end
+	if not routeMap.GetRunTimes then return nil end
 	local started, finished = routeMap:GetRunTimes(routeMap.currentKey)
 	return started, finished
 end
@@ -206,29 +242,31 @@ end
 
 -- The step of a dungeon's route: the dungeon, the step, the stop, the lines to walk there with the
 -- yards of each, their drawing (shape, nil with no route line), the stop's note and the room the
--- player is in.
-local function describe(key, step)
+-- player is in. With runBack, the walk is from the entrance (after a death), not from the stop before.
+local function describe(key, step, runBack)
 	local route = routeOf(key)
 	if not (route and step and route.stops[step]) then return nil end
 	local routeMap = Guide.RouteMap()
 	local stop = route.stops[step]
 	local cached = trailOf(route)
-	local leg = cached.legs[step]
+	local legs = runBack and cached.runBackLegs or cached.legs
+	local fromMatch = not runBack and cached.matches[step - 1] or nil
+	local leg = legs[step]
 	if not leg then
 		leg = {}
 		if #cached.trail > 0 then
 			local roomAt = routeMap.Room and roomName(key)
-			leg.lines, leg.lineYards = addon.Directions.Leg(cached.trail, cached.matches[step - 1],
+			leg.lines, leg.lineYards = addon.Directions.Leg(cached.trail, fromMatch,
 				cached.matches[step], {
 					links = route.links,
 					floorName = function(floor) return routeMap:GetFloorName(floor) end,
 					roomAt = roomAt,
 				})
-			leg.shape = addon.Directions.LegShape(cached.trail, cached.matches[step - 1], cached.matches[step], roomAt)
+			leg.shape = addon.Directions.LegShape(cached.trail, fromMatch, cached.matches[step], roomAt)
 		else
 			leg.lines, leg.lineYards = { "This route has no route line" }, { 0 }
 		end
-		cached.legs[step] = leg
+		legs[step] = leg
 	end
 	return {
 		key = key,
@@ -244,12 +282,13 @@ local function describe(key, step)
 		shape = leg.shape,
 		note = routeMap.LocText(stop, "note"),
 		room = not pickedKey and Guide.RoomName() or nil,
+		runBack = runBack or nil,
 	}
 end
 
 -- What the panel shows: nil outside a dungeon with a route, else the step to walk (describe).
 function Guide.Describe()
-	return describe(Guide.CurrentKey(), Guide.Step())
+	return describe(Guide.CurrentKey(), Guide.Step(), Guide.RunningBack())
 end
 
 -- Another step of the route shown now: the walk to a boss read ahead (Prev. boss / Next boss).

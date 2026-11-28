@@ -10,7 +10,10 @@
 - The window is built as the Toy Box of the game: the dungeon in its title bar, the step count (Step 1/4) in a strip under it with the dungeon list arrow and the gear, a page of quest parchment on a blue background, and the buttons in a band under it. The gear opens the options, and the window works with a controller: the D-pad moves between its buttons, A presses, B closes, Select focuses it.
 - A note from Brann Bronzebeard under the turns, signed With love, Brann: a line of lore about the dungeon, or a warning before a jump. Options: turn it off, pick one of his lines for every step, or write your own with Write your note.
 - The boss tips are larger, 18 pixels, in the same font as the note from Brann, which you pick in Options (Font: Friz Quadrata, Morpheus, Arial Narrow or Skurri). With Caveman boss tips on, they read as a list.
-- Prev. boss and Next boss show the walk to that boss on the drawing, with its name on top of the page.
+- Prev. boss and Next boss show the walk to that boss on the drawing, with its name on top of the page. They carry the page arrows: one pair of buttons at the bottom.
+- Here, between them: on a boss read ahead, that boss becomes the one you walk to; on the turns, the guess starts the step again from where you stand.
+- After a death, coming back in: the way to the next boss reads from the entrance (run back).
+- The time in the run goes on while you are dead and running back. Logging out inside counts as leaving: back after 30 minutes, a new run.
 - A clock in the round portrait of the window, the globe of the game clock: the time of day, as your game clock is set. Right-click it, or press Y on it with a controller, for the time in this run, counted from when you entered the dungeon; it stops when the last boss dies.
 - A dungeon list on the side of the window, opened by the arrow in its title bar: every dungeon with a route, by level; its My level box leaves only those of your level. Pick one to read its route and its bosses ahead, in a dungeon or not. The window still closes by itself when you leave a dungeon; /ddir and the AddOns menu open it outside dungeons too, on the dungeon picked last.
 - The window draws the way to the next stop as a pencil sketch, seen from above: up is the way you face at the start of the step, a chevron marks you and an icon the boss.

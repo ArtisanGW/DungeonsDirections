@@ -64,6 +64,23 @@ SlashCmdList.DUNGEONSDIRECTIONS = function(message)
 	end
 end
 
+-- A death in a dungeon: coming back in, the way to the next boss reads from the entrance (run back).
+-- Brought back to life where you fell (a resurrection), there is no run back.
+local diedIn
+local deaths = CreateFrame("Frame")
+deaths:RegisterEvent("PLAYER_DEAD")
+deaths:RegisterEvent("PLAYER_ALIVE")
+deaths:RegisterEvent("PLAYER_UNGHOST")
+deaths:SetScript("OnEvent", function(_, event)
+	local routeMap = addon.Guide.RouteMap()
+	local insideKey = routeMap and routeMap.currentKey
+	if event == "PLAYER_DEAD" then
+		diedIn = insideKey
+	elseif insideKey and not UnitIsGhost("player") then
+		diedIn = nil
+	end
+end)
+
 local function listen(routeMap)
 	local function followKills()
 		addon.Guide.FollowKills()
@@ -74,6 +91,8 @@ local function listen(routeMap)
 	if addon.Guide.DungeonChanged() == "entered" then addon.Panel.Show() end
 	routeMap:On("DUNGEON_CHANGED", function()
 		local change = addon.Guide.DungeonChanged()
+		if change == "entered" and diedIn and diedIn == routeMap.currentKey then addon.Guide.StartRunBack() end
+		if change == "entered" then diedIn = nil end
 		followKills()
 		if change == "entered" then addon.Panel.Show() end
 		if change == "left" then addon.Panel.Hide() end

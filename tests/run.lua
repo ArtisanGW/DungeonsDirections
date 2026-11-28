@@ -191,6 +191,24 @@ do
 	check(Guide.Step() == 3, "Next looks one ahead")
 	Guide.Move(5)
 	check(Guide.Step() == 3, "Next stops at the last stop")
+	-- Here on a boss read ahead: that boss is the one walked to, and the guess counts on it
+	Guide.FollowKills()
+	Guide.Choose(3)
+	check(Guide.Step() == 3 and Guide.FollowingKills(), "Here: the boss picked is the step walked, the guess counts")
+	Guide.Choose(2)
+	check(Guide.Step() == 2 and Guide.FollowingKills(), "Here on the step from the kills: back to the kills")
+	-- after a death: the step reads from the entrance until another step
+	local fromBoss = Guide.Describe()
+	Guide.StartRunBack()
+	local runBack = Guide.Describe()
+	check(runBack.runBack and runBack.step == 2 and runBack.lines[1] == "Ahead, 60 yd" and not fromBoss.runBack,
+		"run back: from the entrance to the next stop (" .. tostring(runBack.lines[1]) .. ")")
+	check(runBack.shape.length > fromBoss.shape.length, "run back: the drawing from the entrance")
+	Guide.Move(1)
+	check(not Guide.Describe().runBack, "run back: another step ends it")
+	Guide.FollowKills()
+	check(not Guide.Describe().runBack, "run back: not back on it after")
+	Guide.Move(5)
 	done[3] = true
 	Guide.FollowKills()
 	check(Guide.Step() == 3, "after the last kill: the last stop")
@@ -211,6 +229,9 @@ do
 	local runStart, runEnd = Guide.RunTimes()
 	check(runStart == 1000 and runEnd == 1300, "run time: the run you are in, from the route map")
 	routeMap0.currentKey = nil
+	routeMap0.GetLeftRun = function() return "test", 900, nil end
+	check(Guide.RunTimes() == 900, "run time: outside, the run left a short while ago (dead, running back)")
+	routeMap0.GetLeftRun = nil
 
 	-- the dungeon list: the dungeons with a route by level, a tick for your level; a pick is read
 	-- from its first stop, in a key of our own
@@ -722,6 +743,26 @@ do
 	fire("ENCOUNTER_END", 2733, "Taragaman", 1, 5, 1)
 	fire("PLAYER_ENTERING_WORLD")
 	check(not routes:IsStopDone("ragefire", route, 2), "built in: back after 30 minutes, a new run")
+	-- outside a short while: that run still counts (a death, running back); a logout inside counts as leaving
+	local runNow = routes:GetRunTimes("ragefire")
+	game.instanceID, game.now = nil, game.now + 60
+	fire("ZONE_CHANGED_NEW_AREA")
+	local leftKey, leftStarted = routes:GetLeftRun()
+	check(leftKey == "ragefire" and leftStarted == runNow, "built in: outside, the run just left")
+	game.now = game.now + 31 * 60
+	check(routes:GetLeftRun() == nil, "built in: outside over 30 minutes, no run left")
+	game.instanceID = 389
+	fire("PLAYER_ENTERING_WORLD")
+	runNow = routes:GetRunTimes("ragefire")
+	fire("PLAYER_LOGOUT")
+	game.now = game.now + 5 * 3600
+	fire("PLAYER_ENTERING_WORLD")
+	check(routes:GetRunTimes("ragefire") ~= runNow, "built in: logged out inside for hours, a new run")
+	runNow = routes:GetRunTimes("ragefire")
+	fire("PLAYER_LOGOUT")
+	game.now = game.now + 10
+	fire("PLAYER_ENTERING_WORLD")
+	check(routes:GetRunTimes("ragefire") == runNow, "built in: a reload inside, the same run")
 
 	game.instanceID, game.zoneText = 429, ""
 	fire("PLAYER_ENTERING_WORLD")

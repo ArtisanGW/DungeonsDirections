@@ -89,6 +89,14 @@ function BuiltInRoutes:GetRunTimes(key)
 	return nil
 end
 
+-- The run you left less than RUN_GAP_SECONDS ago (a death, a step out): its dungeon, when it
+-- started and when it finished; nil when there is none. Coming back in goes on with it.
+function BuiltInRoutes:GetLeftRun()
+	local saved = run()
+	if not (saved.key and saved.left and time() - saved.left <= RUN_GAP_SECONDS) or saved.reset then return nil end
+	return saved.key, saved.started, saved.finished
+end
+
 -- Whether every boss of the dungeon's route is down.
 local function allBossesDown(key)
 	local route = BuiltInRoutes:GetActiveRoute(key)
@@ -241,6 +249,10 @@ events:SetScript("OnEvent", function(_, event, ...)
 		if success == 1 then bossDown(encounterID) end
 	elseif event == "BOSS_KILL" then
 		bossDown(plain((...)))
+	elseif event == "PLAYER_LOGOUT" then
+		-- logging out (or a reload) inside counts as leaving: back within RUN_GAP_SECONDS, the same run
+		local saved = run()
+		if saved.key and BuiltInRoutes.currentKey and not saved.left then saved.left = time() end
 	elseif event == "CHAT_MSG_SYSTEM" then
 		local text = plain((...))
 		if resetPattern and text and text:match(resetPattern) then
@@ -254,7 +266,7 @@ end)
 -- Called at login when Forever Dungeon Routes isn't there.
 function BuiltInRoutes.Start()
 	for _, event in ipairs({ "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA", "ZONE_CHANGED",
-		"ZONE_CHANGED_INDOORS", "ENCOUNTER_START", "ENCOUNTER_END", "BOSS_KILL", "CHAT_MSG_SYSTEM" }) do
+		"ZONE_CHANGED_INDOORS", "ENCOUNTER_START", "ENCOUNTER_END", "BOSS_KILL", "CHAT_MSG_SYSTEM", "PLAYER_LOGOUT" }) do
 		events:RegisterEvent(event)
 	end
 	placeChanged()

@@ -40,6 +40,7 @@ local BOSS_BUTTON_WIDTH = 112
 local HEADER, BOTTOM_BAND, BACKGROUND_LEFT, BACKGROUND_RIGHT = 60, 36, 4, 6
 -- How far the blue background shows around the page: the gap the player picked in game.
 local SURROUND = 47
+local BAND_MIDDLE = BACKGROUND_RIGHT + (BOTTOM_BAND - BACKGROUND_RIGHT) / 2 -- the bottom band buttons
 -- The background: the blue of the game's Communities list column (CommunitiesList.xml, its Bg), the
 -- part of the picture it shows, as left, right, top and bottom shares.
 local BLUE_BACKGROUND = "Interface\\Common\\bluemenu-main"
@@ -480,14 +481,14 @@ local function build()
 	frame.Signature:SetJustifyH("RIGHT")
 	frame.Signature:SetText(addon.FieldNotes.SIGNATURE)
 
-	-- the bottom band: Prev. boss / Next boss at its ends, Map in the middle
-	local bandMiddle = BACKGROUND_RIGHT + (BOTTOM_BAND - BACKGROUND_RIGHT) / 2
+	-- the bottom band: Prev. boss / Next boss at its ends, Here in the middle, Map right of it
 	frame.PreviousBoss = bossButton("Prev. boss", "PrevPage", function() Panel.PageBoss(-1) end)
-	frame.PreviousBoss:SetPoint("LEFT", frame, "BOTTOMLEFT", 8, bandMiddle)
+	frame.PreviousBoss:SetPoint("LEFT", frame, "BOTTOMLEFT", 8, BAND_MIDDLE)
 	frame.NextBoss = bossButton("Next boss", "NextPage", function() Panel.PageBoss(1) end)
-	frame.NextBoss:SetPoint("RIGHT", frame, "BOTTOMRIGHT", -10, bandMiddle)
+	frame.NextBoss:SetPoint("RIGHT", frame, "BOTTOMRIGHT", -10, BAND_MIDDLE)
+	frame.Here = button("Here", 64, function() Panel.Here() end)
 	frame.Map = button("Map", 64, function() addon.Guide.OpenMap() end)
-	frame.Map:SetPoint("CENTER", frame, "BOTTOM", 0, bandMiddle)
+	frame.Map:SetPoint("LEFT", frame, "BOTTOM", BUTTON_GAP / 2, BAND_MIDDLE)
 
 	-- the drawing is an area the D-pad stays out of: a click there sets the guess under the mouse
 	focus = addon.ControllerFocus.New(frame, { areas = { frame.Sketch } })
@@ -539,6 +540,7 @@ function Panel.Refresh()
 	local stopText = step.stop
 	if KIND_LABELS[step.kind] then stopText = stopText .. " (" .. KIND_LABELS[step.kind] .. ")" end
 	if step.done then stopText = stopText .. " - done" end
+	if step.runBack then stopText = stopText .. " (run back)" end
 	frame.Stop:SetText(stopText)
 	-- the stop in its kind's colour, as on the drawing
 	local color = (step.done and WALKED_INK) or addon.Sketch.KIND_COLORS[step.kind] or frame.titleInk
@@ -624,6 +626,14 @@ function Panel.Refresh()
 	local acting = not step.preview
 	frame.Map:SetShown(addon.Guide.RouteMap().ToggleWindow ~= nil) -- the map is Forever Dungeon Routes'
 	frame.Map:SetEnabled(acting)
+	-- Here: in the middle, or left of Map when Map shows
+	frame.Here:SetShown(acting and not addon.Guide.Reading())
+	frame.Here:ClearAllPoints()
+	if frame.Map:IsShown() then
+		frame.Here:SetPoint("RIGHT", frame, "BOTTOM", -BUTTON_GAP / 2, BAND_MIDDLE)
+	else
+		frame.Here:SetPoint("CENTER", frame, "BOTTOM", 0, BAND_MIDDLE)
+	end
 	frame.Options:SetShown(acting)
 	-- the dungeon list: not with the preview
 	frame.ListToggle:SetShown(acting)
@@ -665,6 +675,20 @@ function Panel.PageBoss(direction)
 	if not step then return end
 	if reading.dungeon ~= step.dungeon then reading.dungeon, reading.boss = step.dungeon, 0 end
 	reading.boss = Panel.BossPage(reading.boss, #addon.Guide.Bosses(), direction)
+	Panel.Refresh()
+end
+
+-- Here: on a boss read ahead, that boss is the one you walk to now (from the stop before it); on
+-- the turns, you are at the start of the step shown. Either way the guess starts again from there.
+function Panel.Here()
+	local bossRead = addon.Guide.Bosses()[reading.boss]
+	if bossRead then
+		addon.Guide.Choose(bossRead.step)
+	elseif not addon.Guide.RunningBack() then
+		addon.Guide.Choose(addon.Guide.Step())
+	end
+	reading.boss = 0
+	addon.Progress.Reset()
 	Panel.Refresh()
 end
 
