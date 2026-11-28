@@ -702,6 +702,9 @@ do
 		herePixels = {}, lines = {}, place = function(point) return point.x, point.y end }
 	function canvas.CreateLine() return recorder() end
 	function canvas.CreateTexture() return recorder() end
+	function canvas.GetWidth() return 276 end
+	function canvas.GetHeight() return 140 end
+	canvas.mark = recorder()
 	local function shownPixels()
 		local count = 0
 		for _, made in ipairs(canvas.herePixels) do
@@ -742,7 +745,8 @@ do
 	_G.RAID_CLASS_COLORS = { [game.class] = { r = 1, g = 0.49, b = 0.04 } }
 	Sketch.Mark(canvas, shape, estimate)
 	local figureLine = canvas.hereLines[20].calls
-	check(figureLine.SetColorTexture[1] == 1 and figureLine.SetColorTexture[2] == 0.49 and figureLine.SetThickness[1] == 2.5
+	check(figureLine.SetColorTexture[1] == 1 and figureLine.SetColorTexture[2] == 0.49
+		and math.abs(figureLine.SetThickness[1] - 1.2 * 32 / 16.6) < 0.001
 		and shownLines() == 20, "mark: the stick figure in the class's color, drawn bold")
 	addon.settings.hereIcon = 2
 	Sketch.Mark(canvas, shape, estimate)
@@ -777,6 +781,50 @@ do
 		and shownPixels() == 0, "mark: no face for the race, the dot drawn")
 	game.atlases = { ["raceicon128-tauren-male"] = true }
 	_G.RAID_CLASS_COLORS = nil
+
+	-- the icon sizes of Options: 24 for the boss icon and 32 for the you are here icon by default
+	local function near(value, wanted) return math.abs(value - wanted) < 0.001 end
+	local function heights(size)
+		addon.settings.hereIconSize = size
+		size = size or 32
+		local fine = true
+		addon.settings.hereIcon = 1
+		Sketch.Mark(canvas, shape, estimate)
+		fine = fine and guess.SetSize[1] == size and guess.SetSize[2] == size
+		addon.settings.hereIcon = fabled
+		Sketch.Mark(canvas, shape, estimate)
+		fine = fine and guess.SetSize[1] == size
+		addon.settings.hereIcon = 2
+		Sketch.Mark(canvas, shape, estimate)
+		local ringTop, ringThickness = -math.huge, canvas.hereLines[1].calls.SetThickness[1]
+		for i = 1, 16 do ringTop = math.max(ringTop, canvas.hereLines[i].calls.SetStartPoint[4]) end
+		fine = fine and near(ringTop + ringThickness / 2, 50 + size / 2) and near(canvas.ringDot.calls.SetSize[1], size * 0.36)
+		addon.settings.hereIcon = 3
+		Sketch.Mark(canvas, shape, estimate)
+		local top, bottom, thickness = -math.huge, math.huge, canvas.hereLines[1].calls.SetThickness[1]
+		for i = 1, 20 do
+			local from, to = canvas.hereLines[i].calls.SetStartPoint[4], canvas.hereLines[i].calls.SetEndPoint[4]
+			top, bottom = math.max(top, from, to), math.min(bottom, from, to)
+		end
+		fine = fine and near(top + thickness / 2 - 50, size) and bottom <= 50.001 and bottom > 50 - size / 20
+		addon.settings.hereIcon = adventurer
+		Sketch.Mark(canvas, shape, estimate)
+		fine = fine and near(head.SetPoint[5] + head.SetSize[2] - 50, size)
+		shownLines()
+		shownPixels()
+		return fine
+	end
+	check(heights(nil), "size: each you are here icon 32 pixels tall by default")
+	check(heights(12) and heights(48), "size: each you are here icon as tall as You are here size")
+	addon.settings.hereIconSize = nil
+	Sketch.Draw(canvas, shape, "boss", estimate)
+	check(canvas.mark.calls.SetSize[1] == 24 and canvas.mark.calls.SetSize[2] == 24, "size: the boss icon 24 pixels by default")
+	addon.settings.bossIconSize = 40
+	Sketch.Draw(canvas, shape, "boss", estimate)
+	check(canvas.mark.calls.SetSize[1] == 40, "size: the boss icon as large as Boss icon size")
+	Sketch.Draw(canvas, shape, "optional", estimate)
+	check(canvas.mark.calls.SetSize[1] == 7, "size: another stop's square stays small")
+	addon.settings.bossIconSize = nil
 	Sketch.Mark(canvas, shape, nil)
 	local hidden = true
 	for _, made in ipairs(canvas.hereLines) do hidden = hidden and made.calls.Hide ~= nil end
@@ -822,8 +870,14 @@ do
 			page.settings[key].label, page.settings[key].default = label, default
 			return page.settings[key]
 		end,
-		CreateCheckbox = function() end, CreateColorSwatch = function() end, CreateSlider = function() end,
-		CreateSliderOptions = function(low, high) return { low = low, high = high, SetLabelFormatter = function() end } end,
+		CreateCheckbox = function() end, CreateColorSwatch = function() end,
+		CreateSlider = function(_, setting, options)
+			page.rows[#page.rows + 1] = { slider = true, setting = setting }
+			page.sliders[setting] = options
+		end,
+		CreateSliderOptions = function(low, high, step)
+			return { low = low, high = high, step = step, SetLabelFormatter = function() end }
+		end,
 		CreateSliderInitializer = function(setting, options) return { slider = true, setting = setting, max = options.high } end,
 		RegisterAddOnCategory = function() end,
 	}
@@ -835,7 +889,7 @@ do
 		end
 	end
 	local function register()
-		page = { buttons = {}, settings = {}, rows = {} }
+		page = { buttons = {}, settings = {}, rows = {}, sliders = {} }
 		SettingsPage.Register()
 		return page
 	end
@@ -860,10 +914,23 @@ do
 		"options: the dot and no Jiberish by default")
 	local previewed = 0
 	addon.Panel = { Preview = function() previewed = previewed + 1 end }
-	for _, key in ipairs({ "estimate", "caveman", "routeColor", "startColor", "guessColor", "bossIcon", "hereIcon", "jiberish" }) do
+	for _, key in ipairs({ "estimate", "caveman", "routeColor", "startColor", "guessColor", "bossIcon", "hereIcon", "jiberish",
+		"bossIconSize", "hereIconSize" }) do
 		page.settings[key].callback()
 	end
-	check(previewed == 8, "options: each change shows the preview")
+	check(previewed == 10, "options: each change shows the preview")
+	check(page.settings.bossIconSize.default == 24 and page.settings.bossIconSize.label == "Boss icon size"
+		and page.settings.hereIconSize.default == 32 and page.settings.hereIconSize.label == "You are here size",
+		"options: the icon sizes, 24 and 32 by default")
+	local order = {}
+	for position, row in ipairs(page.rows) do
+		if row.setting then order[row.setting] = position end
+	end
+	check(order[page.settings.bossIconSize] == order[page.settings.bossIcon] + 1
+		and order[page.settings.hereIconSize] == order[page.settings.hereIcon] + 1
+		and page.sliders[page.settings.bossIconSize].low == 12 and page.sliders[page.settings.hereIconSize].high == 48
+		and page.sliders[page.settings.hereIconSize].step == 2,
+		"options: each size slider right under its icon slider, 12 to 48 by 2")
 	check(page.settings.bossIcon.default == 1 and Sketch.BOSS_ICONS[1].name == "Boss" and #Sketch.BOSS_ICONS == 4,
 		"options: Boss, Dungeon, Skull and Cross, Boss by default")
 	local popup

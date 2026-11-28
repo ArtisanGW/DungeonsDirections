@@ -32,6 +32,10 @@ Sketch.BOSS_ICONS = {
 	{ name = "Skull", file = "Interface\\TargetingFrame\\UI-RaidTargetingIcon_8" },
 	{ name = "Cross", file = "Interface\\TargetingFrame\\UI-RaidTargetingIcon_7" },
 }
+-- Options' icon sizes in pixels, the boss icon (bossIconSize) and the "you are here" icon
+-- (hereIconSize): the height of the icon on the drawing, the stick figure and the adventurer from
+-- their feet to the top of their head.
+Sketch.ICON_SIZE = { lowest = 12, highest = 48, step = 2, defaults = { bossIconSize = 24, hereIconSize = 32 } }
 -- The "you are here" icons Options offers, the first by default:
 --   atlas     the game's dot, in the guess's colour
 --   ring      a small dot with a circle around it, drawn in your class's colour
@@ -71,6 +75,11 @@ Sketch.KIND_COLORS = { optional = { 0.10, 0.30, 0.60 }, rare = { 0.35, 0.35, 0.3
 function Sketch.Color(key)
 	local color = CreateColorFromHexString(addon.settings[key] or Sketch.COLOR_DEFAULTS[key])
 	return { color.r, color.g, color.b }
+end
+
+-- An icon size picked in Options: "bossIconSize" or "hereIconSize".
+function Sketch.IconSize(key)
+	return addon.settings[key] or Sketch.ICON_SIZE.defaults[key]
 end
 
 -- The boss icon picked in Options (its number in BOSS_ICONS).
@@ -122,19 +131,17 @@ end
 local WALKED_ALPHA = 0.3     -- the part of the way behind the guess
 local KEEP_BEHIND_YARDS = 40 -- the way behind the guess still in the drawing
 local MIN_FIT_YARDS = 30     -- the drawing never zooms in closer than this many yards across
-local MARK_SIZE = 14
+local STOP_SQUARE_SIZE = 7 -- a stop that is no boss: a square in its kind's colour
 local SPAN_THICKNESS = 5 -- where you probably are (Progress.lua): the route drawn thicker there
 local SPAN_ALPHA = 0.35
-local GUESS_SIZE = 14
-local CLASS_ICON_SIZE = 20 -- a Jiberish class icon as the guess
--- the class colour dot: a small round dot, a circle of lines around it
-local RING_DOT_SIZE, RING_RADIUS, RING_THICKNESS = 5, 6, 1.5
+-- the class colour dot: a small round dot, a circle of lines around it, as shares of the icon's size
+local RING_DOT_SHARE, RING_THICKNESS_SHARE = 0.36, 0.1
 local ROUND_MASK = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
--- The stick figure's strokes, in pixels from the guess: { fromX, fromY, toX, toY }; its head is a
--- circle of FIGURE_HEAD_RADIUS around FIGURE_HEAD_Y above the guess. All of it is drawn FIGURE_SCALE
--- times larger, standing on the guess (its feet FIGURE_FEET below the strokes' origin).
-local FIGURE_THICKNESS, FIGURE_HEAD_RADIUS, FIGURE_HEAD_Y = 2.5, 2.5, 5.5
-local FIGURE_SCALE, FIGURE_FEET = 2.5, 8
+-- The stick figure's strokes: { fromX, fromY, toX, toY } from its middle, in units of its own; its
+-- head is a circle of FIGURE_HEAD_RADIUS around FIGURE_HEAD_Y. It is FIGURE_HEIGHT units tall, drawn
+-- as tall as the icon's size, standing on the guess (its feet FIGURE_FEET below its middle).
+local FIGURE_THICKNESS, FIGURE_HEAD_RADIUS, FIGURE_HEAD_Y = 1.2, 2.5, 5.5
+local FIGURE_HEIGHT, FIGURE_FEET = 16.6, 8
 local FIGURE_STROKES = {
 	{ 0, 3, 0, -2 },      -- body
 	{ -4, 0.5, 4, 1.5 },  -- arms, a little askew as a hand draws
@@ -171,7 +178,6 @@ local ADVENTURER_INKS = {
 }
 local ADVENTURER_SHADE = 0.65
 local ADVENTURER_HEAD_PIXELS, ADVENTURER_HEAD_OVERLAP, ADVENTURER_MIDDLE = 10, 2, 6.5
-local ADVENTURER_SIZE = 36 -- its height on the drawing, head and all
 
 -- The pixels of rows as rectangles: each row's stretches of one ink, { column, row, length, ink },
 -- columns from the left and rows from the bottom, both from 0.
@@ -200,7 +206,6 @@ function Sketch.Create(parent, width)
 	canvas:SetSize(width, HEIGHT)
 	canvas.lines = {}
 	canvas.mark = canvas:CreateTexture(nil, "OVERLAY")
-	canvas.mark:SetSize(MARK_SIZE, MARK_SIZE)
 	canvas.spanLines = {}
 	canvas.guess = canvas:CreateTexture(nil, "OVERLAY")
 	canvas.hereLines = {}
@@ -211,7 +216,6 @@ function Sketch.Create(parent, width)
 	headRound:SetAllPoints(canvas.head)
 	canvas.head:AddMaskTexture(headRound)
 	canvas.ringDot = canvas:CreateTexture(nil, "OVERLAY")
-	canvas.ringDot:SetSize(RING_DOT_SIZE, RING_DOT_SIZE)
 	local round = canvas:CreateMaskTexture()
 	round:SetTexture(ROUND_MASK, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
 	round:SetAllPoints(canvas.ringDot)
@@ -385,16 +389,17 @@ function Sketch.Draw(canvas, shape, kind, estimate)
 		local color = Sketch.KIND_COLORS[kind] or routeColor
 		mark:SetColorTexture(color[1], color[2], color[3], 1)
 	end
-	mark:SetSize(kind == "boss" and MARK_SIZE or MARK_SIZE / 2, kind == "boss" and MARK_SIZE or MARK_SIZE / 2)
+	local markSize = kind == "boss" and Sketch.IconSize("bossIconSize") or STOP_SQUARE_SIZE
+	mark:SetSize(markSize, markSize)
 	mark:ClearAllPoints()
 	mark:SetPoint("CENTER", canvas, "BOTTOMLEFT", place(shape.stop))
 end
 
--- Draws the adventurer standing on guessX, guessY: its body as rectangles from canvas.herePixels (kept
+-- Draws the adventurer, size pixels tall, standing on guessX, guessY: its body as rectangles from canvas.herePixels (kept
 -- and used again; returns how many are in use), its head in canvas.head.
-local function drawAdventurer(canvas, guessX, guessY, bodyColor)
+local function drawAdventurer(canvas, guessX, guessY, size, bodyColor)
 	local rowCount = #ADVENTURER_ROWS
-	local pixel = ADVENTURER_SIZE / (rowCount - ADVENTURER_HEAD_OVERLAP + ADVENTURER_HEAD_PIXELS)
+	local pixel = size / (rowCount - ADVENTURER_HEAD_OVERLAP + ADVENTURER_HEAD_PIXELS)
 	local left = guessX - ADVENTURER_MIDDLE * pixel
 	for used, run in ipairs(ADVENTURER_RUNS) do
 		local rectangle = canvas.herePixels[used]
@@ -417,14 +422,15 @@ local function drawAdventurer(canvas, guessX, guessY, bodyColor)
 	return #ADVENTURER_RUNS
 end
 
--- Draws the "you are here" icon at guessX, guessY on the canvas (icon nil: none): a picture in
+-- Draws the "you are here" icon at guessX, guessY on the canvas (icon nil: none), as tall as Options'
+-- "You are here size": a picture in
 -- canvas.guess, the ring's dot in canvas.ringDot, the ring and the stick figure in lines, the
 -- adventurer in rectangles and canvas.head.
 local function drawHere(canvas, icon, guessX, guessY, guessColor)
 	local used, usedPixels = 0, 0
+	local size = Sketch.IconSize("hereIconSize")
 	local picture = icon ~= nil and (icon.atlas or icon.jiberish) ~= nil
 	if picture then
-		local size = GUESS_SIZE
 		if icon.atlas then
 			canvas.guess:SetAtlas(icon.atlas)
 			canvas.guess:SetVertexColor(guessColor[1], guessColor[2], guessColor[3])
@@ -433,30 +439,32 @@ local function drawHere(canvas, icon, guessX, guessY, guessColor)
 			canvas.guess:SetTexture(file)
 			canvas.guess:SetTexCoord(left, right, top, bottom)
 			canvas.guess:SetVertexColor(1, 1, 1)
-			size = CLASS_ICON_SIZE
 		end
 		canvas.guess:SetSize(size, size)
 		canvas.guess:ClearAllPoints()
 		canvas.guess:SetPoint("CENTER", canvas, "BOTTOMLEFT", guessX, guessY)
 	elseif icon and icon.ring then
 		local dotColor = Sketch.ClassColor() or guessColor
+		local thickness = size * RING_THICKNESS_SHARE
 		canvas.ringDot:SetColorTexture(dotColor[1], dotColor[2], dotColor[3], 1)
+		canvas.ringDot:SetSize(size * RING_DOT_SHARE, size * RING_DOT_SHARE)
 		canvas.ringDot:ClearAllPoints()
 		canvas.ringDot:SetPoint("CENTER", canvas, "BOTTOMLEFT", guessX, guessY)
-		used = ring(canvas, canvas.hereLines, used, guessX, guessY, RING_RADIUS, dotColor, RING_THICKNESS)
+		used = ring(canvas, canvas.hereLines, used, guessX, guessY, (size - thickness) / 2, dotColor, thickness)
 	elseif icon and icon.figure then
 		local figureColor = Sketch.ClassColor() or guessColor
-		local originY = guessY + FIGURE_FEET * FIGURE_SCALE
-		used = ring(canvas, canvas.hereLines, used, guessX, originY + FIGURE_HEAD_Y * FIGURE_SCALE,
-			FIGURE_HEAD_RADIUS * FIGURE_SCALE, figureColor, FIGURE_THICKNESS)
+		local unit = size / FIGURE_HEIGHT
+		local originY = guessY + FIGURE_FEET * unit
+		used = ring(canvas, canvas.hereLines, used, guessX, originY + FIGURE_HEAD_Y * unit,
+			FIGURE_HEAD_RADIUS * unit, figureColor, FIGURE_THICKNESS * unit)
 		for _, stroke in ipairs(FIGURE_STROKES) do
 			used = used + 1
-			local drawn = line(canvas, used, figureColor, canvas.hereLines, FIGURE_THICKNESS, "OVERLAY")
-			drawn:SetStartPoint("BOTTOMLEFT", canvas, guessX + stroke[1] * FIGURE_SCALE, originY + stroke[2] * FIGURE_SCALE)
-			drawn:SetEndPoint("BOTTOMLEFT", canvas, guessX + stroke[3] * FIGURE_SCALE, originY + stroke[4] * FIGURE_SCALE)
+			local drawn = line(canvas, used, figureColor, canvas.hereLines, FIGURE_THICKNESS * unit, "OVERLAY")
+			drawn:SetStartPoint("BOTTOMLEFT", canvas, guessX + stroke[1] * unit, originY + stroke[2] * unit)
+			drawn:SetEndPoint("BOTTOMLEFT", canvas, guessX + stroke[3] * unit, originY + stroke[4] * unit)
 		end
 	elseif icon and icon.adventurer then
-		usedPixels = drawAdventurer(canvas, guessX, guessY, Sketch.ClassColor() or guessColor)
+		usedPixels = drawAdventurer(canvas, guessX, guessY, size, Sketch.ClassColor() or guessColor)
 	end
 	canvas.head:SetShown(icon ~= nil and icon.adventurer == true)
 	for i = usedPixels + 1, #canvas.herePixels do canvas.herePixels[i]:Hide() end

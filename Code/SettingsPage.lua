@@ -129,6 +129,17 @@ function SettingsPage.Register()
 		return picture .. " " .. icon.name
 	end)
 	Settings.CreateSlider(category, bossIcon, iconOptions, "The mark of a boss on the drawing.")
+	-- an icon's size in pixels, right under its icon slider
+	local function sizeSlider(key, label, tooltip)
+		local sizes = addon.Sketch.ICON_SIZE
+		local sizeSetting = Settings.RegisterAddOnSetting(category, "DungeonDirections_" .. key, key, addon.settings,
+			Settings.VarType.Number, label, sizes.defaults[key])
+		sizeSetting:SetValueChangedCallback(showPreview)
+		local sizeOptions = Settings.CreateSliderOptions(sizes.lowest, sizes.highest, sizes.step)
+		sizeOptions:SetLabelFormatter(MinimalSliderWithSteppersMixin.Label.Right)
+		Settings.CreateSlider(category, sizeSetting, sizeOptions, tooltip)
+	end
+	sizeSlider("bossIconSize", "Boss icon size", "How large the boss icon is on the drawing, in pixels.")
 
 	local hereIcon = Settings.RegisterAddOnSetting(category, "DungeonDirections_hereIcon", "hereIcon", addon.settings,
 		Settings.VarType.Number, "You are here icon", 1)
@@ -156,6 +167,8 @@ function SettingsPage.Register()
 			end
 		end)
 	end
+	sizeSlider("hereIconSize", "You are here size",
+		"How tall the You are here icon is on the drawing, in pixels.")
 	local jiberish = Settings.RegisterAddOnSetting(category, "DungeonDirections_jiberish", "jiberish", addon.settings,
 		Settings.VarType.Boolean, "Jiberish class icons", false)
 	jiberish:SetValueChangedCallback(showPreview)
