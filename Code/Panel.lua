@@ -114,7 +114,7 @@ local function build()
 	frame.Options = CreateFrame("Button", nil, frame)
 	frame.Options:SetSize(OPTIONS_SIZE, OPTIONS_SIZE)
 	frame.Options:SetFrameLevel(border:GetFrameLevel() + 1)
-	frame.Options:SetPoint("RIGHT", close, "LEFT", 2, 0)
+	frame.Options:SetPoint("RIGHT", close, "LEFT", -4, 0) -- a gap from the close button
 	frame.Options:SetNormalAtlas("optionsicon-brown")
 	frame.Options:SetHighlightTexture("Interface\\Buttons\\UI-Common-MouseHilight", "ADD")
 	frame.Options:SetScript("OnClick", Panel.OpenOptions)
