@@ -58,6 +58,7 @@ local LIST_CLOSED, LIST_OPEN = "common-dropdown-icon-next", "common-dropdown-ico
 local TEXT_SMALLEST, TEXT_LARGEST = 0.7, 1.5 -- Options' Text size, as shares of the game's own size
 -- The boss tips, in pixels at the game's own Text size: the first one larger than the rest.
 Panel.TIP_SIZE, Panel.FIRST_TIP_SIZE = 18, 20
+Panel.NOTE_SIZE = 10 -- the note of Brann and his signature, at the game's own Text size
 -- The fonts Options offers for the boss tips, the first by default; Brann's note is in the first.
 Panel.TIPS_FONTS = {
 	{ name = "Morpheus", file = "Fonts\\MORPHEUS.TTF" },
@@ -465,6 +466,7 @@ local function build()
 	if not MailTextFontNormal then
 		noteSized.file, signatureSized.file = Panel.TIPS_FONTS[1].file, Panel.TIPS_FONTS[1].file
 	end
+	noteSized.size, signatureSized.size = Panel.NOTE_SIZE, Panel.NOTE_SIZE -- small: there for flavour
 	frame.FieldNote:SetJustifyH("RIGHT") -- both flush right, each line of a note that wraps too
 	frame.Signature:SetJustifyH("RIGHT")
 	frame.Signature:SetText(addon.FieldNotes.SIGNATURE)
