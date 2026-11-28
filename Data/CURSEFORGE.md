@@ -40,7 +40,7 @@ At a boss, the window shows what to do in its fight in place of the turns: the b
 
 Guess where you are (Options > AddOns, off by default) counts the yards you walk as if along the route. The drawing then marks where you probably are, and the line you are probably on shows in teal and, while the guess is close, counts down its yards. Walking backwards (Move Backward, or the controller stick pulled back) counts as going back. In a fight the game hides your speed, so the guess grows wider instead. Turning around and jumps down make the guess wider, and the game tells addons nothing about the way you face inside dungeons; a boss kill or a named room sets it right again. Dungeons with many named rooms, such as Scholomance or the Sunken Temple, keep it closest. The walked part of the drawing and of the list of turns fades and the drawing zooms in on the rest of the way, and the guess stays where it was over a /reload. When it is off, set it yourself: Turn back and Next turn (buttons, or key bindings for the controller) move it to the previous or next line of the way, a click on the drawing puts it there, and a boss fight at the stop puts it at the stop.
 
-Credits: the routes are from Forever Dungeon Routes by Checkov23 (MIT), and the hero is from Animated Pixel Adventurer by rvros (https://rvros.itch.io/animated-pixel-hero).
+The hero is from Animated Pixel Adventurer by rvros (https://rvros.itch.io/animated-pixel-hero).
 
 [![Support me on Ko-fi](https://images.weserv.nl/?url=storage.ko-fi.com/cdn/kofi5.png&h=36)](https://ko-fi.com/artisangw)
 
