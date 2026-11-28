@@ -12,7 +12,7 @@ local function check(condition, message)
 end
 
 local addon = {}
-assert(loadfile("Directions.lua"))("ForeverDungeonRoutesCompanion", addon)
+assert(loadfile("Code/Directions.lua"))("ForeverDungeonRoutesCompanion", addon)
 local Directions = addon.Directions
 
 -- A floor 100 x 100 yards: u runs east, v runs south.
@@ -158,7 +158,7 @@ end
 
 do
 	-- the step follows the kills, Previous and Next look around until the next kill
-	assert(loadfile("Guide.lua"))("ForeverDungeonRoutesCompanion", addon)
+	assert(loadfile("Code/Guide.lua"))("ForeverDungeonRoutesCompanion", addon)
 	local Guide = addon.Guide
 	local done = {}
 	local testRoute = route({ { kind = "main", floor = FLOOR, t0 = 0, pts = { 0.5, 0.9, 0.5, 0.5, 0.5, 0.3, 0.5, 0.1 } } },

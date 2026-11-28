@@ -5,11 +5,11 @@
 ## Version: @project-version@
 ## SavedVariables: ForeverDungeonRoutesCompanionDB
 ## Category: Map
-## IconTexture: Interface\AddOns\ForeverDungeonRoutesCompanion\Media\icon-64.png
+## IconTexture: Interface\AddOns\ForeverDungeonRoutesCompanion\Code\Media\icon-64.png
 ## AddonCompartmentFunc: ForeverDungeonRoutesCompanion_Toggle
 
-Directions.lua
-Guide.lua
-Panel.lua
-RouteMapButtons.lua
-ForeverDungeonRoutesCompanion.lua
+Code/Directions.lua
+Code/Guide.lua
+Code/Panel.lua
+Code/RouteMapButtons.lua
+Code/ForeverDungeonRoutesCompanion.lua
