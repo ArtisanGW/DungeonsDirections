@@ -6,3 +6,5 @@
 06_scholomance.png: Scholomance: the rooms you enter on the way
 07_maraudon.png: Maraudon: the jump down, read where it is
 08_caveman-taragaman.png: In the boss fight: what to do, in a few words
+09_caveman-kromcrush.png: Caveman boss tips: the most important first
+10_caveman-smite.png: Read it at a glance, mid-fight
