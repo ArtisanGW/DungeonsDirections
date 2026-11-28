@@ -43,7 +43,7 @@ BINDING_NAME_DUNGEONDIRECTIONS_TURN_NEXT = "Guess: next turn"
 BINDING_NAME_DUNGEONDIRECTIONS_TURN_BACK = "Guess: turn back"
 
 SLASH_DUNGEONDIRECTIONS1 = "/ddir"
-SLASH_DUNGEONDIRECTIONS2 = "/foreverdungeonroutescompanion"
+SLASH_DUNGEONDIRECTIONS2 = "/dungeondirections"
 -- /ddir reset: back to the step after the last boss down, drawn from its start (after Previous or
 -- Next, or when the step looks wrong)
 SlashCmdList.DUNGEONDIRECTIONS = function(message)
