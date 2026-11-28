@@ -34,6 +34,7 @@ The window shows:
 - A drawing of the way in pencil, seen from above: up is the way you face at the start of the step
 - A pixel-art hero, or a stick figure, running along the drawn way as you walk: it swings a sword while you fight and drinks while you drink or eat
 - A dungeon list on its side: every dungeon by level, or only those of your level, to read any route ahead
+- A clock: the time of day, or with a right click the time in this run, which stops when the last boss dies
 - The turns, with yards and the rooms you enter
 - The stop note from the route
 - Prev. boss and Next boss: what to do in each boss fight of the route, to read before you get there

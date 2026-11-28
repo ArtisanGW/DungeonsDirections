@@ -170,6 +170,25 @@ function Guide.RunStarted()
 	return (routeMap:GetRunTimes(routeMap.currentKey))
 end
 
+-- The run you are in: when it started and, once its last boss is down, when it finished (time()).
+-- Nil outside a dungeon, and while the window reads a dungeon picked in its list.
+function Guide.RunTimes()
+	local routeMap = Guide.RouteMap()
+	if pickedKey or not (routeMap and routeMap.currentKey and routeMap.GetRunTimes) then return nil end
+	local started, finished = routeMap:GetRunTimes(routeMap.currentKey)
+	return started, finished
+end
+
+-- The time in a run as the window's clock shows it: "4:05", past an hour "1:04:05", from "started"
+-- to "finished" (the last boss down: the time stays) or to "now"; "--:--" with no run.
+function Guide.RunTimeText(started, finished, now)
+	if not started then return "--:--" end
+	local seconds = math.max(0, (finished or now) - started)
+	local hours, minutes = math.floor(seconds / 3600), math.floor(seconds / 60) % 60
+	if hours > 0 then return ("%d:%02d:%02d"):format(hours, minutes, seconds % 60) end
+	return ("%d:%02d"):format(minutes, seconds % 60)
+end
+
 -- The name of the room the player is in, as the route's rooms are named; nil: none known.
 function Guide.RoomName()
 	local routeMap = Guide.RouteMap()

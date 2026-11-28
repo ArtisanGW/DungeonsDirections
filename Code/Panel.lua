@@ -1,7 +1,8 @@
 local _, addon = ...
 
 -- The window with the step to walk, built as the game builds its Toy Box (the Collections window):
---   the title bar  the game's portrait frame: the addon's icon in the round portrait, the dungeon in
+--   the title bar  the game's portrait frame: a clock in the round portrait (the game's own globe;
+--                  the time of day, or after a right click the time in this run), the dungeon in
 --                  the title, the close button on the corner;
 --   the strip      under it: the step count in a small box ("Step 1/4"), and at the right the gear
 --                  that opens the options, then the arrow that opens the dungeon list;
@@ -24,7 +25,7 @@ local _, addon = ...
 -- level on, only those of your level. A dungeon picked there is read from its first stop
 -- (Guide.Pick), whether you are in a dungeon or not.
 -- On a controller the window has its own focus (ControllerFocus.lua): the D-pad moves between its
--- buttons, A presses, B closes.
+-- buttons, A presses, B closes, and Y on the clock switches it.
 -- The options preview: while the options are open, the window shows a sample step (Guide's preview,
 -- a boss with its fight tips) beside them, drawn with the options as they are now.
 
@@ -44,7 +45,9 @@ local SURROUND = 31 + 4 + 7 + 5
 local DRAWING_DIVIDER_SHARE = 0.7 -- the divider under the drawing, as a share of the one under the stop
 local STRIP_Y = -41 -- the middle of the strip, from the shell's top
 local STEP_BOX_LEFT, STEP_BOX_WIDTH, STEP_BOX_HEIGHT = 66, 110, 22
-local PORTRAIT_ICON = "Interface\\Icons\\INV_Misc_Map_01" -- the addon's icon
+-- The clock in the portrait: the game's own (the Time Manager's globe, its time in large white
+-- letters a little left of its middle), and how often it is read.
+local GLOBE, CLOCK_TEXT_X, CLOCK_SECONDS = "Interface\\TimeManager\\GlobeIcon", -2, 1
 -- The dungeon list: its page's size, its rows, the room for a row's levels, the My level box, and
 -- the game's own arrows (the dropdown menus').
 local LIST_WIDTH, LIST_HEIGHT, ROW_HEIGHT, LEVELS_WIDTH, MY_LEVEL_SIZE = 230, 380, 18, 40, 24
@@ -284,9 +287,35 @@ local function fillList(shownKey)
 	list.Rows:SetHeight(math.max(1, #dungeons * ROW_HEIGHT))
 end
 
+-- Whether the clock shows the time in this run (Options keep it; the time of day by default, and
+-- always in the options preview).
+local function clockShowsRun()
+	return addon.settings.clockRun == true and not previewing
+end
+
+-- Reads the clock: the time of day as the game's own clock shows it (its 24 hours and local time
+-- settings), or the time in this run (Guide.RunTimeText).
+local function readClock()
+	if clockShowsRun() then
+		local started, finished = addon.Guide.RunTimes()
+		frame.Clock.Time:SetText(addon.Guide.RunTimeText(started, finished, time()))
+	else
+		frame.Clock.Time:SetText(GameTime_GetTime(false))
+	end
+end
+
+-- The clock's tooltip: what it shows, and what a right click shows instead.
+local function showClockTooltip(self)
+	GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+	GameTooltip:SetText(clockShowsRun() and "Time in this run" or "Time of day")
+	GameTooltip:AddLine(clockShowsRun() and "Right-click: time of day" or "Right-click: time in this run",
+		nil, nil, nil, true)
+	GameTooltip:Show()
+end
+
 local function build()
 	frame = CreateFrame("Frame", "DungeonsDirectionsPanel", UIParent, "PortraitFrameTemplate")
-	frame:SetPortraitToAsset(PORTRAIT_ICON)
+	frame:SetPortraitTextureRaw(GLOBE)
 	frame.Page = makePage(frame, WIDTH, BOTTOM_BAND)
 	frame.texts = {} -- the texts Options' Text size sizes
 	frame.textScale = 1
@@ -303,6 +332,26 @@ local function build()
 	frame:SetScript("OnDragStart", startMoving)
 	frame:SetScript("OnDragStop", stopMoving)
 	placeSaved()
+	-- the clock, over the portrait: a right click switches what it shows; a drag moves the window
+	frame.Clock = CreateFrame("Button", nil, frame.PortraitContainer)
+	frame.Clock:SetAllPoints(frame.PortraitContainer.portrait)
+	frame.Clock.Time = frame.Clock:CreateFontString(nil, "OVERLAY", "GameFontHighlightLarge")
+	frame.Clock.Time:SetPoint("CENTER", CLOCK_TEXT_X, 0)
+	frame.Clock:RegisterForClicks("RightButtonUp")
+	frame.Clock.secondPressLabel = "Switch" -- on a controller: Y on the clock (ControllerFocus.lua)
+	frame.Clock:SetScript("OnClick", Panel.SwitchClock)
+	frame.Clock:RegisterForDrag("LeftButton")
+	frame.Clock:SetScript("OnDragStart", startMoving)
+	frame.Clock:SetScript("OnDragStop", stopMoving)
+	frame.Clock:SetScript("OnEnter", showClockTooltip)
+	frame.Clock:SetScript("OnLeave", function() GameTooltip:Hide() end)
+	frame.Clock.sinceRead = 0
+	frame.Clock:SetScript("OnUpdate", function(self, elapsed)
+		self.sinceRead = self.sinceRead + elapsed
+		if self.sinceRead < CLOCK_SECONDS then return end
+		self.sinceRead = 0
+		readClock()
+	end)
 	frame:HookScript("OnHide", function()
 		if previewing then stopPreviewing() end
 	end)
@@ -419,6 +468,7 @@ function Panel.Refresh()
 		return
 	end
 	sizeTexts()
+	readClock()
 	-- the title bar: the dungeon; the strip: the step count
 	frame:SetTitle(step.dungeon)
 	frame.StepLabel:SetShown(not step.preview)
@@ -534,6 +584,14 @@ function Panel.PageBoss(direction)
 	if reading.dungeon ~= step.dungeon then reading.dungeon, reading.boss = step.dungeon, 0 end
 	reading.boss = Panel.BossPage(reading.boss, #addon.Guide.Bosses(), direction)
 	Panel.Refresh()
+end
+
+-- A right click on the clock: the time in this run in place of the time of day, or back. Kept in
+-- the settings.
+function Panel.SwitchClock()
+	addon.settings.clockRun = not addon.settings.clockRun
+	readClock()
+	if GameTooltip:IsOwned(frame.Clock) then showClockTooltip(frame.Clock) end
 end
 
 -- The strip's arrow: the dungeon list opens or closes.

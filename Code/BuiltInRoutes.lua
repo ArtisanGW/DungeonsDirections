@@ -63,7 +63,8 @@ function BuiltInRoutes:GetStopName(stop)
 	return LocText(stop, "name")
 end
 
--- The run: { key, started = time(), left = time() or nil while inside, reset = true once the game
+-- The run: { key, started = time(), finished = time() once its last boss is down, left = time() or
+-- nil while inside, reset = true once the game
 -- reset the dungeon, killed = { [encounterID] = true } }
 local function run()
 	DungeonsDirectionsRunDB = DungeonsDirectionsRunDB or {}
@@ -81,10 +82,25 @@ function BuiltInRoutes:IsStopDone(key, route, index)
 	return false
 end
 
+-- When the run in a dungeon started and, once its last boss is down, when it finished (time()).
 function BuiltInRoutes:GetRunTimes(key)
 	local saved = run()
-	if saved.key == key then return saved.started end
+	if saved.key == key then return saved.started, saved.finished end
 	return nil
+end
+
+-- Whether every boss of the dungeon's route is down.
+local function allBossesDown(key)
+	local route = BuiltInRoutes:GetActiveRoute(key)
+	if not route then return false end
+	local bosses = 0
+	for index, stop in ipairs(route.stops) do
+		if stop.kind == "boss" then
+			if not BuiltInRoutes:IsStopDone(key, route, index) then return false end
+			bosses = bosses + 1
+		end
+	end
+	return bosses > 0
 end
 
 -- Rooms: the one you are in is the game's name of where you stand (the minimap's zone text),
@@ -201,6 +217,8 @@ local function bossDown(encounterID)
 	local saved = run()
 	if saved.killed[encounterID] then return end
 	saved.killed[encounterID] = true
+	-- the last boss down: the run is over, its time stops
+	if not saved.finished and allBossesDown(BuiltInRoutes.currentKey) then saved.finished = time() end
 	BuiltInRoutes:Fire("PROGRESS_CHANGED", BuiltInRoutes.currentKey)
 end
 

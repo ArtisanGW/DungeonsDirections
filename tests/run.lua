@@ -198,6 +198,20 @@ do
 	_G.UnitLevel = function() return 20 end
 	check(Guide.Describe() == nil, "no dungeon and no dungeon list: nothing to show")
 
+	-- the clock's time in the run: m:ss, h:mm:ss past an hour, stopped at the finish, --:-- with no run
+	check(Guide.RunTimeText(1000, nil, 1245) == "4:05" and Guide.RunTimeText(1000, nil, 1000) == "0:00",
+		"run time: minutes and seconds")
+	check(Guide.RunTimeText(1000, nil, 1000 + 3600 + 4 * 60 + 5) == "1:04:05", "run time: hours past an hour")
+	check(Guide.RunTimeText(1000, 1300, 9999) == "5:00", "run time: the last boss down, it stays at the full run time")
+	check(Guide.RunTimeText(nil, nil, 1245) == "--:--", "run time: no run")
+	check(Guide.RunTimes() == nil, "run time: outside a dungeon, no run")
+	local routeMap0 = _G.ForeverDungeonRoutes
+	routeMap0.currentKey = "test"
+	routeMap0.GetRunTimes = function() return 1000, 1300 end
+	local runStart, runEnd = Guide.RunTimes()
+	check(runStart == 1000 and runEnd == 1300, "run time: the run you are in, from the route map")
+	routeMap0.currentKey = nil
+
 	-- the dungeon list: the dungeons with a route by level, a tick for your level; a pick is read
 	-- from its first stop, in a key of our own
 	local routeMap = _G.ForeverDungeonRoutes
@@ -622,6 +636,18 @@ do
 	check(routes:IsStopDone("ragefire", route, 2) and progress == 1, "built in: a kill ticks its stop off")
 	fire("BOSS_KILL", 2733, "Taragaman")
 	check(progress == 1, "built in: the same kill twice counts once")
+	-- the run's time stops when its last boss is down
+	local runStarted, runFinished = routes:GetRunTimes("ragefire")
+	check(runStarted ~= nil and runFinished == nil, "built in: a boss still up, the run goes on")
+	game.now = game.now + 600
+	for _, stop in ipairs(route.stops) do
+		if stop.kind == "boss" then fire("BOSS_KILL", stop.encounters[1], "a boss") end
+	end
+	runStarted, runFinished = routes:GetRunTimes("ragefire")
+	check(runFinished == game.now and runFinished - runStarted >= 600, "built in: the last boss down, the run finished then")
+	game.now = game.now + 50
+	fire("BOSS_KILL", 2733, "Taragaman")
+	check(select(2, routes:GetRunTimes("ragefire")) == runFinished, "built in: the finish stays")
 	local started = routes:GetRunTimes("ragefire")
 
 	game.instanceID, game.now = nil, 1100

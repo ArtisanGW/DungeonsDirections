@@ -19,6 +19,10 @@
 --               frame when there's none that way)
 --       A       presses it (OnClick, or OnMouseDown/OnMouseUp for controls
 --               that act on those, such as the game's side tabs)
+--       Y       on a control that says what it does (control.secondPressLabel,
+--               e.g. "Switch"): a right click on it, as the mouse's; the key
+--               bar shows Y and that word only while the focus is on such a
+--               control
 --       B       closes the window (options.onBack instead, if given); in
 --               an area (below), goes back out of it
 --   • the focused control gets the mouse's hover (its OnEnter: highlight,
@@ -64,6 +68,7 @@ local KEYS = {
     left = GAMEPAD_DPAD_LEFT or "PADDLEFT",
     right = GAMEPAD_DPAD_RIGHT or "PADDRIGHT",
     press = GAMEPAD_FACE_BOTTOM or "PAD1",
+    second = GAMEPAD_FACE_TOP or "PAD4",
     back = GAMEPAD_FACE_RIGHT or "PAD2",
     select = GAMEPAD_MENU_LEFT or "PADBACK",
     start = GAMEPAD_MENU_RIGHT or "PADFORWARD",
@@ -248,12 +253,18 @@ function ControllerFocus.New(window, options)
     legend:SetPoint("TOP", window, "BOTTOM", 0, -6)
     local function ShowPrompts()
         local back = area and (labels.leave or DEFAULT_LABELS.leave) or (labels.back or DEFAULT_LABELS.back)
-        legend.SetPrompts({
+        local prompts = {
             { key = "DIRPAD", fallback = "D-pad", label = labels.move or DEFAULT_LABELS.move },
             { key = KEYS.press, fallback = "A", label = labels.press or DEFAULT_LABELS.press },
-            { key = KEYS.back, fallback = "B", label = back },
-            { key = KEYS.select, fallback = "Select", label = labels.select or DEFAULT_LABELS.select },
-        })
+        }
+        -- Y, only on a control that takes a right click
+        if current and current.secondPressLabel then
+            prompts[#prompts + 1] = { key = KEYS.second, fallback = "Y", label = current.secondPressLabel }
+        end
+        prompts[#prompts + 1] = { key = KEYS.back, fallback = "B", label = back }
+        prompts[#prompts + 1] = { key = KEYS.select, fallback = "Select",
+            label = labels.select or DEFAULT_LABELS.select }
+        legend.SetPrompts(prompts)
     end
     ShowPrompts()
     legend:Hide()   -- until focused
@@ -292,6 +303,7 @@ function ControllerFocus.New(window, options)
         end
         current = nil
         border:Hide()
+        ShowPrompts()
     end
 
     -- The focus on control: its gold frame and OnEnter. nil: on no control,
@@ -299,6 +311,7 @@ function ControllerFocus.New(window, options)
     local function Enter(control)
         Leave()
         current = control
+        ShowPrompts()
         if not control then
             if area then Frame(area) end
             return
@@ -385,6 +398,11 @@ function ControllerFocus.New(window, options)
             else
                 window:Hide()
             end
+            return
+        end
+        if key == KEYS.second then
+            -- Y: a right click on a control that takes one
+            if current and IsControl(current) and current.secondPressLabel then current:Click("RightButton") end
             return
         end
         local direction = DIRECTIONS[key]
