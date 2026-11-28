@@ -8,7 +8,8 @@ from the addon: tools/dump_figures.lua prints Code/Figures.lua, and the hero com
 Code/Media/Hero.tga.
 
 From the repo root:  python3 -I tools/figure_gifs.py
-Writes Data/screenshots/11_hero-animated.gif and 12_stick-figure-animated.gif.
+Writes Data/screenshots/<number>_hero-animated.gif and <number>_stick-figure-animated.gif: over the
+file of that name whatever its gallery number, else without a number (the gallery tool numbers it).
 """
 import json
 import math
@@ -159,5 +160,14 @@ def make_gif(kind, path):
     print(os.path.relpath(path, ROOT), len(frames), "frames", os.path.getsize(path) // 1024, "KB")
 
 
-make_gif("hero", os.path.join(ROOT, "Data", "screenshots", "11_hero-animated.gif"))
-make_gif("stick", os.path.join(ROOT, "Data", "screenshots", "12_stick-figure-animated.gif"))
+def gallery_path(name):
+    """The gallery file of this name, whatever number it has; without a number when there is none yet."""
+    folder = os.path.join(ROOT, "Data", "screenshots")
+    for existing in sorted(os.listdir(folder)):
+        if existing == name or existing.split("_", 1)[-1] == name:
+            return os.path.join(folder, existing)
+    return os.path.join(folder, name)
+
+
+make_gif("hero", gallery_path("hero-animated.gif"))
+make_gif("stick", gallery_path("stick-figure-animated.gif"))

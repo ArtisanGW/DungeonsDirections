@@ -8,5 +8,11 @@
 08_caveman-taragaman.png: In the boss fight: what to do, in a few words
 09_caveman-kromcrush.png: Caveman boss tips: the most important first
 10_caveman-smite.png: Read it at a glance, mid-fight
-11_hero-animated.gif: The Hero runs the way with you, fights and drinks
-12_stick-figure-animated.gif: Or a running stick figure in your class color
+11_dungeon-list.png: Pick any dungeon, sorted by level, and read its route
+12_hero-running.png: A pixel hero runs the way with you
+13_hero-fighting.png: In a fight, the hero draws the sword
+14_stick-figure-running.png: Or a stick figure in your class color
+15_class-icon-fabled.png: With JiberishUI Icons: your class icon, Fabled
+16_class-icon-fabled-pixels.png: Or Fabled Pixels, among six styles
+17_hero-animated.gif: The Hero runs the way with you, fights and drinks
+18_stick-figure-animated.gif: Or a running stick figure in your class color
