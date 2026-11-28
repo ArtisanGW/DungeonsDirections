@@ -184,10 +184,9 @@ do
 	done[1] = true
 	step = Guide.Describe()
 	check(step.step == 2 and step.lines[1] == "Ahead (north), 20 yd", "after the first kill: on from the boss")
-	check(Guide.NextBoss() == nil, "Next boss: none when the bosses left have no note")
-	testRoute.stops[3].note = "Spread out"
-	check(Guide.NextBoss().step == 3, "Next boss: a boss further on, past the optional stop")
-	testRoute.stops[3].note = nil
+	nextBoss = Guide.NextBoss()
+	check(nextBoss.step == 3 and nextBoss.name == "Last" and nextBoss.note == nil,
+		"Next boss: the boss further on, past the optional stop, with no note too")
 	Guide.Move(1)
 	check(Guide.Step() == 3, "Next looks one ahead")
 	Guide.Move(5)

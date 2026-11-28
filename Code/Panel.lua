@@ -22,6 +22,7 @@ local PREVIEW_GAP = 8 -- between the preview and the options window
 local PREVIEW_GUESS_YARDS = 6 -- the preview's guess: this far before the boss, with a tight span
 local CLICK_MOVE_PIXELS = 4 -- a press that moves farther is a drag of the window, not a click
 local KIND_LABELS = { optional = "Optional", rare = "Rare" }
+local NO_TIPS = "No tips for this boss"
 local MUTED_INK = { 0.38, 0.32, 0.24 }
 local WALKED_INK = { 0.45, 0.40, 0.33 }
 local PARCHMENT = "QuestDetailsBackgrounds"
@@ -278,7 +279,7 @@ function Panel.Refresh()
 	-- Next boss: what to do in the next boss fight on the way, read ahead (not over the tips shown)
 	local stepKey = step.dungeon .. ":" .. step.step
 	local nextBoss = not step.preview and not tips and addon.Guide.NextBoss()
-	local nextTips = nextBoss and addon.BossTips.Of(nextBoss.encounters, nextBoss.note)
+	local nextTips = nextBoss and (addon.BossTips.Of(nextBoss.encounters, nextBoss.note) or { NO_TIPS })
 	if not nextTips or readingFor ~= stepKey then readingFor = nil end
 	if readingFor then
 		tips = { nextBoss.name }
