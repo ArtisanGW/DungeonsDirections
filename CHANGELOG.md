@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.2
+
+- With a controller, entering a dungeon opens the window without taking the controller: your next button press goes to the game, not the window. Select still gives the window the focus.
+
 ## 1.1.1
 
 - With a controller, the key bar under the window now goes away when the window loses the focus.
