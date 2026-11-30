@@ -93,7 +93,7 @@ local function listen(routeMap)
 	-- entering a dungeon (or logging in inside one) opens the panel, leaving it closes the panel
 	if addon.Guide.DungeonChanged() == "entered" then
 		addon.Entrances.Entered()
-		addon.Panel.Show()
+		addon.Panel.Show(true)
 	end
 	addon.RunRecords.Update()
 	routeMap:On("DUNGEON_CHANGED", function()
@@ -103,7 +103,7 @@ local function listen(routeMap)
 		followKills()
 		if change == "entered" then
 			addon.Entrances.Entered()
-			addon.Panel.Show()
+			addon.Panel.Show(true)
 		end
 		if change == "left" then addon.Panel.Hide() end
 	end)

@@ -852,11 +852,16 @@ function Panel.Move(offset)
 	Panel.Refresh()
 end
 
--- Opens the panel; false when there is no dungeon route to show.
-function Panel.Show()
+-- Opens the panel; false when there is no dungeon route to show. withoutFocus (entering a dungeon):
+-- the controller stays on the game, else the player's next button press (B) acts on the window;
+-- Select still gives the window the focus.
+function Panel.Show(withoutFocus)
 	if not addon.Guide.Describe() then return false end
 	if not frame then build() end
+	local wasShown = frame:IsShown()
 	frame:Show()
+	-- ControllerFocus focuses the window a frame after it opens
+	if withoutFocus and not wasShown then C_Timer.After(0, function() focus.SetFocused(false) end) end
 	Panel.Refresh()
 	-- a new window's texts wrap only once the game has laid it out: measure the height again then
 	C_Timer.After(0, Panel.Refresh)
