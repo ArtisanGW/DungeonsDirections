@@ -158,6 +158,7 @@ end
 
 do
 	-- the step follows the kills, Previous and Next look around until the next kill
+	assert(loadfile("Code/Entrances.lua"))("DungeonsDirections", addon)
 	assert(loadfile("Code/Guide.lua"))("DungeonsDirections", addon)
 	local Guide = addon.Guide
 	local done = {}
@@ -1362,6 +1363,166 @@ do
 	RunRecords.Update()
 	check(#records.settings.runs == 1, "run records: a run already over when first seen is not timed")
 	_G.time, _G.GetServerTime = savedTime, savedServer
+end
+
+-- The guess on a floor map: MapPointAt along a step over two floors (stairs: the nearer end).
+do
+	local D = addon.Directions
+	local trail = {}
+	local function add(floor, u, v, piece)
+		local east, north = D.ToGround(nil, u, v, 1002, 668)
+		trail[#trail + 1] = { floor = floor, u = u, v = v, east = east, north = north, inYards = false, piece = piece }
+	end
+	add(1, 0, 0, 1) add(1, 0.05, 0, 1) add(1, 0.1, 0, 1) add(2, 0.5, 0.5, 2) add(2, 0.5, 0.6, 2)
+	local shape = D.LegShape(trail, nil, { index = 5, east = trail[5].east, north = trail[5].north }, function() return nil end)
+	local floor, u, v = D.MapPointAt(shape, 0)
+	check(floor == 1 and u == 0 and v == 0, "map point: the start")
+	floor, u = D.MapPointAt(shape, 50)
+	check(floor == 1 and math.abs(u - 0.0499) < 0.001, "map point: halfway along the first floor")
+	floor, u, v = D.MapPointAt(shape, 101)
+	check(floor == 2 and u == 0.5 and math.abs(v - 0.5012) < 0.001, "map point: past the stairs, on the next floor")
+	floor, u, v = D.MapPointAt(shape, 1000)
+	check(floor == 2 and v == 0.6, "map point: beyond the step, its end")
+end
+
+-- Maraudon and Stratholme: the first room named tells the door; the built-in routes switch to it.
+do
+	local game = { handlers = nil }
+	_G.GetLocale = function() return "enUS" end
+	_G.GetInstanceInfo = function() return "x", "party", 1, "", 5, 0, false, nil end
+	_G.GetMinimapZoneText = function() return "" end
+	_G.time = function() return 1000 end
+	_G.CreateFrame = function()
+		return { SetScript = function(_, _, handler) game.handlers = handler end, RegisterEvent = function() end }
+	end
+	local doors = { RouteData = {} }
+	assert(loadfile("Code/RouteData.lua"))("DungeonsDirections", doors)
+	for _, file in ipairs({ "Dungeons", "Floors", "DefaultRoutes", "Rooms", "Pictures" }) do
+		assert(loadfile("Code/Routes/" .. file .. ".lua"))("DungeonsDirections", doors)
+	end
+	assert(loadfile("Code/BuiltInRoutes.lua"))("DungeonsDirections", doors)
+	assert(loadfile("Code/Directions.lua"))("DungeonsDirections", doors)
+	local routes = doors.BuiltInRoutes
+	local room
+	routes.Room.Get = function() return room end
+	local placed, refreshed = nil, 0
+	doors.Guide = { RouteMap = function() return routes end, RoomName = function() return room and room.name end,
+		FollowKills = function() end }
+	doors.Progress = { Reset = function() end, PlaceInRoom = function(name) placed = name end }
+	doors.Panel = { Refresh = function() refreshed = refreshed + 1 end }
+	assert(loadfile("Code/Entrances.lua"))("DungeonsDirections", doors)
+	local Entrances = doors.Entrances
+	local function roomNamed(key, name)
+		for _, each in ipairs(doors.RouteData.Rooms[key]) do
+			if each.name == name then return each end
+		end
+	end
+	local function sideOf(key, name)
+		local route = Entrances.RouteForRoom(key, name)
+		return route and route.id
+	end
+	check(sideOf("maraudon", "Foulspore Cavern") == "default:orange", "doors: Foulspore Cavern is the orange side")
+	check(sideOf("maraudon", "The Wicked Grotto") == "default:purple", "doors: The Wicked Grotto is the purple side")
+	check(sideOf("maraudon", "Zaetar's Grave") == nil, "doors: a room both sides reach tells nothing")
+	check(sideOf("stratholme", "King's Square") == "default:living", "doors: King's Square is the living side")
+	check(sideOf("stratholme", "Elders' Square") == "default:undead", "doors: Elders' Square is the undead side")
+	check(Entrances.Doors("deadmines") == nil and Entrances.Doors("diremaulnorth") == nil, "doors: other dungeons have none")
+
+	-- a run in Maraudon: in by the orange door, the purple route active
+	_G.DungeonsDirectionsRunDB = { key = "maraudon", started = 1000, killed = {} }
+	routes.currentKey = "maraudon"
+	local switched
+	routes:On("ROUTE_CHANGED", function(key) switched = key end)
+	check(routes:GetActiveRoute("maraudon").id == "default:purple", "doors: the first route before a room tells")
+	Entrances.Entered()
+	local note = Entrances.Note("maraudon", routes:GetActiveRoute("maraudon"), 1, true)
+	check(note and note:find("start at the Purple side", 1, true) and note:find("they switch to it", 1, true),
+		"doors: the first page says where the directions start (" .. tostring(note) .. ")")
+	room = roomNamed("maraudon", "Poison Falls")
+	Entrances.RoomChanged()
+	check(switched == nil, "doors: a room that tells nothing keeps the route")
+	room = roomNamed("maraudon", "Foulspore Cavern")
+	Entrances.RoomChanged()
+	check(switched == "maraudon" and routes:GetActiveRoute("maraudon").id == "default:orange",
+		"doors: Foulspore Cavern switches to the orange route")
+	check(placed == "Foulspore Cavern" and refreshed == 1, "doors: the guess starts in that room")
+	note = Entrances.Note("maraudon", routes:GetActiveRoute("maraudon"), 1, true)
+	check(note and note:find("You came in at the Orange side (Foulspore Cavern)", 1, true), "doors: the first page says so")
+	check(Entrances.Note("maraudon", routes:GetActiveRoute("maraudon"), 2, true) == nil, "doors: only on the first page")
+	switched = nil
+	room = roomNamed("maraudon", "The Wicked Grotto")
+	Entrances.RoomChanged()
+	check(switched == nil, "doors: told once per entry")
+	-- a new run starts on the first route again
+	_G.DungeonsDirectionsRunDB = { key = "maraudon", started = 2000, killed = {} }
+	check(routes:GetActiveRoute("maraudon").id == "default:purple", "doors: a new run starts on the first route")
+	-- a boss already down: the side stays
+	local purple = routes:GetActiveRoute("maraudon")
+	for _, stop in ipairs(purple.stops) do
+		if stop.encounters then
+			_G.DungeonsDirectionsRunDB.killed[stop.encounters[1]] = true
+			break
+		end
+	end
+	room = nil
+	Entrances.Entered()
+	room = roomNamed("maraudon", "Foulspore Cavern")
+	Entrances.RoomChanged()
+	check(switched == nil, "doors: after a kill the route stays")
+	local ahead = Entrances.Note("stratholme", routes:GetActiveRoute("stratholme"), 1, false)
+	check(ahead and ahead:find("Inside, they follow", 1, true) ~= nil,
+		"doors: read ahead from the list, the first page says what happens inside")
+	_G.CreateFrame, _G.DungeonsDirectionsRunDB = nil, nil
+end
+
+-- The guess as the player dot on the map of Forever Dungeon Routes.
+do
+	local savedHook = _G.hooksecurefunc
+	_G.hooksecurefunc = function(t, name, fn)
+		local original = t[name]
+		t[name] = function(...) original(...) fn(...) end
+	end
+	local real -- the game's (or the route map locator's) position, nil inside dungeons
+	local map = { MapView = { UpdateGroup = function() end } }
+	function map:LocatePlayer() return "dm", real and 7, real and 0.3, real and 0.3 end
+	function map:GetUnitWorldPosition() return real end
+	_G.ForeverDungeonRoutes = map
+	local marker = { settings = { estimate = true } }
+	local estimate = { yards = 10, tight = false }
+	local stepKey = "dm"
+	marker.Progress = { Estimate = function() return estimate end }
+	marker.Guide = { Describe = function() return { key = stepKey, shape = {} } end }
+	marker.Directions = { MapPointAt = function(_, yards) return 3, yards / 100, 0.5 end }
+	assert(loadfile("Code/RouteMapMarker.lua"))("DungeonsDirections", marker)
+	marker.RouteMapMarker.Attach(map)
+	local key, floor, u, v = map:LocatePlayer()
+	check(key == "dm" and floor == 3 and u == 0.1 and v == 0.5, "route map dot: the guess where the game gives no position")
+	local alpha
+	local view = { player = { IsShown = function() return true end, SetAlpha = function(_, value) alpha = value end } }
+	map.MapView.UpdateGroup(view)
+	check(alpha == 0.5, "route map dot: faint while the guess is wide")
+	estimate.tight = true
+	map:LocatePlayer()
+	map.MapView.UpdateGroup(view)
+	check(alpha == 1, "route map dot: full once it is close")
+	real = 1
+	key, floor = map:LocatePlayer()
+	check(floor == 7, "route map dot: a real position wins")
+	real = nil
+	marker.settings.routeMapMarker = false
+	key, floor = map:LocatePlayer()
+	check(floor == nil, "route map dot: off in Options")
+	marker.settings.routeMapMarker = nil
+	stepKey = "other"
+	key, floor = map:LocatePlayer()
+	check(floor == nil, "route map dot: not for another dungeon")
+	local savedPrint = _G.print
+	_G.print = function() end
+	marker.Guide.Describe = function() error("boom") end
+	key, floor = map:LocatePlayer()
+	_G.print = savedPrint
+	check(key == "dm" and floor == nil, "route map dot: an error switches it off, the map runs on")
+	_G.ForeverDungeonRoutes, _G.hooksecurefunc = nil, savedHook
 end
 
 print(("%d passed, %d failed"):format(passes, failures))

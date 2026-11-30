@@ -19,6 +19,7 @@ Code/BuiltInRoutes.lua
 Code/Directions.lua
 Code/Guide.lua
 Code/Progress.lua
+Code/Entrances.lua
 Code/BossTipsData.lua
 Code/BossTips.lua
 Code/Figures.lua
@@ -29,6 +30,7 @@ Code/FieldNotes.lua
 Code/RunRecords.lua
 Code/Panel.lua
 Code/RouteMapButtons.lua
+Code/RouteMapMarker.lua
 Code/Popup.lua
 Code/SettingsPage.lua
 Code/DungeonsDirections.lua

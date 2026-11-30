@@ -633,7 +633,10 @@ local function fillPage(step, tips, estimate)
 	frame.Lines:SetText(table.concat(numbered, "\n"))
 	-- compact mode: no route note and no note of Brann; the turns only with its Turns box on (boss
 	-- tips still show at the boss: they are the fight)
-	local note = not tips and not compact and step.note -- the tips are the note
+	local note = not tips and not compact and step.note or nil -- the tips are the note
+	-- a dungeon with two entrances: which door the directions start at (Entrances.lua), on the first page, also
+	-- in compact mode
+	if not tips and step.entrance then note = note and (step.entrance .. "\n\n" .. note) or step.entrance end
 	frame.Note:SetText(note or "")
 	-- Brann's note under the turns or the boss tips, then his signature
 	local fieldNote = not compact and addon.FieldNotes.For(step, step.key, addon.settings) or nil

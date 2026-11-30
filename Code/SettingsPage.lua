@@ -115,12 +115,23 @@ function SettingsPage.Register()
 	local setting = Settings.RegisterAddOnSetting(category, "DungeonsDirections_estimate", "estimate",
 		addon.settings, Settings.VarType.Boolean, "Guess where you are", true)
 	setting:SetValueChangedCallback(showPreview)
-	Settings.CreateCheckbox(category, setting,
+	local estimateInitializer = Settings.CreateCheckbox(category, setting,
 		"Marks on the drawing where you probably are on the step, and counts down the yards on the line "
 		.. "you are on while the guess is close.\n\n"
 		.. "Inside dungeons the game hides where you stand and which way you face, so the yards you walk "
 		.. "are counted as if you walked the route. A boss kill and a named room set the guess right "
 		.. "again; /ddir reset starts the step again from its start.")
+	-- the guess as the player dot on the map of Forever Dungeon Routes (RouteMapMarker.lua)
+	local routeMapMarker = Settings.RegisterAddOnSetting(category, "DungeonsDirections_routeMapMarker",
+		"routeMapMarker", addon.settings, Settings.VarType.Boolean, "On the route map", true)
+	local markerInitializer = Settings.CreateCheckbox(category, routeMapMarker,
+		"The guess also shows as your dot on the map of Forever Dungeon Routes, faint while it is wide.\n\n"
+		.. "Where the game or that map's own \"My position in dungeons\" knows where you really are, that "
+		.. "one shows.\n\n"
+		.. "The idea comes from the addon Player Marker for Forever Dungeon Routes.")
+	if markerInitializer and markerInitializer.SetParentInitializer and estimateInitializer then
+		markerInitializer:SetParentInitializer(estimateInitializer, function() return setting:GetValue() end)
+	end
 	local caveman = Settings.RegisterAddOnSetting(category, "DungeonsDirections_caveman", "caveman",
 		addon.settings, Settings.VarType.Boolean, "Caveman boss tips", false)
 	caveman:SetValueChangedCallback(showPreview)

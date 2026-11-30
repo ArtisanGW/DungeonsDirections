@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.0
+
+- Guess where you are, now also on the map of Forever Dungeon Routes: your dot there sits where the guess is along the route and moves as you walk, also in dungeons where the game names no room. It is faint while the guess is wide. Where the game or that map's own "My position in dungeons" (Forever Dungeon Routes 1.4) knows where you really are, that one shows. Options, Guess where you are, On the route map (on by default) switches it off. The idea comes from the addon Player Marker for Forever Dungeon Routes (https://www.curseforge.com/wow/addons/player-marker-for-forever-dungeon-routes), which puts that dot in the room the game names; thanks.
+- Maraudon and Stratholme have two entrances, each with its own route, and the game doesn't say which door you took. Now the first room the game names tells it (Foulspore Cavern: the orange side, The Wicked Grotto: the purple side; King's Square: the living side, Elders' Square: the undead side): the directions switch to that door's route, and the guess where you are starts in that room. Only before the first boss is down and on the standard routes; a route of your own in Forever Dungeon Routes stays. The first page of both dungeons says which door the directions start at. Player Marker for Forever Dungeon Routes names this problem too.
+
 ## 1.0.1
 
 - Guess where you are is on by default.

@@ -44,11 +44,23 @@ function BuiltInRoutes:Fire(event, ...)
 	for _, callback in ipairs(listeners[event] or {}) do callback(...) end
 end
 
--- A dungeon with several routes keeps them in a list: its first one.
-function BuiltInRoutes:GetActiveRoute(key)
+-- All routes of a dungeon: { route, ... } (a dungeon with several routes keeps them in a list).
+function BuiltInRoutes:GetBuiltInRoutes(key)
 	local routes = key and data.DefaultRoutes[key]
-	if not routes then return nil end
-	return routes.stops and routes or routes[1]
+	if not routes then return {} end
+	return routes.stops and { routes } or routes
+end
+
+-- The route of the run's door (SetActiveRoute: Entrances.lua), else the dungeon's first route.
+function BuiltInRoutes:GetActiveRoute(key)
+	local routes = BuiltInRoutes:GetBuiltInRoutes(key)
+	local saved = DungeonsDirectionsRunDB
+	if saved and saved.key == key and saved.routeId then
+		for _, route in ipairs(routes) do
+			if route.id == saved.routeId then return route end
+		end
+	end
+	return routes[1]
 end
 
 function BuiltInRoutes:GetKeyName(key)
@@ -87,6 +99,15 @@ function BuiltInRoutes:GetRunTimes(key)
 	local saved = run()
 	if saved.key == key then return saved.started, saved.finished end
 	return nil
+end
+
+-- The route of the door you came in by (Entrances.lua), for the run in the dungeon you are in; a new run starts on
+-- the first route again.
+function BuiltInRoutes:SetActiveRoute(key, id)
+	local saved = run()
+	if saved.key ~= key then return end
+	saved.routeId = id
+	BuiltInRoutes:Fire("ROUTE_CHANGED", key)
 end
 
 -- The run you left less than RUN_GAP_SECONDS ago (a death, a step out): its dungeon, when it

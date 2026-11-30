@@ -10,6 +10,7 @@ local _, addon = ...
 --   Directions.lua                     a route turned into directions: "Right, 25 yd"
 --   Guide.lua                          which stop of the route comes next, and what to read for it
 --   Progress.lua                       how far along the step you probably are
+--   Entrances.lua                      Maraudon, Stratholme: the door you came in by, from the first room named
 --   BossTipsData.lua                   the boss notes cut to a few short words (Caveman boss tips)
 --   BossTips.lua                       what to do in the boss fight, at the boss
 --   Sketch.lua                         the drawing of the step, seen from above
@@ -18,6 +19,7 @@ local _, addon = ...
 --   FieldNotes.lua                     the note of Brann under the turns: dungeon lore and other lines
 --   Panel.lua                          the small window with the step to walk, and the options preview
 --   RouteMapButtons.lua                the map icon in the route map's windows
+--   RouteMapMarker.lua                 the guess where you are as the player dot on the route map
 --   Popup.lua                          a popup with a link to copy, for getting the optional addons
 --   SettingsPage.lua                   the options page
 --   DungeonsDirections.lua  saved settings, the chat command, key bindings, events
@@ -89,14 +91,20 @@ local function listen(routeMap)
 	end
 	routeMap:On("PROGRESS_CHANGED", followKills)
 	-- entering a dungeon (or logging in inside one) opens the panel, leaving it closes the panel
-	if addon.Guide.DungeonChanged() == "entered" then addon.Panel.Show() end
+	if addon.Guide.DungeonChanged() == "entered" then
+		addon.Entrances.Entered()
+		addon.Panel.Show()
+	end
 	addon.RunRecords.Update()
 	routeMap:On("DUNGEON_CHANGED", function()
 		local change = addon.Guide.DungeonChanged()
 		if change == "entered" and diedIn and diedIn == routeMap.currentKey then addon.Guide.StartRunBack() end
 		if change == "entered" then diedIn = nil end
 		followKills()
-		if change == "entered" then addon.Panel.Show() end
+		if change == "entered" then
+			addon.Entrances.Entered()
+			addon.Panel.Show()
+		end
 		if change == "left" then addon.Panel.Hide() end
 	end)
 	routeMap:On("ROUTE_CHANGED", function()
@@ -104,6 +112,8 @@ local function listen(routeMap)
 		followKills()
 	end)
 	routeMap:On("ROOM_CHANGED", function()
+		-- Maraudon, Stratholme: the first room named may tell the door you came in by (and switch the route)
+		addon.Entrances.RoomChanged()
 		addon.Progress.RoomChanged(addon.Guide.RoomName())
 		addon.Panel.Refresh()
 	end)
@@ -121,6 +131,7 @@ local function listen(routeMap)
 	end)
 	routeMap:On("SHOWN_CHANGED", addon.Panel.Refresh)
 	addon.RouteMapButtons.Attach(routeMap)
+	addon.RouteMapMarker.Attach(routeMap)
 end
 
 local events = CreateFrame("Frame")

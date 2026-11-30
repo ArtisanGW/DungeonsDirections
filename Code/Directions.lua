@@ -433,7 +433,8 @@ end
 -- { runs = { { { x = right, y = ahead, yards }, ... }, ... }, stop = { x, y }, inYards, path, length }: one
 -- run per piece of the route (a floor, stairs), in yards (map pixels where the floor has no world
 -- position) from the start. path is every route point in walking order with the yards walked to it
--- ({ x, y, yards, room }; going to another floor counts no yards); length is the yards of the step;
+-- ({ x, y, yards, room, floor, u, v }; going to another floor counts no yards; floor, u, v: the spot on the
+-- floor map, nil for a stop off the route); length is the yards of the step;
 -- leadIn is the walk back to the route first, after a stop off it (0: none).
 -- roomAt(floor, u, v), when given, names the room each point lies in.
 function Directions.LegShape(trail, fromMatch, toMatch, roomAt)
@@ -497,8 +498,9 @@ function Directions.LegShape(trail, fromMatch, toMatch, roomAt)
 					local spot = turned({ east = before.east + (point.east - before.east) * share,
 						north = before.north + (point.north - before.north) * share })
 					spot.yards = walked + gap * share
-					spot.room = roomAt(point.floor, before.u + (point.u - before.u) * share,
-						before.v + (point.v - before.v) * share)
+					spot.floor, spot.u, spot.v = point.floor, before.u + (point.u - before.u) * share,
+						before.v + (point.v - before.v) * share
+					spot.room = roomAt(spot.floor, spot.u, spot.v)
 					path[#path + 1] = spot
 				end
 			end
@@ -506,6 +508,7 @@ function Directions.LegShape(trail, fromMatch, toMatch, roomAt)
 			yardsAt[point] = walked
 			local spot = turned(point)
 			spot.yards = walked
+			spot.floor, spot.u, spot.v = point.floor, point.u, point.v
 			spot.room = roomAt and point.u and roomAt(point.floor, point.u, point.v) or nil
 			path[#path + 1] = spot
 		end
@@ -534,6 +537,31 @@ function Directions.PointAt(shape, yards)
 	end
 	local last = path[#path]
 	return last.x, last.y
+end
+
+-- The spot of a LegShape after walking "yards" along it, on the floor map: floor, u, v (nil when the
+-- step has no spot on a map). Between two floors (stairs) it is the nearer end; a stop off the route
+-- (no map spot) counts as the last spot on the route.
+function Directions.MapPointAt(shape, yards)
+	local path = shape.path
+	local last -- the last spot on a map before "yards"
+	for i = 1, #path do
+		local spot = path[i]
+		if spot.u then
+			if spot.yards >= yards then
+				if not last then return spot.floor, spot.u, spot.v end
+				if spot.floor ~= last.floor or spot.yards <= last.yards then
+					if yards - last.yards <= spot.yards - yards then return last.floor, last.u, last.v end
+					return spot.floor, spot.u, spot.v
+				end
+				local share = math.max(0, (yards - last.yards) / (spot.yards - last.yards))
+				return spot.floor, last.u + (spot.u - last.u) * share, last.v + (spot.v - last.v) * share
+			end
+			last = spot
+		end
+	end
+	if last then return last.floor, last.u, last.v end
+	return nil
 end
 
 -- Where each line of the way (lineYards from Leg) starts, in yards along the LegShape of "length"

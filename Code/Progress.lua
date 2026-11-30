@@ -98,6 +98,20 @@ function Progress.RoomChanged(room)
 	state.room = room
 end
 
+-- The game named a room that told the door you came in by (Entrances.lua): the guess goes to where the step first
+-- enters that room, wherever the guess was. False when the step doesn't pass the room.
+function Progress.PlaceInRoom(name)
+	if not (state and name) then return false end
+	for _, span in ipairs(state.spans) do
+		if span.name == name then
+			state.yards, state.low, state.high = span.enter, clamp(span.enter - ROOM_SLACK), clamp(span.enter + ROOM_SLACK)
+			state.room, state.leadIn, state.unseen = name, 0, 0
+			return true
+		end
+	end
+	return false
+end
+
 -- The player says where they are: "yards" along the step, sure to "slack" yards (PLACED_SLACK_YARDS when nil).
 function Progress.SetYards(yards, slack)
 	if not state then return end

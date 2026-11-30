@@ -284,6 +284,8 @@ local function describe(key, step, runBack)
 		shape = leg.shape,
 		note = routeMap.LocText(stop, "note"),
 		room = not pickedKey and Guide.RoomName() or nil,
+		-- Maraudon, Stratholme: the door the directions start at (first page only)
+		entrance = addon.Entrances.Note(key, route, step, not pickedKey and key == routeMap.currentKey),
 		runBack = runBack or nil,
 	}
 end
