@@ -1525,5 +1525,67 @@ do
 	_G.ForeverDungeonRoutes, _G.hooksecurefunc = nil, savedHook
 end
 
+-- The controller key bar under the window: shown while the window has the
+-- focus, hidden once it loses it (Leave sets the prompts again, which shows it).
+do
+	local FakeFrame = {}
+	FakeFrame.__index = FakeFrame
+	local frames = {}
+	local function NewFrame(kind, parent)
+		local frame = setmetatable({ kind = kind, parent = parent, scripts = {}, shown = true }, FakeFrame)
+		frames[#frames + 1] = frame
+		return frame
+	end
+	local function Nothing() end
+	for _, name in ipairs({ "SetPoint", "ClearAllPoints", "SetText", "SetAtlas", "SetAllPoints", "SetSize",
+		"SetFrameStrata", "SetColorTexture", "RegisterEvent", "EnableGamePadButton", "SetWidth", "SetHeight" }) do
+		FakeFrame[name] = Nothing
+	end
+	function FakeFrame:Show() self.shown = true; if self.scripts.OnShow then self.scripts.OnShow(self) end end
+	function FakeFrame:Hide() self.shown = false; if self.scripts.OnHide then self.scripts.OnHide(self) end end
+	function FakeFrame:SetShown(shown) if shown then self:Show() else self:Hide() end end
+	function FakeFrame:IsShown() return self.shown end
+	function FakeFrame:IsMouseOver() return false end
+	function FakeFrame:GetChildren() end
+	function FakeFrame:GetScript(name) return self.scripts[name] end
+	function FakeFrame:SetScript(name, handler) self.scripts[name] = handler end
+	function FakeFrame:HookScript(name, handler)
+		local before = self.scripts[name]
+		self.scripts[name] = function(...) if before then before(...) end handler(...) end
+	end
+	function FakeFrame:CreateTexture() return NewFrame("Texture") end
+	function FakeFrame:CreateFontString()
+		local text = NewFrame("FontString")
+		self.isLegend = true
+		function text:SetText(value) self.text = value end
+		function text:GetStringWidth() return #(self.text or "") * 7 end
+		return text
+	end
+
+	local names = { "CreateFrame", "C_Timer", "InputUtil", "hooksecurefunc", "GamepadMode", "UIErrorsFrame" }
+	local saved = {}
+	for _, name in ipairs(names) do saved[name] = _G[name] end
+	_G.CreateFrame = function(kind, _, parent) return NewFrame(kind or "Frame", parent) end
+	_G.C_Timer = { After = function(_, callback) callback() end }
+	_G.InputUtil = { IsGamepadUIEnabled = function() return true end }
+	_G.hooksecurefunc = Nothing
+	_G.GamepadMode, _G.UIErrorsFrame = nil, nil
+
+	local focusAddon = {}
+	assert(loadfile("Code/KeyLegend.lua"))("DungeonsDirections", focusAddon)
+	assert(loadfile("Code/ControllerFocus.lua"))("DungeonsDirections", focusAddon)
+	local window = NewFrame("Frame")
+	window.shown = false
+	local focus = focusAddon.ControllerFocus.New(window)
+	local legend
+	for _, frame in ipairs(frames) do if frame.isLegend then legend = frame end end
+	window:Show()
+	check(legend and legend.shown, "controller focus: the key bar shows while the window has the focus")
+	focus.SetFocused(false)
+	check(legend and not legend.shown, "controller focus: the key bar hides when the window loses the focus")
+
+	for _, name in ipairs(names) do _G[name] = saved[name] end
+end
+
 print(("%d passed, %d failed"):format(passes, failures))
 if failures > 0 then os.exit(1) end

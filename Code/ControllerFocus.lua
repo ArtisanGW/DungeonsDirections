@@ -363,8 +363,8 @@ function ControllerFocus.New(window, options)
             legend.Refresh()   -- the controller in use may have changed
             legend:Show()
         else
+            Leave()   -- before the Hide: Leave shows the prompts again
             legend:Hide()
-            Leave()
         end
     end
 

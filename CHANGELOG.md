@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.1
+
+- With a controller, the key bar under the window now goes away when the window loses the focus.
+
 ## 1.1.0
 
 - Guess where you are, now also on the map of Forever Dungeon Routes: your dot there sits where the guess is along the route and moves as you walk, also in dungeons where the game names no room. It is faint while the guess is wide. Where the game or that map's own "My position in dungeons" (Forever Dungeon Routes 1.4) knows where you really are, that one shows. Options, Guess where you are, On the route map (on by default) switches it off. The idea comes from the addon Player Marker for Forever Dungeon Routes (https://www.curseforge.com/wow/addons/player-marker-for-forever-dungeon-routes), which puts that dot in the room the game names; thanks.
