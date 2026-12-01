@@ -7,7 +7,7 @@
 #   tools/copy_route_data.sh [path to the ForeverDungeonRoutes folder]
 set -euo pipefail
 cd "$(dirname "$0")/.."
-source_folder="${1:-/var/mnt/data/Jeux - Installations/World of Warcraft/_forever_/Interface/AddOns/ForeverDungeonRoutes}"
+source_folder="${1:-/var/mnt/Jeux/Jeux - Installations/World of Warcraft/_forever_/Interface/AddOns/ForeverDungeonRoutes}"
 version="$(sed -n 's/^## Version: *//p' "$source_folder/ForeverDungeonRoutes.toc" | tr -d '\r')"
 for name in Dungeons Floors DefaultRoutes Rooms Pictures; do
     { printf -- '-- Copied from Forever Dungeon Routes %s (MIT licence, see LICENSE.txt here) by\n' "$version"
