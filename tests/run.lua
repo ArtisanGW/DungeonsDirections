@@ -1589,14 +1589,31 @@ end
 
 -- The popup closed in a fight. The game's frames as far as the popup needs them: a frame with a
 -- secure child is protected (API ScriptRegion:IsProtected), and in a fight the game blocks addon
--- code that shows, hides or places a protected frame, or clears override bindings: the call does
--- nothing (ADDON_ACTION_BLOCKED). blocked lists those calls.
+-- code that shows, hides or places a protected frame, or sets or clears override bindings: the
+-- call does nothing (ADDON_ACTION_BLOCKED). blocked lists those calls.
 do
-	local names = { "UIParent", "CreateFrame", "InCombatLockdown", "ClearOverrideBindings", "InputUtil" }
+	local names = { "UIParent", "CreateFrame", "InCombatLockdown", "ClearOverrideBindings", "InputUtil",
+		"SetOverrideBindingClick", "SecureHandlerWrapScript", "DungeonsDirectionsPopupButton1",
+		"DungeonsDirectionsPopupButton2", "DungeonsDirectionsPopupButton3", "DungeonsDirectionsPopupReload",
+		"DungeonsDirectionsPopup" }
 	local saved = {}
 	for _, name in ipairs(names) do saved[name] = _G[name] end
 
 	local inCombat, blocked, widgets = false, {}, {}
+	-- key -> { owner = the frame that set it, buttonName = the button it clicks }
+	local bindings, reloads = {}, 0
+	local function allowedOutOfFight(method)
+		if inCombat then
+			blocked[#blocked + 1] = method
+			return false
+		end
+		return true
+	end
+	local function clearBindings(owner)
+		for key, binding in pairs(bindings) do
+			if binding.owner == owner then bindings[key] = nil end
+		end
+	end
 	local function isProtected(widget)
 		if widget.secure then return true end
 		for _, child in ipairs(widget.children) do
@@ -1612,9 +1629,10 @@ do
 		return true
 	end
 	local methods = {}
+	-- secure: explicitly protected, made from a Secure... template.
 	local function newWidget(parent, secure)
-		local widget = setmetatable({ shown = true, children = {}, scripts = {}, events = {}, secure = secure },
-			{ __index = methods })
+		local widget = setmetatable({ shown = true, children = {}, scripts = {}, events = {}, attributes = {},
+			secure = secure }, { __index = methods })
 		if parent then parent.children[#parent.children + 1] = widget end
 		widgets[#widgets + 1] = widget
 		return widget
@@ -1631,6 +1649,8 @@ do
 		methods[method] = function(self) allowed(self, method) end
 	end
 	function methods:SetScript(name, handler) self.scripts[name] = handler end
+	function methods:GetName() return self.name end
+	function methods:SetAttribute(name, value) self.attributes[name] = value end
 	function methods:RegisterEvent(event) self.events[event] = true end
 	function methods:UnregisterEvent(event) self.events[event] = nil end
 	function methods:SetText(text) self.text = text end
@@ -1645,12 +1665,52 @@ do
 	end })
 
 	_G.UIParent = newWidget()
-	_G.CreateFrame = function(_, _, parent, template)
-		return newWidget(parent, template ~= nil and template:find("SecureActionButtonTemplate", 1, true) ~= nil)
+	_G.CreateFrame = function(_, name, parent, template)
+		local widget = newWidget(parent, template ~= nil and template:find("Secure", 1, true) ~= nil)
+		if name then
+			widget.name = name
+			_G[name] = widget
+		end
+		return widget
 	end
 	_G.InCombatLockdown = function() return inCombat end
-	_G.ClearOverrideBindings = function(owner) allowed(owner, "ClearOverrideBindings") end
+	_G.SetOverrideBindingClick = function(owner, _, key, buttonName)
+		if allowedOutOfFight("SetOverrideBindingClick") then bindings[key] = { owner = owner, buttonName = buttonName } end
+	end
+	_G.ClearOverrideBindings = function(owner)
+		if allowedOutOfFight("ClearOverrideBindings") then clearBindings(owner) end
+	end
+	-- The game's secure wraps (SecureHandlers.lua:267-290 and 602, forever branch): the snippet
+	-- runs before the frame's own click, in a fight only on a protected frame, and there its owner
+	-- (the header) clears its bindings, in a fight too.
+	_G.SecureHandlerWrapScript = function(frame, script, header, preBody)
+		assert(not inCombat, "SecureHandlerWrapScript in a fight")
+		assert(header.secure, "Header frame must be explicitly protected")
+		local ownScript = frame.scripts[script]
+		frame.scripts[script] = function(self, ...)
+			if not inCombat or self.secure then
+				local snippet = assert(loadstring(preBody))
+				setfenv(snippet, { owner = { ClearBindings = function() clearBindings(header) end } })
+				if snippet() == false then return end
+			end
+			if ownScript then ownScript(self, ...) end
+		end
+	end
 	_G.InputUtil = nil
+	-- A click by the player; the secure Reload's own click runs its /reload macro.
+	local function click(button)
+		if button.scripts.PreClick then button.scripts.PreClick(button, "LeftButton", false) end
+		if button.scripts.OnClick then
+			button.scripts.OnClick(button, "LeftButton", false)
+		elseif button.attributes.macrotext == "/reload" then
+			reloads = reloads + 1
+		end
+	end
+	-- A controller button pressed: it clicks the button bound to it, if any.
+	local function press(key)
+		local binding = bindings[key]
+		if binding then click(_G[binding.buttonName]) end
+	end
 	local function endFight()
 		inCombat = false
 		for _, widget in ipairs(widgets) do
@@ -1685,6 +1745,24 @@ do
 
 	Popup.Hide()
 	check(not popup.shown, "popup: closed out of a fight, it closes at once")
+
+	-- With the controller, A clicks the first button and B the last. B or a click closing it in a
+	-- fight lets them go at once: A (often Jump) no longer reloads.
+	_G.InputUtil = { IsGamepadUIEnabled = function() return true end }
+	local reloadClose = { text = "To get", buttons = { { text = "Reload", reload = true }, { text = "Close" } } }
+	Popup.Show(reloadClose)
+	press("PAD1")
+	check(reloads == 1, "popup: with the controller, A clicks Reload")
+	for _, closeWith in ipairs({ "B", "a click on Close" }) do
+		reloads, blocked = 0, {}
+		Popup.Show(reloadClose)
+		inCombat = true
+		if closeWith == "B" then press("PAD2") else click(popup.buttons[1]) end
+		press("PAD1")
+		check(reloads == 0 and #blocked == 0, "popup: closed with " .. closeWith .. " in a fight, A no longer reloads")
+		endFight()
+		check(not popup.shown and #blocked == 0, "popup: closed with " .. closeWith .. " in a fight, closed after it")
+	end
 
 	for _, name in ipairs(names) do _G[name] = saved[name] end
 end
