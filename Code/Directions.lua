@@ -31,6 +31,8 @@ local COMPASS = { "north", "north-east", "east", "south-east", "south", "south-w
 function Directions.ToGround(floorInfo, u, v, mapWidth, mapHeight)
 	local frame = floorInfo and floorInfo.frame
 	if frame then
+		-- the floor's frame maps the world to the map: u = a*north + b*west + c, v = d*north + e*west + f;
+		-- solved backwards here for north and west
 		local a, b, c, d, e, f = frame[1], frame[2], frame[3], frame[4], frame[5], frame[6]
 		local determinant = a * e - b * d
 		if determinant ~= 0 then
@@ -371,8 +373,9 @@ function Directions.Leg(trail, fromMatch, toMatch, context)
 				end
 			end
 			local east, north, yards = 0, 0, 0
-			for k = first, last do
-				east, north, yards = east + segments[k].east, north + segments[k].north, yards + segments[k].yards
+			for segmentIndex = first, last do
+				local segment = segments[segmentIndex]
+				east, north, yards = east + segment.east, north + segment.north, yards + segment.yards
 			end
 			local to = segments[last].to
 			first = last + 1
