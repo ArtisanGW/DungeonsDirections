@@ -56,7 +56,10 @@ SLASH_DUNGEONSDIRECTIONS2 = "/dungeonsdirections"
 -- /ddir reset: back to the step after the last boss down, drawn from its start (after Previous or
 -- Next, or when the step looks wrong)
 SlashCmdList.DUNGEONSDIRECTIONS = function(message)
-	if strtrim(message or ""):lower() ~= "reset" then return addon.Toggle() end
+	if strtrim(message or ""):lower() ~= "reset" then
+		addon.Toggle()
+		return
+	end
 	addon.Guide.FollowKills()
 	addon.Progress.Reset()
 	if addon.Panel.Show() then
@@ -69,11 +72,11 @@ end
 -- A death in a dungeon: coming back in, the way to the next boss reads from the entrance (run back).
 -- Brought back to life where you fell (a resurrection), there is no run back.
 local diedIn
-local deaths = CreateFrame("Frame")
-deaths:RegisterEvent("PLAYER_DEAD")
-deaths:RegisterEvent("PLAYER_ALIVE")
-deaths:RegisterEvent("PLAYER_UNGHOST")
-deaths:SetScript("OnEvent", function(_, event)
+local deathEventFrame = CreateFrame("Frame")
+deathEventFrame:RegisterEvent("PLAYER_DEAD")
+deathEventFrame:RegisterEvent("PLAYER_ALIVE")
+deathEventFrame:RegisterEvent("PLAYER_UNGHOST")
+deathEventFrame:SetScript("OnEvent", function(_, event)
 	local routeMap = addon.Guide.RouteMap()
 	local insideKey = routeMap and routeMap.currentKey
 	if event == "PLAYER_DEAD" then
@@ -83,7 +86,7 @@ deaths:SetScript("OnEvent", function(_, event)
 	end
 end)
 
-local function listen(routeMap)
+local function listenTo(routeMap)
 	local function followKills()
 		addon.RunRecords.Update()
 		addon.Guide.FollowKills()
@@ -98,8 +101,10 @@ local function listen(routeMap)
 	addon.RunRecords.Update()
 	routeMap:On("DUNGEON_CHANGED", function()
 		local change = addon.Guide.DungeonChanged()
-		if change == "entered" and diedIn and diedIn == routeMap.currentKey then addon.Guide.StartRunBack() end
-		if change == "entered" then diedIn = nil end
+		if change == "entered" then
+			if diedIn and diedIn == routeMap.currentKey then addon.Guide.StartRunBack() end
+			diedIn = nil
+		end
 		followKills()
 		if change == "entered" then
 			addon.Entrances.Entered()
@@ -121,11 +126,12 @@ local function listen(routeMap)
 	routeMap:On("ENCOUNTER_STARTED", function(encounterID)
 		local step = addon.Guide.Describe()
 		if not (step and step.encounters) then return end
-		for _, id in ipairs(step.encounters) do
-			if id == encounterID then
+		for _, stepEncounterID in ipairs(step.encounters) do
+			if stepEncounterID == encounterID then
 				addon.BossTips.FightStarted(step.dungeon .. ":" .. step.step)
 				if step.shape and addon.Progress.Estimate() then addon.Progress.SetYards(step.shape.length, 0) end
-				return addon.Panel.Refresh()
+				addon.Panel.Refresh()
+				return
 			end
 		end
 	end)
@@ -134,11 +140,11 @@ local function listen(routeMap)
 	addon.RouteMapMarker.Attach(routeMap)
 end
 
-local events = CreateFrame("Frame")
-events:RegisterEvent("ADDON_LOADED")
-events:RegisterEvent("PLAYER_LOGIN")
-events:SetScript("OnEvent", function(self, event, name)
-	if event == "ADDON_LOADED" and name == "DungeonsDirections" then
+local eventFrame = CreateFrame("Frame")
+eventFrame:RegisterEvent("ADDON_LOADED")
+eventFrame:RegisterEvent("PLAYER_LOGIN")
+eventFrame:SetScript("OnEvent", function(self, event, addonName)
+	if event == "ADDON_LOADED" and addonName == "DungeonsDirections" then
 		DungeonsDirectionsDB = DungeonsDirectionsDB or {}
 		DungeonsDirectionsDB.position = DungeonsDirectionsDB.position or {}
 		addon.settings = DungeonsDirectionsDB
@@ -146,6 +152,6 @@ events:SetScript("OnEvent", function(self, event, name)
 	elseif event == "PLAYER_LOGIN" then
 		self:UnregisterAllEvents()
 		if not _G.ForeverDungeonRoutes then addon.BuiltInRoutes.Start() end
-		listen(addon.Guide.RouteMap())
+		listenTo(addon.Guide.RouteMap())
 	end
 end)
