@@ -1587,5 +1587,107 @@ do
 	for _, name in ipairs(names) do _G[name] = saved[name] end
 end
 
+-- The popup closed in a fight. The game's frames as far as the popup needs them: a frame with a
+-- secure child is protected (API ScriptRegion:IsProtected), and in a fight the game blocks addon
+-- code that shows, hides or places a protected frame, or clears override bindings: the call does
+-- nothing (ADDON_ACTION_BLOCKED). blocked lists those calls.
+do
+	local names = { "UIParent", "CreateFrame", "InCombatLockdown", "ClearOverrideBindings", "InputUtil" }
+	local saved = {}
+	for _, name in ipairs(names) do saved[name] = _G[name] end
+
+	local inCombat, blocked, widgets = false, {}, {}
+	local function isProtected(widget)
+		if widget.secure then return true end
+		for _, child in ipairs(widget.children) do
+			if isProtected(child) then return true end
+		end
+		return false
+	end
+	local function allowed(widget, method)
+		if inCombat and isProtected(widget) then
+			blocked[#blocked + 1] = method
+			return false
+		end
+		return true
+	end
+	local methods = {}
+	local function newWidget(parent, secure)
+		local widget = setmetatable({ shown = true, children = {}, scripts = {}, events = {}, secure = secure },
+			{ __index = methods })
+		if parent then parent.children[#parent.children + 1] = widget end
+		widgets[#widgets + 1] = widget
+		return widget
+	end
+	function methods:Show() if allowed(self, "Show") then self.shown = true end end
+	function methods:Hide()
+		if not allowed(self, "Hide") or not self.shown then return end
+		self.shown = false
+		if self.scripts.OnHide then self.scripts.OnHide(self) end
+	end
+	function methods:SetShown(shown) if shown then self:Show() else self:Hide() end end
+	function methods:IsShown() return self.shown end
+	for _, method in ipairs({ "SetPoint", "ClearAllPoints", "SetSize", "SetWidth", "SetHeight", "SetAllPoints" }) do
+		methods[method] = function(self) allowed(self, method) end
+	end
+	function methods:SetScript(name, handler) self.scripts[name] = handler end
+	function methods:RegisterEvent(event) self.events[event] = true end
+	function methods:UnregisterEvent(event) self.events[event] = nil end
+	function methods:SetText(text) self.text = text end
+	function methods:GetText() return self.text end
+	function methods:SetFocus() self.focused = true end
+	function methods:ClearFocus() self.focused = false end
+	function methods:CreateFontString() return newWidget(self) end
+	function methods:CreateTexture() return newWidget(self) end
+	-- any other widget method does nothing (fields such as controllerIcon stay nil)
+	setmetatable(methods, { __index = function(_, key)
+		if key:match("^%u") then return function() end end
+	end })
+
+	_G.UIParent = newWidget()
+	_G.CreateFrame = function(_, _, parent, template)
+		return newWidget(parent, template ~= nil and template:find("SecureActionButtonTemplate", 1, true) ~= nil)
+	end
+	_G.InCombatLockdown = function() return inCombat end
+	_G.ClearOverrideBindings = function(owner) allowed(owner, "ClearOverrideBindings") end
+	_G.InputUtil = nil
+	local function endFight()
+		inCombat = false
+		for _, widget in ipairs(widgets) do
+			if widget.events.PLAYER_REGEN_ENABLED then widget.scripts.OnEvent(widget, "PLAYER_REGEN_ENABLED") end
+		end
+	end
+
+	local popupAddon = {}
+	assert(loadfile("Code/Popup.lua"))("DungeonsDirections", popupAddon)
+	local Popup = popupAddon.Popup
+	local savedNote
+	Popup.Show({ text = "Your note under the turns:", editText = "old", maxLetters = 120,
+		buttons = { { text = "Save", onClick = function(typed) savedNote = typed end }, { text = "Cancel" } } })
+	local popup = Popup.frame
+	inCombat = true
+	popup.editBox:SetText("new")
+	popup.buttons[1].scripts.OnClick(popup.buttons[1])
+	check(#blocked == 0, "popup: Save in a fight calls nothing the game blocks (" .. table.concat(blocked, ", ") .. ")")
+	check(savedNote == "new", "popup: Save in a fight saves what was typed")
+	check(popup.editBox.focused == false, "popup: closed in a fight, its line lets the keys go")
+	endFight()
+	check(#blocked == 0 and not popup.shown, "popup: closed in a fight, it closes when the fight ends")
+
+	Popup.Show({ text = "To get", copyText = "https://example", buttons = { { text = "Reload", reload = true },
+		{ text = "Close" } } })
+	inCombat = true
+	popup.editBox.scripts.OnEscapePressed(popup.editBox)
+	Popup.Show({ text = "second", buttons = { { text = "Close" } } })
+	endFight()
+	check(#blocked == 0 and popup.shown and popup.buttons[1].text == "Close",
+		"popup: Escape in a fight, another asked for: closed, then the new one opens")
+
+	Popup.Hide()
+	check(not popup.shown, "popup: closed out of a fight, it closes at once")
+
+	for _, name in ipairs(names) do _G[name] = saved[name] end
+end
+
 print(("%d passed, %d failed"):format(passes, failures))
 if failures > 0 then os.exit(1) end
