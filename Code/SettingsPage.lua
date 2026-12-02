@@ -103,7 +103,7 @@ function SettingsPage.Register()
 	local category, layout = Settings.RegisterVerticalLayoutCategory("Dungeons Directions")
 	SettingsPage.category = category
 	local function showPreview() addon.Panel.Preview() end
-	local function getAddonButton(optionalAddon)
+	local function addGetTheAddonButton(optionalAddon)
 		if SettingsPage.IsInstalled(optionalAddon) or not (layout and CreateSettingsButtonInitializer) then return end
 		layout:AddInitializer(CreateSettingsButtonInitializer(optionalAddon.title, "Get the addon",
 			function() SettingsPage.ShowLink(optionalAddon) end, optionalAddon.tooltip, true))
@@ -112,10 +112,10 @@ function SettingsPage.Register()
 		layout:AddInitializer(CreateSettingsButtonInitializer("Preview", "Preview", function() addon.Panel.Preview() end,
 			"The window beside this page, at a boss, drawn as these options say. Each change shows there.", true))
 	end
-	local setting = Settings.RegisterAddOnSetting(category, "DungeonsDirections_estimate", "estimate",
+	local estimate = Settings.RegisterAddOnSetting(category, "DungeonsDirections_estimate", "estimate",
 		addon.settings, Settings.VarType.Boolean, "Guess where you are", true)
-	setting:SetValueChangedCallback(showPreview)
-	local estimateInitializer = Settings.CreateCheckbox(category, setting,
+	estimate:SetValueChangedCallback(showPreview)
+	local estimateInitializer = Settings.CreateCheckbox(category, estimate,
 		"Marks on the drawing where you probably are on the step, and counts down the yards on the line "
 		.. "you are on while the guess is close.\n\n"
 		.. "Inside dungeons the game hides where you stand and which way you face, so the yards you walk "
@@ -130,7 +130,7 @@ function SettingsPage.Register()
 		.. "one shows.\n\n"
 		.. "The idea comes from the addon Player Marker for Forever Dungeon Routes.")
 	if markerInitializer and markerInitializer.SetParentInitializer and estimateInitializer then
-		markerInitializer:SetParentInitializer(estimateInitializer, function() return setting:GetValue() end)
+		markerInitializer:SetParentInitializer(estimateInitializer, function() return estimate:GetValue() end)
 	end
 	local caveman = Settings.RegisterAddOnSetting(category, "DungeonsDirections_caveman", "caveman",
 		addon.settings, Settings.VarType.Boolean, "Caveman boss tips", false)
@@ -200,31 +200,31 @@ function SettingsPage.Register()
 		.. "The title, the stop and the notes grow and shrink with it.")
 
 	-- the drawing: its colours (the game's swatches keep them as "AARRGGBB") and its icons
-	local function swatch(key, label, tooltip)
+	local function addColorSwatch(key, label, tooltip)
 		local colorSetting = Settings.RegisterAddOnSetting(category, "DungeonsDirections_" .. key, key, addon.settings,
 			Settings.VarType.String, label, addon.Sketch.COLOR_DEFAULTS[key])
 		colorSetting:SetValueChangedCallback(showPreview)
 		Settings.CreateColorSwatch(category, colorSetting, tooltip)
 	end
 	if Settings.CreateColorSwatch then
-		swatch("routeColor", "Route color", "The color of the way on the drawing.")
-		swatch("startColor", "Start color", "The ring where the step starts.")
-		swatch("guessColor", "You are here color",
+		addColorSwatch("routeColor", "Route color", "The color of the way on the drawing.")
+		addColorSwatch("startColor", "Start color", "The ring where the step starts.")
+		addColorSwatch("guessColor", "You are here color",
 			"Where you probably are, with Guess where you are on: the mark on the drawing and the line you are on.")
 	end
-	local icons = addon.Sketch.BOSS_ICONS
+	local bossIcons = addon.Sketch.BOSS_ICONS
 	local bossIcon = Settings.RegisterAddOnSetting(category, "DungeonsDirections_bossIcon", "bossIcon", addon.settings,
 		Settings.VarType.Number, "Boss icon", 1)
 	bossIcon:SetValueChangedCallback(showPreview)
-	local iconOptions = Settings.CreateSliderOptions(1, #icons, 1)
+	local iconOptions = Settings.CreateSliderOptions(1, #bossIcons, 1)
 	iconOptions:SetLabelFormatter(MinimalSliderWithSteppersMixin.Label.Right, function(value)
-		local icon = icons[math.floor(value + 0.5)] or icons[1]
+		local icon = bossIcons[math.floor(value + 0.5)] or bossIcons[1]
 		local picture = icon.atlas and CreateAtlasMarkup(icon.atlas, 16, 16) or ("|T%s:16:16|t"):format(icon.file)
 		return picture .. " " .. icon.name
 	end)
 	Settings.CreateSlider(category, bossIcon, iconOptions, "The mark of a boss on the drawing.")
 	-- an icon's size in pixels, right under its icon slider
-	local function sizeSlider(key, label, tooltip)
+	local function addSizeSlider(key, label, tooltip)
 		local sizes = addon.Sketch.ICON_SIZE
 		local sizeSetting = Settings.RegisterAddOnSetting(category, "DungeonsDirections_" .. key, key, addon.settings,
 			Settings.VarType.Number, label, sizes.defaults[key])
@@ -233,13 +233,13 @@ function SettingsPage.Register()
 		sizeOptions:SetLabelFormatter(MinimalSliderWithSteppersMixin.Label.Right)
 		Settings.CreateSlider(category, sizeSetting, sizeOptions, tooltip)
 	end
-	sizeSlider("bossIconSize", "Boss icon size", "How large the boss icon is on the drawing, in pixels.")
+	addSizeSlider("bossIconSize", "Boss icon size", "How large the boss icon is on the drawing, in pixels.")
 
 	local delver = Settings.RegisterAddOnSetting(category, "DungeonsDirections_delver", "delver", addon.settings,
 		Settings.VarType.Number, "Delver", 1)
 	delver:SetValueChangedCallback(showPreview)
-	local delverRow, delverRowCount
-	local function delverSlider()
+	local delverRow, delverRowCount -- the Delver slider's row, and how many stops it was made with
+	local function makeDelverSlider()
 		delverRowCount = SettingsPage.DelverCount()
 		local delverOptions = Settings.CreateSliderOptions(1, delverRowCount, 1)
 		delverOptions:SetLabelFormatter(MinimalSliderWithSteppersMixin.Label.Right, SettingsPage.DelverLabel)
@@ -250,7 +250,7 @@ function SettingsPage.Register()
 			.. "With Jiberish class icons on, also your class icons from the JiberishUI Icons addon.")
 		return delverRow
 	end
-	layout:AddInitializer(delverSlider())
+	layout:AddInitializer(makeDelverSlider())
 	-- The game draws a page's rows when it opens and can't take rows away while it's on screen
 	-- (taint, and its sort errors): the slider gets its Jiberish stops, or loses them, when the page
 	-- is drawn next, just before the game draws it.
@@ -259,11 +259,14 @@ function SettingsPage.Register()
 			if shownLayout ~= layout or SettingsPage.DelverCount() == delverRowCount then return end
 			local initializers = layout:GetInitializers()
 			for position, row in ipairs(initializers) do
-				if row == delverRow then initializers[position] = delverSlider() break end
+				if row == delverRow then
+					initializers[position] = makeDelverSlider()
+					break
+				end
 			end
 		end)
 	end
-	sizeSlider("delverSize", "Delver size",
+	addSizeSlider("delverSize", "Delver size",
 		"How tall the Delver is on the drawing, in pixels.")
 	local jiberish = Settings.RegisterAddOnSetting(category, "DungeonsDirections_jiberish", "jiberish", addon.settings,
 		Settings.VarType.Boolean, "Jiberish class icons", false)
@@ -272,7 +275,7 @@ function SettingsPage.Register()
 		"With the JiberishUI Icons addon, Delver also offers your class icons from it, in its "
 		.. "Fabled styles, the next time this page opens.\n\n"
 		.. "Off, or without JiberishUI Icons, the game icons only.")
-	getAddonButton(SettingsPage.OPTIONAL_ADDONS.jiberish)
-	getAddonButton(SettingsPage.OPTIONAL_ADDONS.routes)
+	addGetTheAddonButton(SettingsPage.OPTIONAL_ADDONS.jiberish)
+	addGetTheAddonButton(SettingsPage.OPTIONAL_ADDONS.routes)
 	Settings.RegisterAddOnCategory(category)
 end
