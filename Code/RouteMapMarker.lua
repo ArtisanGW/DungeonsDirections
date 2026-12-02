@@ -19,13 +19,13 @@ addon.RouteMapMarker = RouteMapMarker
 
 local FAINT = 0.5 -- the dot's alpha while the guess is wide (not tight, Progress.lua)
 
-local broken = false
-local served -- the spot the last DR:LocatePlayer got from the guess: { floor, u, v, tight }, or nil
+local switchedOff = false
+local servedSpot -- the spot the last DR:LocatePlayer got from the guess: { floor, u, v, tight }, or nil
 
-local function fail(err)
-	if broken then return end
-	broken, served = true, nil
-	print("|cffffd100Dungeons Directions:|r the guess on the route map is off after an error: " .. tostring(err))
+local function switchOff(errorMessage)
+	if switchedOff then return end
+	switchedOff, servedSpot = true, nil
+	print("|cffffd100Dungeons Directions:|r the guess on the route map is off after an error: " .. tostring(errorMessage))
 end
 
 -- The spot of the guess in the dungeon "key", or nil.
@@ -42,10 +42,10 @@ local function guessSpot(key)
 end
 
 -- After the route map drew its player dot: faint while the guess is wide.
-local function style(view)
-	if broken or not served then return end
-	local player = view and view.player
-	if player and player:IsShown() then player:SetAlpha(served.tight and 1 or FAINT) end
+local function styleDot(view)
+	if switchedOff or not servedSpot then return end
+	local playerDot = view and view.player
+	if playerDot and playerDot:IsShown() then playerDot:SetAlpha(servedSpot.tight and 1 or FAINT) end
 end
 
 -- routeMap: Forever Dungeon Routes (not the routes built in, which have no map).
@@ -56,26 +56,28 @@ function RouteMapMarker.Attach(routeMap)
 		return
 	end
 	routeMap.DungeonsDirectionsMarker = true
-	local locate = routeMap.LocatePlayer
+	local originalLocatePlayer = routeMap.LocatePlayer
 	function routeMap:LocatePlayer(preferredFloor)
-		local key, floor, u, v = locate(self, preferredFloor)
-		served = nil
-		if broken or not key then return key, floor, u, v end
-		local ok, spot = pcall(function()
+		local key, floor, u, v = originalLocatePlayer(self, preferredFloor)
+		servedSpot = nil
+		if switchedOff or not key then return key, floor, u, v end
+		-- spotOrError: the guess's spot (or nil) when succeeded, else the error
+		local succeeded, spotOrError = pcall(function()
 			-- a real position (the game's, or the route map's locator) is better than any guess
 			if self:GetUnitWorldPosition("player") then return nil end
 			return guessSpot(key)
 		end)
-		if not ok then
-			fail(spot)
+		if not succeeded then
+			switchOff(spotOrError)
 			return key, floor, u, v
 		end
+		local spot = spotOrError
 		if not spot then return key, floor, u, v end
-		served = spot
+		servedSpot = spot
 		return key, spot.floor, spot.u, spot.v
 	end
 	hooksecurefunc(routeMap.MapView, "UpdateGroup", function(view)
-		local ok, err = pcall(style, view)
-		if not ok then fail(err) end
+		local succeeded, errorMessage = pcall(styleDot, view)
+		if not succeeded then switchOff(errorMessage) end
 	end)
 end

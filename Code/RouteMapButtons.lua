@@ -8,13 +8,14 @@ local _, addon = ...
 local RouteMapButtons = {}
 addon.RouteMapButtons = RouteMapButtons
 
-local ICON = "Interface\\Icons\\INV_Misc_Map_01"
+local MAP_ICON = "Interface\\Icons\\INV_Misc_Map_01"
 
-local function addIcon(name, neighbour, size, gap)
+-- A map icon button left of "neighbour" (the route map's resize button), in the same bar.
+local function addMapIcon(name, neighbour, size, gap)
 	local button = CreateFrame("Button", name, neighbour:GetParent())
 	button:SetSize(size, size)
 	button:SetPoint("RIGHT", neighbour, "LEFT", -gap, 0)
-	button:SetNormalTexture(ICON)
+	button:SetNormalTexture(MAP_ICON)
 	button:SetHighlightTexture("Interface\\Buttons\\ButtonHilight-Square", "ADD")
 	button:SetScript("OnClick", addon.Toggle)
 	button:SetScript("OnEnter", function(self)
@@ -32,13 +33,13 @@ local windowIcon, miniIcon
 local function addIcons()
 	local window = _G.ForeverDungeonRoutesFrame
 	if not windowIcon and window and window.Smaller then
-		windowIcon = addIcon("DungeonsDirectionsWindowIcon", window.Smaller, 20, 8)
+		windowIcon = addMapIcon("DungeonsDirectionsWindowIcon", window.Smaller, 20, 8)
 	end
-	local mini = _G.ForeverDungeonRoutesMini
-	if not miniIcon and mini and mini.Larger then
-		miniIcon = addIcon("DungeonsDirectionsMiniIcon", mini.Larger, 16, 3)
+	local miniWindow = _G.ForeverDungeonRoutesMini
+	if not miniIcon and miniWindow and miniWindow.Larger then
+		miniIcon = addMapIcon("DungeonsDirectionsMiniIcon", miniWindow.Larger, 16, 3)
 		-- the small map's title ends at the icon now, not under it
-		if mini.Title then mini.Title:SetPoint("RIGHT", miniIcon, "LEFT", -6, 0) end
+		if miniWindow.Title then miniWindow.Title:SetPoint("RIGHT", miniIcon, "LEFT", -6, 0) end
 	end
 end
 
