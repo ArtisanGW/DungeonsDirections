@@ -9,12 +9,12 @@ local _, addon = ...
 local BuiltInRoutes = {}
 addon.BuiltInRoutes = BuiltInRoutes
 
-local data = addon.RouteData
+local routeData = addon.RouteData
 local RUN_GAP_SECONDS = 30 * 60 -- out of the dungeon longer than this: the next visit is a new run
 
 BuiltInRoutes.MAP_W, BuiltInRoutes.MAP_H = 1002, 668 -- the floor maps the route data is drawn on
-BuiltInRoutes.Floors = data.Floors
-BuiltInRoutes.Dungeons = data.Dungeons -- for the dungeon list: each with its key and levels
+BuiltInRoutes.Floors = routeData.Floors
+BuiltInRoutes.Dungeons = routeData.Dungeons -- for the dungeon list: each with its key and levels
 
 -- name, nameDE, nameFR, ...: the field in the game's language, else in English
 local LANGUAGE_SUFFIXES = { deDE = "DE", frFR = "FR", esES = "ES", esMX = "ES", ptBR = "PT", ruRU = "RU",
@@ -28,7 +28,7 @@ end
 local LocText = BuiltInRoutes.LocText
 
 local dungeonsByKey, keysByInstance = {}, {}
-for _, dungeon in ipairs(data.Dungeons) do
+for _, dungeon in ipairs(routeData.Dungeons) do
 	dungeonsByKey[dungeon.key] = dungeon
 	keysByInstance[dungeon.instanceID] = keysByInstance[dungeon.instanceID] or {}
 	table.insert(keysByInstance[dungeon.instanceID], dungeon.key)
@@ -46,7 +46,7 @@ end
 
 -- All routes of a dungeon: { route, ... } (a dungeon with several routes keeps them in a list).
 function BuiltInRoutes:GetBuiltInRoutes(key)
-	local routes = key and data.DefaultRoutes[key]
+	local routes = key and routeData.DefaultRoutes[key]
 	if not routes then return {} end
 	return routes.stops and { routes } or routes
 end
@@ -54,10 +54,10 @@ end
 -- The route of the run's door (SetActiveRoute: Entrances.lua), else the dungeon's first route.
 function BuiltInRoutes:GetActiveRoute(key)
 	local routes = BuiltInRoutes:GetBuiltInRoutes(key)
-	local saved = DungeonsDirectionsRunDB
-	if saved and saved.key == key and saved.routeId then
+	local run = DungeonsDirectionsRunDB
+	if run and run.key == key and run.routeId then
 		for _, route in ipairs(routes) do
-			if route.id == saved.routeId then return route end
+			if route.id == run.routeId then return route end
 		end
 	end
 	return routes[1]
@@ -68,7 +68,7 @@ function BuiltInRoutes:GetKeyName(key)
 end
 
 function BuiltInRoutes:GetFloorName(floor)
-	return LocText(data.Floors[floor], "name")
+	return LocText(routeData.Floors[floor], "name")
 end
 
 function BuiltInRoutes:GetStopName(stop)
@@ -78,44 +78,44 @@ end
 -- The run: { key, started = time(), finished = time() once its last boss is down, left = time() or
 -- nil while inside, reset = true once the game
 -- reset the dungeon, killed = { [encounterID] = true } }
-local function run()
+local function currentRun()
 	DungeonsDirectionsRunDB = DungeonsDirectionsRunDB or {}
 	DungeonsDirectionsRunDB.killed = DungeonsDirectionsRunDB.killed or {}
 	return DungeonsDirectionsRunDB
 end
 
 function BuiltInRoutes:IsStopDone(key, route, index)
-	local saved = run()
+	local run = currentRun()
 	local stop = route.stops[index]
-	if saved.key ~= key or not (stop and stop.encounters) then return false end
+	if run.key ~= key or not (stop and stop.encounters) then return false end
 	for _, encounterID in ipairs(stop.encounters) do
-		if saved.killed[encounterID] then return true end
+		if run.killed[encounterID] then return true end
 	end
 	return false
 end
 
 -- When the run in a dungeon started and, once its last boss is down, when it finished (time()).
 function BuiltInRoutes:GetRunTimes(key)
-	local saved = run()
-	if saved.key == key then return saved.started, saved.finished end
+	local run = currentRun()
+	if run.key == key then return run.started, run.finished end
 	return nil
 end
 
 -- The route of the door you came in by (Entrances.lua), for the run in the dungeon you are in; a new run starts on
 -- the first route again.
 function BuiltInRoutes:SetActiveRoute(key, id)
-	local saved = run()
-	if saved.key ~= key then return end
-	saved.routeId = id
+	local run = currentRun()
+	if run.key ~= key then return end
+	run.routeId = id
 	BuiltInRoutes:Fire("ROUTE_CHANGED", key)
 end
 
 -- The run you left less than RUN_GAP_SECONDS ago (a death, a step out): its dungeon, when it
 -- started and when it finished; nil when there is none. Coming back in goes on with it.
 function BuiltInRoutes:GetLeftRun()
-	local saved = run()
-	if not (saved.key and saved.left and time() - saved.left <= RUN_GAP_SECONDS) or saved.reset then return nil end
-	return saved.key, saved.started, saved.finished
+	local run = currentRun()
+	if not (run.key and run.left and time() - run.left <= RUN_GAP_SECONDS) or run.reset then return nil end
+	return run.key, run.started, run.finished
 end
 
 -- Whether every boss of the dungeon's route is down.
@@ -137,7 +137,7 @@ end
 -- (centre u, v; width and height in pixels of the floor map; turned by angle, y pointing down).
 local function roomNamed(key, text)
 	if not (key and text and text ~= "") then return nil end
-	for _, room in ipairs(data.Rooms[key] or {}) do
+	for _, room in ipairs(routeData.Rooms[key] or {}) do
 		if LocText(room, "name") == text then return room end
 	end
 	return nil
@@ -158,7 +158,7 @@ function BuiltInRoutes.Room:Get()
 	return currentRoom
 end
 function BuiltInRoutes.Room:At(key, floor, u, v)
-	for _, room in ipairs(data.Rooms[key] or {}) do
+	for _, room in ipairs(routeData.Rooms[key] or {}) do
 		for _, box in ipairs(room.boxes or {}) do
 			if box[1] == floor and BuiltInRoutes.IsInBox(box, u, v) then return room end
 		end
@@ -171,11 +171,11 @@ end
 local function wingOf(keys, placeText)
 	local found
 	for _, key in ipairs(keys) do
-		local here = roomNamed(key, placeText) ~= nil
+		local placeInWing = roomNamed(key, placeText) ~= nil
 		for _, floor in ipairs(dungeonsByKey[key].floors or {}) do
-			here = here or (placeText ~= nil and LocText(data.Floors[floor], "name") == placeText)
+			placeInWing = placeInWing or (placeText ~= nil and LocText(routeData.Floors[floor], "name") == placeText)
 		end
-		if here then
+		if placeInWing then
 			if found then return nil end
 			found = key
 		end
@@ -200,15 +200,15 @@ local function instanceKeys()
 end
 
 local function setDungeon(key)
-	local saved = run()
+	local run = currentRun()
 	if key then
-		if saved.key ~= key or saved.reset or (saved.left and time() - saved.left > RUN_GAP_SECONDS) then
+		if run.key ~= key or run.reset or (run.left and time() - run.left > RUN_GAP_SECONDS) then
 			DungeonsDirectionsRunDB = { key = key, started = time(), killed = {} }
 		else
-			saved.left = nil
+			run.left = nil
 		end
-	elseif saved.key and not saved.left then
-		saved.left = time()
+	elseif run.key and not run.left then
+		run.left = time()
 	end
 	if key ~= BuiltInRoutes.currentKey then
 		BuiltInRoutes.currentKey = key
@@ -225,8 +225,11 @@ local function placeChanged()
 		setDungeon(keys[1])
 	else
 		local wing = wingOf(keys, placeText)
-		if wing then setDungeon(wing)
-		elseif not (BuiltInRoutes.currentKey and tContains(keys, BuiltInRoutes.currentKey)) then setDungeon(nil) end
+		if wing then
+			setDungeon(wing)
+		elseif not (BuiltInRoutes.currentKey and tContains(keys, BuiltInRoutes.currentKey)) then
+			setDungeon(nil)
+		end
 	end
 	local room = roomNamed(BuiltInRoutes.currentKey, placeText)
 	if room ~= currentRoom then
@@ -236,18 +239,19 @@ local function placeChanged()
 end
 
 -- Boss fight events can carry secret values in combat: those are left alone.
-local function plain(value)
+local function plainValue(value)
 	if issecretvalue and issecretvalue(value) then return nil end
 	return value
 end
 
+-- A boss down in the run (once per boss): the run may be over, and the route map hears of it.
 local function bossDown(encounterID)
 	if not encounterID or not BuiltInRoutes.currentKey then return end
-	local saved = run()
-	if saved.killed[encounterID] then return end
-	saved.killed[encounterID] = true
+	local run = currentRun()
+	if run.killed[encounterID] then return end
+	run.killed[encounterID] = true
 	-- the last boss down: the run is over, its time stops
-	if not saved.finished and allBossesDown(BuiltInRoutes.currentKey) then saved.finished = time() end
+	if not run.finished and allBossesDown(BuiltInRoutes.currentKey) then run.finished = time() end
 	BuiltInRoutes:Fire("PROGRESS_CHANGED", BuiltInRoutes.currentKey)
 end
 
@@ -255,10 +259,10 @@ end
 local resetPattern = INSTANCE_RESET_SUCCESS and "^" .. INSTANCE_RESET_SUCCESS:gsub("([%%%(%)%.%-%+%*%?%[%]%^%$])", "%%%1")
 	:gsub("%%%%s", "(.+)") .. "$"
 
-local events = CreateFrame("Frame")
-events:SetScript("OnEvent", function(_, event, ...)
+local eventFrame = CreateFrame("Frame")
+eventFrame:SetScript("OnEvent", function(_, event, ...)
 	if event == "ENCOUNTER_START" then
-		local encounterID, encounterName = plain((...)), plain((select(2, ...)))
+		local encounterID, encounterName = plainValue((...)), plainValue((select(2, ...)))
 		local keys = instanceKeys()
 		if encounterID and keys and #keys > 1 then
 			local wing = wingOfEncounter(keys, encounterID)
@@ -266,18 +270,18 @@ events:SetScript("OnEvent", function(_, event, ...)
 		end
 		if encounterID then BuiltInRoutes:Fire("ENCOUNTER_STARTED", encounterID, encounterName) end
 	elseif event == "ENCOUNTER_END" then
-		local encounterID, success = plain((...)), plain((select(5, ...)))
+		local encounterID, success = plainValue((...)), plainValue((select(5, ...)))
 		if success == 1 then bossDown(encounterID) end
 	elseif event == "BOSS_KILL" then
-		bossDown(plain((...)))
+		bossDown(plainValue((...)))
 	elseif event == "PLAYER_LOGOUT" then
 		-- logging out (or a reload) inside counts as leaving: back within RUN_GAP_SECONDS, the same run
-		local saved = run()
-		if saved.key and BuiltInRoutes.currentKey and not saved.left then saved.left = time() end
+		local run = currentRun()
+		if run.key and BuiltInRoutes.currentKey and not run.left then run.left = time() end
 	elseif event == "CHAT_MSG_SYSTEM" then
-		local text = plain((...))
+		local text = plainValue((...))
 		if resetPattern and text and text:match(resetPattern) then
-			run().reset = true
+			currentRun().reset = true
 		end
 	else
 		placeChanged()
@@ -288,7 +292,7 @@ end)
 function BuiltInRoutes.Start()
 	for _, event in ipairs({ "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA", "ZONE_CHANGED",
 		"ZONE_CHANGED_INDOORS", "ENCOUNTER_START", "ENCOUNTER_END", "BOSS_KILL", "CHAT_MSG_SYSTEM", "PLAYER_LOGOUT" }) do
-		events:RegisterEvent(event)
+		eventFrame:RegisterEvent(event)
 	end
 	placeChanged()
 end
