@@ -198,7 +198,7 @@ function Entrances.Note(key, route, step, inside)
 	for _, door in ipairs(doors) do sides[#sides + 1] = nameOf(door) or "?" end
 	local dungeon = routeMap():GetKeyName(key)
 	local here = nameOf(route) or "?"
-	local intro = ("%s has %d entrances: %s."):format(dungeon, #doors, table.concat(sides, ", "):gsub(", ([^,]+)$", " and %1"))
+	local intro = ("%s has %d entrances: %s."):format(dungeon, #doors, (table.concat(sides, ", "):gsub(", ([^,]+)$", " and %1")))
 	if not inside then
 		return intro .. (" These directions start at the %s. Inside, they follow the door you came in by, from "
 			.. "the first room the game names."):format(here)
