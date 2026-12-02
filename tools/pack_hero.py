@@ -14,7 +14,14 @@ import sys
 
 from PIL import Image
 
-ASSETS = sys.argv[1] if len(sys.argv) > 1 else "/var/home/artisan/Documents/Coding/WoW/Assets/rvros-adventurer/unzipped"
+def find_wow_folder():
+    folder = os.path.dirname(os.path.abspath(__file__))
+    while not os.path.isdir(os.path.join(folder, "External")) and folder != "/":
+        folder = os.path.dirname(folder)
+    return folder
+
+
+ASSETS = sys.argv[1] if len(sys.argv) > 1 else os.path.join(find_wow_folder(), "Assets/rvros-adventurer/unzipped")
 CELL_WIDTH, CELL_HEIGHT, SHEET_WIDTH, SHEET_HEIGHT = 50, 37, 512, 128
 ROWS = [
     [("Adventurer/Individual Sprites/adventurer-idle-%02d.png", 4),
