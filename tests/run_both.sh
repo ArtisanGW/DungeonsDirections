@@ -12,6 +12,7 @@ ELUNE="${ELUNE:-$WOW_FOLDER/External/elune/build/linux/bin/Release/lua5.1}"
 
 echo "== LuaJIT"
 luajit tests/run.lua | tail -1
+luajit tests/release_test.lua
 
 echo "== elune"
 if [ ! -x "$ELUNE" ]; then
