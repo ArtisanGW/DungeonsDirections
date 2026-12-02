@@ -29,9 +29,11 @@ local _, addon = ...
 local Popup = { WIDTH = 440, BUTTON_WIDTH = 170, BUTTON_HEIGHT = 24, BUTTONS = 3, HINT_HEIGHT = 18 }
 addon.Popup = Popup
 
-local frame, waitingForCombatEnd, pendingOptions
+local frame                 -- the popup, built on first use
+local waitingForCombatEnd   -- a frame that shows the popup once the fight is over
+local pendingOptions        -- the options to show then
 
-local function build()
+local function buildPopup()
     frame = CreateFrame("Frame", "DungeonsDirectionsPopup", UIParent)
     frame:SetFrameStrata("DIALOG")
     frame:SetToplevel(true)
@@ -82,28 +84,28 @@ local function build()
     Popup.frame = frame
 end
 
-local function controllerUIOn()
+local function isControllerUIOn()
     return type(InputUtil) == "table" and type(InputUtil.IsGamepadUIEnabled) == "function"
         and InputUtil.IsGamepadUIEnabled() == true
 end
 
 -- A controller button's name as the game shows it, else a plain letter.
-local function buttonLabel(key, fallback)
+local function controllerButtonName(key, fallback)
     local text = type(GetBindingText) == "function" and GetBindingText(key) or nil
     if type(text) ~= "string" or text == "" or text == key then return fallback end
     return text
 end
 
-local releaseAfterCombat
+local releaseAfterCombatFrame
 function Popup.ReleaseControllerButtons()
     if not frame or type(ClearOverrideBindings) ~= "function" then return end
     if InCombatLockdown() then
-        releaseAfterCombat = releaseAfterCombat or CreateFrame("Frame")
-        releaseAfterCombat:SetScript("OnEvent", function(self)
+        releaseAfterCombatFrame = releaseAfterCombatFrame or CreateFrame("Frame")
+        releaseAfterCombatFrame:SetScript("OnEvent", function(self)
             self:UnregisterEvent("PLAYER_REGEN_ENABLED")
             if not frame:IsShown() then ClearOverrideBindings(frame) end
         end)
-        releaseAfterCombat:RegisterEvent("PLAYER_REGEN_ENABLED")
+        releaseAfterCombatFrame:RegisterEvent("PLAYER_REGEN_ENABLED")
         return
     end
     ClearOverrideBindings(frame)
@@ -125,69 +127,74 @@ local function setButtonIcon(button, key)
         button.controllerIcon:SetPoint("LEFT", button, "LEFT", 4, 0)
     end
     local atlas = key and controllerIconAtlas(key)
-    if atlas then button.controllerIcon:SetAtlas(atlas); button.controllerIcon:Show() else button.controllerIcon:Hide() end
+    if atlas then
+        button.controllerIcon:SetAtlas(atlas)
+        button.controllerIcon:Show()
+    else
+        button.controllerIcon:Hide()
+    end
     return atlas ~= nil
 end
 
 -- A clicks the first button, B the last, while the popup is open. Returns the
 -- hint line's height (0 when the buttons show their icons).
-local function takeControllerButtons(first, last)
+local function takeControllerButtons(firstButton, lastButton)
     frame.hint:SetText("")
     for _, button in ipairs(frame.buttons) do setButtonIcon(button, nil) end
     setButtonIcon(frame.reloadButton, nil)
-    if not (controllerUIOn() and type(SetOverrideBindingClick) == "function") then return 0 end
+    if not (isControllerUIOn() and type(SetOverrideBindingClick) == "function") then return 0 end
     local confirmKey, backKey = GAMEPAD_FACE_BOTTOM or "PAD1", GAMEPAD_FACE_RIGHT or "PAD2"
     ClearOverrideBindings(frame)
-    SetOverrideBindingClick(frame, true, confirmKey, first:GetName(), "LeftButton")
-    local iconsShown = setButtonIcon(first, confirmKey)
-    local hint = buttonLabel(confirmKey, "A") .. ": " .. first:GetText()
-    if last ~= first then
-        SetOverrideBindingClick(frame, true, backKey, last:GetName(), "LeftButton")
-        iconsShown = setButtonIcon(last, backKey) and iconsShown
-        hint = hint .. "      " .. buttonLabel(backKey, "B") .. ": " .. last:GetText()
+    SetOverrideBindingClick(frame, true, confirmKey, firstButton:GetName(), "LeftButton")
+    local iconsShown = setButtonIcon(firstButton, confirmKey)
+    local hint = controllerButtonName(confirmKey, "A") .. ": " .. firstButton:GetText()
+    if lastButton ~= firstButton then
+        SetOverrideBindingClick(frame, true, backKey, lastButton:GetName(), "LeftButton")
+        iconsShown = setButtonIcon(lastButton, backKey) and iconsShown
+        hint = hint .. "      " .. controllerButtonName(backKey, "B") .. ": " .. lastButton:GetText()
     end
     if iconsShown then return 0 end
     frame.hint:SetText(hint)   -- no icons on this client: say it in words
     return Popup.HINT_HEIGHT
 end
 
-local function layout(options)
+local function layoutPopup(options)
     frame.text:SetText(options.text or "")
     -- Centered as the game's popups are; a list ("•" lines) reads better left-aligned.
     frame.text:SetJustifyH((options.text or ""):find("•", 1, true) and "LEFT" or "CENTER")
     local height = 20 + (frame.text:GetStringHeight() or 40) + 16
-    local line = options.copyText or options.editText
-    frame.editBox:SetShown(line ~= nil)
+    local lineText = options.copyText or options.editText
+    frame.editBox:SetShown(lineText ~= nil)
     frame.editBox:SetMaxLetters(options.maxLetters or 0) -- 0: no limit
-    frame.editBox:SetText(line or "")
-    if line then height = height + 36 end
+    frame.editBox:SetText(lineText or "")
+    if lineText then height = height + 36 end
 
     for _, button in ipairs(frame.buttons) do button:Hide() end
     frame.reloadButton:Hide()
-    local shown = {}
-    local plainIndex = 0
-    for _, spec in ipairs(options.buttons or { { text = CLOSE or "Close" } }) do
+    local shownButtons = {}
+    local plainButtonCount = 0
+    for _, buttonOptions in ipairs(options.buttons or { { text = CLOSE or "Close" } }) do
         local button
-        if spec.reload then
+        if buttonOptions.reload then
             button = frame.reloadButton
-            button.beforeReload = spec.beforeReload
+            button.beforeReload = buttonOptions.beforeReload
         else
-            plainIndex = plainIndex + 1
-            button = frame.buttons[plainIndex]
-            button.onClick = spec.onClick
+            plainButtonCount = plainButtonCount + 1
+            button = frame.buttons[plainButtonCount]
+            button.onClick = buttonOptions.onClick
         end
-        button:SetText(spec.text)
-        shown[#shown + 1] = button
+        button:SetText(buttonOptions.text)
+        shownButtons[#shownButtons + 1] = button
     end
     -- The buttons in a centered row at the bottom, as the game's popups have them.
     local gap = 10
-    local rowWidth = #shown * Popup.BUTTON_WIDTH + (#shown - 1) * gap
-    for _, button in ipairs(shown) do
+    local rowWidth = #shownButtons * Popup.BUTTON_WIDTH + (#shownButtons - 1) * gap
+    for _, button in ipairs(shownButtons) do
         button:ClearAllPoints()
         button:Show()
     end
-    local hintHeight = takeControllerButtons(shown[1], shown[#shown])
-    for index, button in ipairs(shown) do
+    local hintHeight = takeControllerButtons(shownButtons[1], shownButtons[#shownButtons])
+    for index, button in ipairs(shownButtons) do
         button:SetPoint("BOTTOMLEFT", frame, "BOTTOM", -rowWidth / 2 + (index - 1) * (Popup.BUTTON_WIDTH + gap), 16 + hintHeight)
     end
     frame:SetHeight(height + Popup.BUTTON_HEIGHT + 16 + hintHeight)
@@ -201,14 +208,18 @@ function Popup.Show(options)
             waitingForCombatEnd = CreateFrame("Frame")
             waitingForCombatEnd:SetScript("OnEvent", function(self)
                 self:UnregisterEvent("PLAYER_REGEN_ENABLED")
-                if pendingOptions then local waiting = pendingOptions; pendingOptions = nil; Popup.Show(waiting) end
+                if pendingOptions then
+                    local waitingOptions = pendingOptions
+                    pendingOptions = nil
+                    Popup.Show(waitingOptions)
+                end
             end)
         end
         waitingForCombatEnd:RegisterEvent("PLAYER_REGEN_ENABLED")
         return false
     end
-    if not frame then build() end
-    layout(options)
+    if not frame then buildPopup() end
+    layoutPopup(options)
     frame:Show()
     if options.copyText or options.editText then
         frame.editBox:SetFocus()
@@ -217,4 +228,6 @@ function Popup.Show(options)
     return true
 end
 
-function Popup.Hide() if frame then frame:Hide() end end
+function Popup.Hide()
+    if frame then frame:Hide() end
+end
