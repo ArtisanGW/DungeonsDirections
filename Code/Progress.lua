@@ -18,7 +18,6 @@ local Progress = {}
 addon.Progress = Progress
 
 -- low, best and high grow by this share of the yards walked: walking beside the line, around a pull
--- or into a wall counts more yards than the route has
 -- or into a wall counts more yards than the route has; cutting its corners counts fewer
 local SURE, LIKELY, UNSURE = 0.6, 0.8, 1.05
 local ROOM_SLACK = 15   -- a room's edge is known to about this many yards (its boxes overlap)
@@ -45,6 +44,7 @@ function Progress.Stop()
 	state = nil
 end
 
+-- Keeps yards on the step: from 0 to its length.
 local function clamp(yards)
 	return math.max(0, math.min(state.length, yards))
 end
@@ -75,18 +75,22 @@ function Progress.Unseen(seconds)
 	state.low = clamp(state.low - widen / 2)
 end
 
--- The room edge (enter or leave) of a room with this name closest to the guess, within the span.
+-- Moves the guess to the room edge (enter or leave) of a room with this name closest to the guess,
+-- within the span.
 local function snapTo(name, edge)
-	local best, bestGap
+	local closestYards, closestGap
 	for _, span in ipairs(state.spans) do
-		local yards = span[edge]
-		if span.name == name and yards >= state.low - ROOM_SLACK and yards <= state.high + ROOM_SLACK then
-			local gap = math.abs(yards - state.yards)
-			if not bestGap or gap < bestGap then best, bestGap = yards, gap end
+		local edgeYards = span[edge]
+		if span.name == name and edgeYards >= state.low - ROOM_SLACK and edgeYards <= state.high + ROOM_SLACK then
+			local gap = math.abs(edgeYards - state.yards)
+			if not closestGap or gap < closestGap then
+				closestYards, closestGap = edgeYards, gap
+			end
 		end
 	end
-	if best then
-		state.yards, state.low, state.high = best, clamp(best - ROOM_SLACK), clamp(best + ROOM_SLACK)
+	if closestYards then
+		state.yards = closestYards
+		state.low, state.high = clamp(closestYards - ROOM_SLACK), clamp(closestYards + ROOM_SLACK)
 	end
 end
 
@@ -104,7 +108,8 @@ function Progress.PlaceInRoom(name)
 	if not (state and name) then return false end
 	for _, span in ipairs(state.spans) do
 		if span.name == name then
-			state.yards, state.low, state.high = span.enter, clamp(span.enter - ROOM_SLACK), clamp(span.enter + ROOM_SLACK)
+			state.yards = span.enter
+			state.low, state.high = clamp(span.enter - ROOM_SLACK), clamp(span.enter + ROOM_SLACK)
 			state.room, state.leadIn, state.unseen = name, 0, 0
 			return true
 		end
@@ -153,7 +158,7 @@ end
 -- while the window reads another dungeon picked in its list.
 local shownGuess -- the guess the window shows, as text
 
-local function wanted()
+local function guessWanted()
 	local routeMap = addon.Guide.RouteMap()
 	return addon.settings and addon.settings.estimate and routeMap and routeMap.currentKey
 		and addon.Guide.FollowingKills() and not addon.Guide.Reading()
@@ -163,7 +168,9 @@ end
 local backKeys = {}
 local function readBackKeys()
 	backKeys = {}
-	for _, key in ipairs({ GetBindingKey("MOVEBACKWARD") }) do backKeys[#backKeys + 1] = key:match("[^-]+$") end
+	for _, binding in ipairs({ GetBindingKey("MOVEBACKWARD") }) do
+		backKeys[#backKeys + 1] = binding:match("[^-]+$") -- "SHIFT-S" -> "S"
+	end
 end
 
 -- Walking backwards: a Move Backward key held, or the movement stick pulled mostly back.
@@ -171,11 +178,12 @@ local function movingBack()
 	for _, key in ipairs(backKeys) do
 		if IsKeyDown(key) then return true end
 	end
-	local pad = C_GamePad and C_GamePad.GetDeviceMappedState and C_GamePad.GetDeviceMappedState()
-	if not pad then return false end
-	for i = 1, pad.stickCount do
+	local gamepadState = C_GamePad and C_GamePad.GetDeviceMappedState and C_GamePad.GetDeviceMappedState()
+	if not gamepadState then return false end
+	for i = 1, gamepadState.stickCount do
+		-- the game numbers the sticks from 0, the list from 1
 		if C_GamePad.StickIndexToConfigName(i - 1) == "Movement" then
-			local stick = pad.sticks[i]
+			local stick = gamepadState.sticks[i]
 			return stick.len > 0 and stick.y < 0 and -stick.y >= math.abs(stick.x)
 		end
 	end
@@ -183,17 +191,17 @@ local function movingBack()
 end
 
 local function checkStep()
-	if not wanted() then
+	if not guessWanted() then
 		Progress.Stop()
 		return
 	end
 	local step = addon.Guide.Describe()
-	local id = step and step.shape and (step.dungeon .. ":" .. step.step)
-	if not id then
+	local stepID = step and step.shape and (step.dungeon .. ":" .. step.step)
+	if not stepID then
 		Progress.Stop()
-	elseif not state or state.stepID ~= id or state.shape ~= step.shape then
+	elseif not state or state.stepID ~= stepID or state.shape ~= step.shape then
 		-- another step, or the same step of a route changed since
-		Progress.Start(id, step.shape)
+		Progress.Start(stepID, step.shape)
 		state.room = addon.Guide.RoomName()
 		if Progress.Restore(addon.settings.guess, addon.Guide.RunStarted(), time()) then
 			addon.settings.guess = nil
@@ -201,12 +209,15 @@ local function checkStep()
 	end
 end
 
-local events = CreateFrame("Frame")
-events:RegisterEvent("PLAYER_LOGIN")
-events:RegisterEvent("UPDATE_BINDINGS")
-events:RegisterEvent("PLAYER_LOGOUT")
-events:SetScript("OnEvent", function(_, event)
-	if event ~= "PLAYER_LOGOUT" then return readBackKeys() end
+local eventFrame = CreateFrame("Frame")
+eventFrame:RegisterEvent("PLAYER_LOGIN")
+eventFrame:RegisterEvent("UPDATE_BINDINGS")
+eventFrame:RegisterEvent("PLAYER_LOGOUT")
+eventFrame:SetScript("OnEvent", function(_, event)
+	if event ~= "PLAYER_LOGOUT" then
+		readBackKeys()
+		return
+	end
 	-- a guess not taken back yet stays saved: Previous / Next may be showing another step
 	local snapshot = Progress.Snapshot(addon.Guide.RunStarted(), time())
 	if snapshot then addon.settings.guess = snapshot end
@@ -220,8 +231,13 @@ C_Timer.NewTicker(TICK_SECONDS, function()
 		if issecretvalue and issecretvalue(speed) then
 			Progress.Unseen(TICK_SECONDS)
 		elseif type(speed) == "number" and speed > 0 then
-			if not movingBack() then state.lastSpeed = speed end
-			Progress.Advance(movingBack() and -speed * TICK_SECONDS or speed * TICK_SECONDS)
+			local yardsThisTick = speed * TICK_SECONDS
+			if movingBack() then
+				Progress.Advance(-yardsThisTick)
+			else
+				state.lastSpeed = speed
+				Progress.Advance(yardsThisTick)
+			end
 		end
 	end
 	-- the window follows the guess, a yard at a time
